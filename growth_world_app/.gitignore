@@ -1,0 +1,98 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# IDEs
+.vscode/
+*.swp
+*.swo
+*~
+*.sublime-workspace
+*.sublime-project
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.flutter_plugins_dart_docs
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/gradle-wrapper.jar
+/android/.gradle/
+/android/captures/
+/android/gradlew
+/android/gradlew.bat
+/android/local.properties
+/android/GeneratedPluginRegistrant.java
+/android/.cxx/
+
+# iOS
+/ios/Flutter/app.flx
+/ios/Flutter/app.zip
+/ios/Flutter/app.bundle
+/ios/Flutter/Flutter.framework
+/ios/Flutter/Flutter.podspec
+/ios/Flutter/Generated.xcconfig
+/ios/Flutter/ephemeral/
+/ios/Flutter/flutter_export_environment.sh
+/ios/Podfile
+/ios/Podfile.lock
+/ios/Flutter/generated_plugin_bindings.dart
+/ios/.gitignore~
+/ios/DerivedData/
+/ios/Pods/
+/ios/xcuserdata/
+/ios/Runner.xcworkspace/xcshareddata/
+/ios/.symlinks/
+/ios/**/.generated/
+/ios/**/GeneratedPluginRegistrant.*
+
+# Web
+/web/canvaskit/
+
+# Windows
+windows/flutter/generated_plugins.cmake
+windows/flutter/generated_plugins_cmake_tools.cmake
+windows/flutter/generated_files.cmake
+
+# Miscellaneous
+*.swp
+*.swo
+*~
+.env
+.env.local
+
+# Node for any JS/TS scripts if used
+node_modules/
+dist/
