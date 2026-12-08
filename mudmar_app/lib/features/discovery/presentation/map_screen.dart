@@ -444,7 +444,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 child: const DesignAsset('map_imgIconNavigation'),
               ),
             ),
-            if (!_locating && center == null)
+            if (!_locating && (center == null || _locationFailure != null))
               Positioned(
                 left: 72,
                 right: 16,
@@ -460,7 +460,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           LocationProblem.deniedForever,
                 ),
               ),
-            if (center != null && feed.hasError)
+            if (center != null && feed.hasError && _locationFailure == null)
               Positioned(
                 left: 72,
                 right: 16,
@@ -499,6 +499,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               ),
             if (center != null &&
                 feed.hasValue &&
+                !feed.hasError &&
+                _locationFailure == null &&
                 !feed.isLoading &&
                 venues.isEmpty)
               Positioned(
@@ -581,13 +583,42 @@ class MapVenuePreview extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    '${venue.rating == null ? venue.ratingLabel : arabicNumber(venue.rating!)} · ${venue.distance == null ? '' : '${arabicNumber(venue.distance!)} كم · '}${venue.openNow ? 'مفتوح الآن' : 'مغلق الآن'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  DefaultTextStyle.merge(
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.muted,
+                    ),
+                    child: Row(
+                      children: [
+                        if (venue.rating != null) ...[
+                          const DesignAsset('map_imgIconStar', size: 12),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          venue.rating == null
+                              ? 'بلا تقييم'
+                              : arabicNumber(venue.rating!),
+                          textDirection: TextDirection.ltr,
+                        ),
+                        if (venue.distance != null) ...[
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 8),
+                            child: Text('·'),
+                          ),
+                          Text('${arabicNumber(venue.distance!)} كم'),
+                        ],
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: Text('·'),
+                        ),
+                        Flexible(
+                          child: Text(
+                            venue.openNow ? 'مفتوح الآن' : 'مغلق الآن',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 4),

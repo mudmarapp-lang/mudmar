@@ -22,6 +22,7 @@ import 'package:mudmar_app/features/discovery/presentation/map_controller.dart';
 class MapRepository extends DemoVenueRepository {
   final requests = <(VenueQuery, int)>[];
   bool failMore = false;
+  bool failFirst = false;
   Completer<List<VenueAmenity>>? amenityRequest;
   @override
   Future<List<VenueAmenity>> amenities() =>
@@ -33,6 +34,7 @@ class MapRepository extends DemoVenueRepository {
     int perPage = 10,
   }) async {
     requests.add((query, page));
+    if (page == 1 && failFirst) throw Exception('offline');
     if (page == 2 && failMore) throw Exception('offline');
     return VenuePage(
       items: DemoVenueRepository.venues.skip((page - 1) * 4).take(4).toList(),
@@ -208,6 +210,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(mapCenterProvider)!.latitude, 26.4);
   });
+  testWidgets('API failure exposes retry without an overlapping empty state', (
+    tester,
+  ) async {
+    final repository = MapRepository();
+    final container = await launch(tester, '/map', repository);
+    repository.failFirst = true;
+    container.invalidate(mapFeedProvider);
+    await tester.pumpAndSettle();
+    expect(find.text('تعذّر تحميل الأماكن'), findsOneWidget);
+    expect(find.text('لا توجد أماكن تطابق بحثك ضمن ٧ كم'), findsNothing);
+    expect(find.text('تعديل التصفية'), findsNothing);
+    repository.failFirst = false;
+    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.pumpAndSettle();
+    expect(container.read(mapFeedProvider).requireValue.items, hasLength(10));
+    expect(find.byType(MapFiltersEditor), findsNothing);
+  });
+  testWidgets(
+    'GPS recenter failure remains visible when the map already has a center',
+    (tester) async {
+      final gps = MapGps();
+      final container = await launch(tester, '/map', MapRepository(), gps: gps);
+      final center = container.read(mapCenterProvider);
+      gps.fail = true;
+      await tester.tap(find.byTooltip('موقعي الحالي'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('اسمح بالوصول إلى الموقع لعرض الأماكن القريبة'),
+        findsOneWidget,
+      );
+      expect(find.text('إعادة تحديد موقعي'), findsOneWidget);
+      expect(container.read(mapCenterProvider), same(center));
+      gps.fail = false;
+      await tester.tap(find.text('إعادة تحديد موقعي'));
+      await tester.pumpAndSettle();
+      expect(find.text('إعادة تحديد موقعي'), findsNothing);
+    },
+  );
   testWidgets('filter drafts apply, dismiss and clear independently', (
     tester,
   ) async {
