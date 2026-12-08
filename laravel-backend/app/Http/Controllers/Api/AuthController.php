@@ -21,7 +21,7 @@ class AuthController extends Controller
     public function register(Request $request): JsonResponse
     {
         $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
-        $data = $request->validate(['name' => 'required|string|max:255', 'email' => 'required|email|max:255|unique:users,email', 'phone' => 'nullable|string|max:30|unique:users,phone', 'password' => ['required', 'confirmed', Password::min(12)->mixedCase()->numbers()]]);
+        $data = $request->validate(['name' => 'required|string|max:255', 'email' => 'required|email|max:255|unique:users,email', 'phone' => 'nullable|string|max:30|unique:users,phone', 'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()]]);
         $user = User::create($data);
 
         return response()->json($this->challenge($user), 201);

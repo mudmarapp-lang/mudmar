@@ -62,7 +62,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reEnterYourPassword => 'أعد إدخال كلمة المرور';
 
   @override
-  String get atLeastCharacters => '١٢ حرفًا على الأقل';
+  String get atLeastCharacters => '٨ حرفًا على الأقل';
 
   @override
   String get firstName => 'الاسم الأول';
@@ -84,7 +84,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get charactersWithUppercaseAndLowercaseLettersAnd =>
-      '١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا';
+      '٨ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا';
 
   @override
   String get yourNextPlaceStartsHere => 'اختيار مكانك يبدأ من هنا';
@@ -1200,7 +1200,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get useCharactersWithUppercaseAndLowercaseLetters =>
-      'استخدم ١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا';
+      'استخدم ٨ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا';
 
   @override
   String get reEnterTheNewPassword => 'أعد إدخال كلمة المرور الجديدة';

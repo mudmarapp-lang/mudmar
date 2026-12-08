@@ -599,7 +599,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
               hint: context.l10n.charactersWithUppercaseAndLowercaseLettersAnd,
               validator: (v) =>
                   v == null ||
-                      v.length < 12 ||
+                      v.length < 8 ||
                       !RegExp(r'[a-z]').hasMatch(v) ||
                       !RegExp(r'[A-Z]').hasMatch(v) ||
                       !RegExp(r'[0-9]').hasMatch(v)

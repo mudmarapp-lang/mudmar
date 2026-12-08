@@ -130,7 +130,7 @@ void main() {
     );
     await tester.enterText(
       find.byType(TextFormField).at(1),
-      'StrongPassword123',
+      'Abcde123',
     );
     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
     await tester.pumpAndSettle();
@@ -185,8 +185,8 @@ void main() {
         'أحمد',
         'العتيبي',
         'customer@example.com',
-        'StrongPassword123',
-        'StrongPassword123',
+        'Abcde123',
+        'Abcde123',
       ].indexed) {
         await tester.enterText(find.byType(TextFormField).at(index), value);
       }

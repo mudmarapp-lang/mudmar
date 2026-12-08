@@ -191,7 +191,7 @@ abstract class AppLocalizations {
   /// No description provided for @atLeastCharacters.
   ///
   /// In ar, this message translates to:
-  /// **'١٢ حرفًا على الأقل'**
+  /// **'٨ حرفًا على الأقل'**
   String get atLeastCharacters;
 
   /// No description provided for @firstName.
@@ -233,7 +233,7 @@ abstract class AppLocalizations {
   /// No description provided for @charactersWithUppercaseAndLowercaseLettersAnd.
   ///
   /// In ar, this message translates to:
-  /// **'١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا'**
+  /// **'٨ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا'**
   String get charactersWithUppercaseAndLowercaseLettersAnd;
 
   /// No description provided for @yourNextPlaceStartsHere.
@@ -2177,7 +2177,7 @@ abstract class AppLocalizations {
   /// No description provided for @useCharactersWithUppercaseAndLowercaseLetters.
   ///
   /// In ar, this message translates to:
-  /// **'استخدم ١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا'**
+  /// **'استخدم ٨ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا'**
   String get useCharactersWithUppercaseAndLowercaseLetters;
 
   /// No description provided for @reEnterTheNewPassword.

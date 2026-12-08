@@ -50,7 +50,7 @@ class ProfileController extends Controller
     {
         $data = $request->validate([
             'current_password' => 'required|string|current_password:sanctum',
-            'password' => ['required', 'confirmed', Password::min(12)->mixedCase()->numbers()],
+            'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
         ]);
         DB::transaction(function () use ($request, $data): void {
             $request->user()->update(['password' => $data['password']]);

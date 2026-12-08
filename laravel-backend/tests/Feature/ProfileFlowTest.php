@@ -40,14 +40,16 @@ class ProfileFlowTest extends TestCase
         $user = User::factory()->create(['password' => 'OldPassword123']);
         $token = $user->createToken('first')->plainTextToken;
         $user->createToken('second');
-        $body = ['current_password' => 'wrong', 'password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'];
+        $body = ['current_password' => 'wrong', 'password' => 'NewPass1', 'password_confirmation' => 'NewPass1'];
         $this->withToken($token)->putJson('/api/v1/profile/password', $body)->assertUnprocessable();
         $body['current_password'] = 'OldPassword123';
         $body['password_confirmation'] = 'mismatch';
         $this->putJson('/api/v1/profile/password', $body)->assertUnprocessable();
-        $body['password_confirmation'] = 'NewPassword123';
+        $body['password'] = $body['password_confirmation'] = 'Abcd123';
+        $this->putJson('/api/v1/profile/password', $body)->assertUnprocessable()->assertJsonValidationErrors('password');
+        $body['password'] = $body['password_confirmation'] = 'NewPass1';
         $this->putJson('/api/v1/profile/password', $body)->assertNoContent();
-        $this->assertTrue(Hash::check('NewPassword123', $user->fresh()->password));
+        $this->assertTrue(Hash::check('NewPass1', $user->fresh()->password));
         $this->assertSame(0, $user->tokens()->count());
     }
 

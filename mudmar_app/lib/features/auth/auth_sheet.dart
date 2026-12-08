@@ -206,80 +206,82 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     bool password = false,
     bool email = false,
     bool confirmation = false,
-  }) => Semantics(
-    label: label,
-    child: Stack(
-      children: [
-        TextFormField(
-          controller: controller,
-          style: const TextStyle(fontSize: 15),
-          obscureText: password,
-          textAlign: TextAlign.start,
-          keyboardType: email ? TextInputType.emailAddress : TextInputType.text,
-          textDirection: email || password ? TextDirection.ltr : null,
-          autofillHints: email
-              ? const [AutofillHints.email]
-              : password
-              ? [
-                  _step == AuthStep.register
-                      ? AutofillHints.newPassword
-                      : AutofillHints.password,
-                ]
-              : null,
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: email
-                ? 'name@example.com'
+  }) {
+    final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
+    final inputTopPadding = 14 + labelHeight + 10;
+    return Semantics(
+      label: label,
+      child: Stack(
+        children: [
+          TextFormField(
+            controller: controller,
+            style: const TextStyle(fontSize: 15),
+            obscureText: password,
+            textAlign: TextAlign.start,
+            keyboardType: email
+                ? TextInputType.emailAddress
+                : TextInputType.text,
+            textDirection: email || password ? TextDirection.ltr : null,
+            autofillHints: email
+                ? const [AutofillHints.email]
                 : password
-                ? (confirmation
-                      ? context.l10n.reEnterYourPassword
-                      : _step == AuthStep.register
-                      ? context.l10n.atLeastCharacters
-                      : '••••••••')
-                : label == context.l10n.firstName
-                ? context.l10n.ahmed
-                : context.l10n.alotaibi,
-            hintStyle: const TextStyle(fontSize: 15, color: AppColors.ink),
-            contentPadding: const EdgeInsets.fromLTRB(16, 32, 16, 14),
+                ? [
+                    _step == AuthStep.register
+                        ? AutofillHints.newPassword
+                        : AutofillHints.password,
+                  ]
+                : null,
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.fromLTRB(16, inputTopPadding, 16, 14),
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return context.l10n.thisFieldIsRequired;
+              }
+              if (email &&
+                  !RegExp(
+                    r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                  ).hasMatch(value.trim())) {
+                return context.l10n.enterAValidEmailAddress;
+              }
+              if (confirmation && value != _password.text) {
+                return context.l10n.passwordsDoNotMatch;
+              }
+              if (password &&
+                  !confirmation &&
+                  _step == AuthStep.register &&
+                  (value.length < 8 ||
+                      !RegExp('[a-z]').hasMatch(value) ||
+                      !RegExp('[A-Z]').hasMatch(value) ||
+                      !RegExp('[0-9]').hasMatch(value))) {
+                return context
+                    .l10n
+                    .charactersWithUppercaseAndLowercaseLettersAnd;
+              }
+              return null;
+            },
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return context.l10n.thisFieldIsRequired;
-            }
-            if (email &&
-                !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.trim())) {
-              return context.l10n.enterAValidEmailAddress;
-            }
-            if (confirmation && value != _password.text) {
-              return context.l10n.passwordsDoNotMatch;
-            }
-            if (password &&
-                !confirmation &&
-                _step == AuthStep.register &&
-                (value.length < 12 ||
-                    !RegExp('[a-z]').hasMatch(value) ||
-                    !RegExp('[A-Z]').hasMatch(value) ||
-                    !RegExp('[0-9]').hasMatch(value))) {
-              return context.l10n.charactersWithUppercaseAndLowercaseLettersAnd;
-            }
-            return null;
-          },
-        ),
-        PositionedDirectional(
-          top: 14,
-          start: 16,
-          child: IgnorePointer(
-            child: ExcludeSemantics(
-              child: Text(
-                label,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          PositionedDirectional(
+            top: 14,
+            start: 16,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: AppColors.muted,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _panel(String title, String detail) => Container(
     padding: const EdgeInsets.all(16),

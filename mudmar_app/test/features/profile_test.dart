@@ -186,7 +186,7 @@ void main() {
       );
       await tester.enterText(
         find.byType(TextFormField).at(1),
-        'NewPassword123',
+        'NewPass1',
       );
       await tester.enterText(find.byType(TextFormField).at(2), 'Mismatch');
       await tester.ensureVisible(find.text('حفظ كلمة المرور'));
@@ -224,11 +224,11 @@ void main() {
       );
       await tester.enterText(
         find.byType(TextFormField).at(1),
-        'NewPassword123',
+        'NewPass1',
       );
       await tester.enterText(
         find.byType(TextFormField).at(2),
-        'NewPassword123',
+        'NewPass1',
       );
       await tester.ensureVisible(find.text('حفظ كلمة المرور'));
       await tester.tap(find.text('حفظ كلمة المرور'));

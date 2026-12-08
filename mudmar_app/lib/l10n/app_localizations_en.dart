@@ -62,7 +62,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reEnterYourPassword => 'Re-enter your password';
 
   @override
-  String get atLeastCharacters => 'At least 12 characters';
+  String get atLeastCharacters => 'At least 8 characters';
 
   @override
   String get firstName => 'First name';
@@ -84,7 +84,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get charactersWithUppercaseAndLowercaseLettersAnd =>
-      '12 characters with uppercase and lowercase letters and numbers';
+      '8 characters with uppercase and lowercase letters and numbers';
 
   @override
   String get yourNextPlaceStartsHere => 'Your next place starts here';
@@ -1202,7 +1202,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get useCharactersWithUppercaseAndLowercaseLetters =>
-      'Use 12 characters with uppercase and lowercase letters and numbers';
+      'Use 8 characters with uppercase and lowercase letters and numbers';
 
   @override
   String get reEnterTheNewPassword => 'Re-enter the new password';

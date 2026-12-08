@@ -11,6 +11,15 @@ class AuthFlowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_registration_accepts_eight_characters_and_rejects_seven(): void
+    {
+        Mail::fake();
+        $body = ['name' => 'Customer', 'email' => 'eight@example.test', 'password' => 'Abcd123', 'password_confirmation' => 'Abcd123'];
+        $this->postJson('/api/v1/register', $body)->assertUnprocessable()->assertJsonValidationErrors('password');
+        $body['password'] = $body['password_confirmation'] = 'Abcde123';
+        $this->postJson('/api/v1/register', $body)->assertCreated();
+    }
+
     private function register(): array
     {
         return $this->postJson('/api/v1/register', [
