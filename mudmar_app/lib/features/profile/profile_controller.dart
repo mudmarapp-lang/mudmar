@@ -27,6 +27,7 @@ class ProfileApi {
     };
     try {
       final response = await (switch (method) {
+        'POST' => client.post(uri, headers: headers, body: jsonEncode(body)),
         'PATCH' => client.patch(uri, headers: headers, body: jsonEncode(body)),
         'PUT' => client.put(uri, headers: headers, body: jsonEncode(body)),
         _ => client.get(uri, headers: headers),

@@ -37,6 +37,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('bookings/{booking}/review', [ReviewController::class, 'store']);
         Route::post('reviews/{review}/reports', [ReviewController::class, 'report']);
         Route::get('bookings', [BookingController::class, 'index']);
+        Route::get('bookings/{booking}/access', [BookingController::class, 'access']);
         Route::get('bookings/{booking}', [BookingController::class, 'show']);
         Route::post('bookings', [BookingController::class, 'store']);
         Route::post('bookings/{booking}/confirm', [BookingController::class, 'confirm']);

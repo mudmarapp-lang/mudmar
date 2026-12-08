@@ -50,19 +50,20 @@ class BookingService
         }
     }
 
-    public function purchasePackage(User $user, int $packageId, string $key, ?string $notes = null): Booking
+    public function purchasePackage(User $user, int $packageId, string $key, ?string $notes = null, string $confirmationMethod = 'pay_on_arrival'): Booking
     {
-        return DB::transaction(function () use ($user, $packageId, $key, $notes) {
+        return DB::transaction(function () use ($user, $packageId, $key, $notes, $confirmationMethod) {
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $package = Package::query()->lockForUpdate()->findOrFail($packageId);
             $existing = $user->bookings()->where('idempotency_key', $key)->first();
             if ($existing) {
-                abort_unless($existing->packageBooking?->package_id === $packageId, 409, __('Idempotency key was used for a different request.'));
+                abort_unless($existing->packageBooking?->package_id === $packageId && $existing->confirmation_method === $confirmationMethod && $existing->notes === $notes, 409, __('Idempotency key was used for a different request.'));
 
                 return $existing->load('packageBooking');
             }
             abort_unless($package->is_active && $package->place->status === 'published' && $package->place->organization->is_active && in_array($package->place->booking_type, ['packages', 'both'], true), 422, __('Package is unavailable.'));
             $booking = $this->newBooking($user, $package->place, 'package', $package->price_riyal, $key, $notes);
+            $booking->update(['confirmation_method' => $confirmationMethod]);
             $booking->packageBooking()->create(['place_id' => $package->place_id, 'package_id' => $package->id, 'name_snapshot' => $package->name, 'description_snapshot' => $package->description, 'benefit_type_snapshot' => $package->benefit_type, 'validity_days_snapshot' => $package->validity_days, 'session_count_snapshot' => $package->session_count, 'session_duration_minutes_snapshot' => $package->session_duration_minutes]);
 
             return $booking->load('packageBooking');
@@ -73,7 +74,7 @@ class BookingService
     {
         return DB::transaction(function () use ($booking, $actor) {
             $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
-            abort_unless($actor->is_admin || $booking->user_id === $actor->id, 403);
+            abort_unless($actor->is_admin || ($booking->type === 'slot' && $booking->user_id === $actor->id), 403);
             if ($booking->status === 'confirmed') {
                 return $booking;
             }

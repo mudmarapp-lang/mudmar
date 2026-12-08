@@ -53,6 +53,11 @@ class Place extends DomainModel
         return $this->belongsTo(Category::class);
     }
 
+    public function coverImage(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(PlaceImage::class)->where('is_cover', true)->oldestOfMany();
+    }
+
     public function images(): HasMany
     {
         return $this->hasMany(PlaceImage::class);
