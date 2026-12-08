@@ -135,8 +135,8 @@ void main() {
     expect(find.text('نوسّع الدائرة؟'), findsOneWidget);
     await tester.tap(find.text('تعديل التصفية'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('إعادة تعيين'));
-    await tester.tap(find.text('تطبيق التصفية'));
+    await tester.tap(find.text('مسح الكل'));
+    await tester.tap(find.text('عرض النتائج'));
     await tester.pumpAndSettle();
     expect(find.text('نوسّع الدائرة؟'), findsNothing);
   });

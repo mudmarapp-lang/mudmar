@@ -67,7 +67,7 @@ class HomeScreen extends ConsumerWidget {
                         child: TextButton(
                           onPressed: ref.watch(locationProvider).loading
                               ? null
-                              : () => showLocationPicker(context, ref),
+                              : () => openLocationMap(context, ref),
                           child: Row(
                             children: [
                               const DesignAsset('4_6_imgIconMapPin', size: 21),
@@ -520,7 +520,7 @@ class _NearbySection extends ConsumerWidget {
       return InformationRow(
         title: 'اكتشف الأماكن القريبة منك',
         detail: 'اضغط لتحديد موقعك الحالي',
-        onTap: () => showLocationPicker(context, ref),
+        onTap: () => openLocationMap(context, ref),
       );
     }
     return ref

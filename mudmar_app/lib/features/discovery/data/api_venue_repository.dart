@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../domain/venue.dart';
+import '../../../core/location/location_service.dart';
 
 /// Laravel's published catalog. A failure is surfaced to the UI; there is no
 /// fixture fallback. Details supply prices/amenities absent from the list API.
@@ -36,6 +37,20 @@ class ApiVenueRepository implements VenueRepository {
       throw CatalogException('Catalog HTTP ${response.statusCode}');
     }
     return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  @override
+  Future<List<VenueAmenity>> amenities() async {
+    final payload = await _get('amenities') as Map<String, dynamic>;
+    return (payload['data'] as List<dynamic>)
+        .map(
+          (row) => VenueAmenity(
+            id: '${row['id']}',
+            name: row['name'] as String,
+            slug: row['slug'] as String,
+          ),
+        )
+        .toList();
   }
 
   @override
@@ -82,6 +97,24 @@ class ApiVenueRepository implements VenueRepository {
           : query.sort.name,
       'open_now': query.openNow ? '1' : '0',
     };
+    final filters = query.filters;
+    for (final (index, amenity) in filters.amenities.indexed) {
+      parameters['amenities[$index]'] = amenity;
+    }
+    if (filters.section != null) parameters['section'] = filters.section!;
+    if (filters.minRating != null) {
+      parameters['min_rating'] = '${filters.minRating}';
+    }
+    if (filters.minPrice != null) {
+      parameters['min_price'] = '${filters.minPrice}';
+    }
+    if (filters.maxPrice != null) {
+      parameters['max_price'] = '${filters.maxPrice}';
+    }
+    if (filters.durationDays != null) {
+      parameters['duration_days'] = '${filters.durationDays}';
+    }
+    if (filters.open24Hours) parameters['open_24_hours'] = '1';
     if (query.collection == VenueCollection.recommended) {
       parameters['recommended'] = '1';
     }
@@ -148,6 +181,7 @@ class ApiVenueRepository implements VenueRepository {
         : 'باقة';
     return Venue(
       id: '${row['id']}',
+      point: _point(row),
       name: row['name'] as String,
       district: row['district'] as String? ?? '',
       city: row['city'] as String? ?? '',
@@ -167,6 +201,19 @@ class ApiVenueRepository implements VenueRepository {
           .map((a) => a['name'] as String)
           .toList(),
     );
+  }
+
+  GeoPoint? _point(Map<String, dynamic> row) {
+    final lat = double.tryParse('${row['latitude']}');
+    final lng = double.tryParse('${row['longitude']}');
+    return lat != null &&
+            lng != null &&
+            lat.isFinite &&
+            lng.isFinite &&
+            lat.abs() <= 90 &&
+            lng.abs() <= 180
+        ? GeoPoint(lat, lng)
+        : null;
   }
 
   @override

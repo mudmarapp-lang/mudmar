@@ -86,11 +86,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('تصفية البحث'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('١٥ كم'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('١٥ كم'), findsOneWidget);
     tester.widget<Slider>(find.byType(Slider)).onChanged!(25);
     await tester.pumpAndSettle();
     expect(container.read(queryProvider).radius, 15);
-    await tester.tap(find.text('تطبيق التصفية'));
+    await tester.tap(find.text('عرض النتائج'));
     await tester.pumpAndSettle();
     expect(container.read(queryProvider).radius, 25);
     expect(repo.queries.last.radius, 25);

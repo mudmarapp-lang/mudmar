@@ -129,6 +129,7 @@ return [
         ],
     ],
     'fields' => [
+        'section' => 'القسم',
         'is_recommended' => 'يستحق التجربة',
         'visit_count' => 'عدد الزيارات',
         'id' => 'المعرّف',
@@ -241,6 +242,9 @@ return [
         'password' => 'كلمة المرور',
     ],
     'values' => [
+        'men_only' => 'للرجال فقط',
+        'women_only' => 'للنساء فقط',
+        'both_sections' => 'للرجال والنساء',
         'owner' => 'مالك',
         'manager' => 'مدير',
         'staff' => 'موظف',

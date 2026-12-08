@@ -21,6 +21,10 @@ final venueRepositoryProvider = Provider<VenueRepository>((ref) {
         : null,
   );
 });
+final amenitiesProvider = FutureProvider.autoDispose<List<VenueAmenity>>(
+  (ref) => ref.watch(venueRepositoryProvider).amenities(),
+  retry: (_, _) => null,
+);
 final categoriesProvider = FutureProvider<List<VenueCategory>>(
   (ref) => ref.watch(venueRepositoryProvider).categories(),
   retry: (count, error) => null,

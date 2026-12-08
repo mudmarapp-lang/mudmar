@@ -91,7 +91,7 @@ class NearbyScreen extends ConsumerWidget {
                   child: _control(
                     'بالقرب مني',
                     '7_837_imgIconMapPin',
-                    () => showLocationPicker(context, ref),
+                    () => openLocationMap(context, ref),
                     selected: true,
                   ),
                 ),
@@ -152,7 +152,7 @@ class NearbyScreen extends ConsumerWidget {
                           child: InformationRow(
                             title: 'حدد موقعك لعرض الأماكن القريبة',
                             detail: ref.watch(locationProvider).label,
-                            onTap: () => showLocationPicker(context, ref),
+                            onTap: () => openLocationMap(context, ref),
                           ),
                         );
                       }
@@ -162,8 +162,7 @@ class NearbyScreen extends ConsumerWidget {
                               onPrimary: () => ref
                                   .read(nearbyQueryProvider.notifier)
                                   .update(const VenueQuery()),
-                              onSecondary: () =>
-                                  showLocationPicker(context, ref),
+                              onSecondary: () => openLocationMap(context, ref),
                             )
                           : PagedVenueList(
                               key: ValueKey((

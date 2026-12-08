@@ -44,6 +44,72 @@ void main() {
     now: () => DateTime.utc(2026, 12, 8, 12),
   );
   test(
+    'amenities fetch all backend choices in one request without pagination',
+    () async {
+      final requests = <Uri>[];
+      final repo = repository(
+        MockClient((request) async {
+          requests.add(request.url);
+          return jsonResponse({
+            'data': List.generate(
+              25,
+              (i) => {'id': i, 'name': 'مرفق $i', 'slug': 'amenity-$i'},
+            ),
+          });
+        }),
+      );
+      final amenities = await repo.amenities();
+      expect(amenities, hasLength(25));
+      expect(amenities.last.slug, 'amenity-24');
+      expect(requests, hasLength(1));
+      expect(requests.single.path, '/api/v1/amenities');
+      expect(requests.single.queryParameters, isEmpty);
+    },
+  );
+  test(
+    'map filters and coordinates survive subsequent page requests',
+    () async {
+      final requests = <Uri>[];
+      final repo = repository(
+        MockClient((request) async {
+          requests.add(request.url);
+          return jsonResponse({
+            'data': [
+              {...place(1), 'latitude': '24.8', 'longitude': '46.6'},
+            ],
+            'current_page': int.parse(request.url.queryParameters['page']!),
+            'last_page': 2,
+            'total': 2,
+          });
+        }),
+      );
+      const query = VenueQuery(
+        origin: GeoPoint(24.8, 46.6),
+        nearby: true,
+        radius: 10,
+        filters: VenueFilters(
+          amenities: {'pool'},
+          section: 'women',
+          minRating: 4.5,
+          minPrice: 100,
+          maxPrice: 500,
+          durationDays: 30,
+          open24Hours: true,
+        ),
+      );
+      final first = await repo.searchPage(query);
+      await repo.searchPage(query, page: 2);
+      expect(first.items.single.point!.latitude, 24.8);
+      final second = {...requests.last.queryParameters}..remove('page');
+      final initial = {...requests.first.queryParameters}..remove('page');
+      expect(second, initial);
+      expect(second, containsPair('amenities[0]', 'pool'));
+      expect(second, containsPair('duration_days', '30'));
+      expect(second, containsPair('open_24_hours', '1'));
+      expect(second, containsPair('min_rating', '4.5'));
+    },
+  );
+  test(
     'discovery feeds request admin recommendations and visit ranking',
     () async {
       final requests = <Uri>[];

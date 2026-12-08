@@ -1,0 +1,628 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../../core/design/app_theme.dart';
+import '../../../core/design/design_asset.dart';
+import '../../../core/location/location_service.dart';
+import '../../../core/location/place_search_service.dart';
+import '../../../core/network/maps_config.dart';
+import '../domain/venue.dart';
+import 'discovery_controller.dart';
+import 'map_controller.dart';
+import 'map_filters.dart';
+import 'map_marker.dart';
+import 'widgets/discovery_shell.dart';
+export 'map_controller.dart'
+    show mapFeedProvider, mapCenterProvider, mapRadiusKm;
+
+class MapScreen extends ConsumerStatefulWidget {
+  const MapScreen({super.key});
+  @override
+  ConsumerState<MapScreen> createState() => _MapScreenState();
+}
+
+class _MapScreenState extends ConsumerState<MapScreen> {
+  GoogleMapController? _map;
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  late final PlaceSearchService _places;
+  Timer? _searchDebounce, _cameraDebounce;
+  List<PlaceSuggestion> _suggestions = [];
+  GeoPoint? _cameraTarget;
+  bool _locating = true, _searching = false, _resolving = false;
+  bool _showSuggestions = false;
+  LocationFailure? _locationFailure;
+  String? _searchError;
+  int _searchRequest = 0, _locationRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _places = ref.read(placeSearchServiceProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _locate();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _cameraDebounce?.cancel();
+    _search.dispose();
+    _searchFocus.dispose();
+    _map?.dispose();
+    unawaited(_places.endSession().catchError((Object _) {}));
+    super.dispose();
+  }
+
+  LatLng _latLng(GeoPoint point) => LatLng(point.latitude, point.longitude);
+
+  Future<void> _locate() async {
+    final request = ++_locationRequest;
+    _cameraDebounce?.cancel();
+    setState(() {
+      _locating = true;
+      _locationFailure = null;
+      ref.read(mapSelectionProvider.notifier).select(null);
+    });
+    try {
+      final point = await ref.read(locationServiceProvider).current();
+      if (!mounted || request != _locationRequest) return;
+      await _moveCenter(point);
+    } on LocationFailure catch (failure) {
+      if (mounted && request == _locationRequest) {
+        setState(() => _locationFailure = failure);
+      }
+    } catch (_) {
+      if (mounted && request == _locationRequest) {
+        setState(
+          () => _locationFailure = const LocationFailure(
+            LocationProblem.unavailable,
+          ),
+        );
+      }
+    } finally {
+      if (mounted && request == _locationRequest) {
+        setState(() => _locating = false);
+      }
+    }
+  }
+
+  Future<void> _moveCenter(GeoPoint point) async {
+    _cameraDebounce?.cancel();
+    _cameraTarget = point;
+    setState(() {
+      ref.read(mapSelectionProvider.notifier).select(null);
+      _showSuggestions = false;
+    });
+    final old = ref.read(mapCenterProvider);
+    ref.read(mapCenterProvider.notifier).move(point);
+    if (old?.latitude == point.latitude && old?.longitude == point.longitude) {
+      ref.invalidate(mapFeedProvider);
+    }
+    await _map?.animateCamera(CameraUpdate.newLatLngZoom(_latLng(point), 13));
+  }
+
+  void _cameraIdle() {
+    final target = _cameraTarget;
+    if (target == null || _locating || _resolving) return;
+    final current = ref.read(mapCenterProvider);
+    // Ignore small native-camera rounding differences after programmatic moves.
+    if (current != null &&
+        (target.latitude - current.latitude).abs() < .0001 &&
+        (target.longitude - current.longitude).abs() < .0001) {
+      return;
+    }
+    _cameraDebounce?.cancel();
+    _cameraDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      ref.read(mapSelectionProvider.notifier).select(null);
+      ref.read(mapCenterProvider.notifier).move(target);
+    });
+  }
+
+  void _onSearchChanged(String text) {
+    _searchDebounce?.cancel();
+    final request = ++_searchRequest;
+    setState(() {
+      _suggestions = [];
+      _resolving = false;
+      _searchError = null;
+      _showSuggestions = text.trim().isNotEmpty;
+      _searching = text.trim().isNotEmpty;
+    });
+    if (text.trim().isEmpty) return;
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 350),
+      () => _searchPlaces(text, request),
+    );
+  }
+
+  Future<void> _searchPlaces(String text, int request) async {
+    try {
+      final results = await _places.search(text);
+      if (!mounted || request != _searchRequest) return;
+      setState(() {
+        _suggestions = results;
+        _searching = false;
+        _searchError = results.isEmpty
+            ? 'لم نجد هذا المكان في السعودية. جرّب اسمًا آخر.'
+            : null;
+      });
+    } catch (_) {
+      if (mounted && request == _searchRequest) {
+        setState(() {
+          _searching = false;
+          _searchError = 'تعذّر البحث عن الأماكن. أعد المحاولة.';
+        });
+      }
+    }
+  }
+
+  Future<void> _choose(PlaceSuggestion suggestion) async {
+    final request = ++_searchRequest;
+    ++_locationRequest;
+    _searchDebounce?.cancel();
+    _searchFocus.unfocus();
+    setState(() {
+      _resolving = true;
+      _locating = false;
+      _searching = false;
+      _suggestions = [];
+      _searchError = null;
+    });
+    try {
+      final result = await _places.resolve(suggestion);
+      if (!mounted || request != _searchRequest) return;
+      _search.text = suggestion.title;
+      setState(() => _locationFailure = null);
+      await _moveCenter(result.point);
+    } catch (_) {
+      if (mounted && request == _searchRequest) {
+        setState(() {
+          _searchError = 'تعذّر تحديد المكان. اختر مكانًا داخل السعودية.';
+          _showSuggestions = true;
+        });
+      }
+    } finally {
+      if (mounted && request == _searchRequest) {
+        setState(() => _resolving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final center = ref.watch(mapCenterProvider);
+    final feed = ref.watch(mapFeedProvider);
+    final venues = feed.asData?.value.items ?? <Venue>[];
+    final selected = venues
+        .where((place) => place.id == ref.watch(mapSelectionProvider))
+        .firstOrNull;
+    final markerIcons = <String, BitmapDescriptor>{};
+    for (final venue in venues) {
+      if (venue.point == null) continue;
+      final normal = ref.watch(mapMarkerProvider((venue, false))).asData?.value;
+      final icon = selected?.id == venue.id
+          ? ref.watch(mapMarkerProvider((venue, true))).asData?.value ?? normal
+          : normal;
+      if (icon != null) markerIcons[venue.id] = icon;
+    }
+    return Scaffold(
+      bottomNavigationBar: const DiscoveryNavigation(),
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ref
+                  .watch(mapsConfiguredProvider)
+                  .when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (_, _) =>
+                        const Center(child: Text('تعذّر تحميل الخريطة')),
+                    data: (configured) => !configured
+                        ? const Center(
+                            child: Text('خريطة Google غير متاحة حاليًا'),
+                          )
+                        : GoogleMap(
+                            initialCameraPosition: CameraPosition(
+                              target: center == null
+                                  ? const LatLng(24.7136, 46.6753)
+                                  : _latLng(center),
+                              zoom: 13,
+                            ),
+                            onMapCreated: (controller) {
+                              if (!mounted) {
+                                controller.dispose();
+                                return;
+                              }
+                              _map = controller;
+                              final point = ref.read(mapCenterProvider);
+                              if (point != null) {
+                                controller.moveCamera(
+                                  CameraUpdate.newLatLngZoom(
+                                    _latLng(point),
+                                    13,
+                                  ),
+                                );
+                              }
+                            },
+                            onCameraMove: (position) =>
+                                _cameraTarget = GeoPoint(
+                                  position.target.latitude,
+                                  position.target.longitude,
+                                ),
+                            onCameraMoveStarted: () =>
+                                _cameraDebounce?.cancel(),
+                            onCameraIdle: _cameraIdle,
+                            onTap: (_) {
+                              _searchFocus.unfocus();
+                              setState(() {
+                                ref
+                                    .read(mapSelectionProvider.notifier)
+                                    .select(null);
+                                _showSuggestions = false;
+                              });
+                            },
+                            zoomControlsEnabled: false,
+                            myLocationButtonEnabled: false,
+                            mapToolbarEnabled: false,
+                            padding: const EdgeInsets.only(
+                              top: 90,
+                              bottom: 166,
+                            ),
+                            markers: {
+                              for (final venue in venues)
+                                if (markerIcons[venue.id] case final icon?)
+                                  Marker(
+                                    markerId: MarkerId(venue.id),
+                                    anchor: const Offset(.5, .45),
+                                    position: _latLng(venue.point!),
+                                    consumeTapEvents: true,
+                                    zIndexInt: selected?.id == venue.id ? 2 : 1,
+                                    icon: icon,
+                                    onTap: () {
+                                      _searchFocus.unfocus();
+                                      setState(() {
+                                        ref
+                                            .read(mapSelectionProvider.notifier)
+                                            .select(venue.id);
+                                        _showSuggestions = false;
+                                      });
+                                    },
+                                  ),
+                            },
+                          ),
+                  ),
+            ),
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 160,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [AppColors.paper, Color(0x00F7F8F2)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 16,
+              left: 16,
+              right: 16,
+              child: Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: AppColors.line),
+                ),
+                child: Row(
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: DesignAsset('map_imgIconSearch', size: 22),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _search,
+                        focusNode: _searchFocus,
+                        onChanged: _onSearchChanged,
+                        onTap: () {
+                          if (_search.text.isNotEmpty) {
+                            setState(() => _showSuggestions = true);
+                          }
+                        },
+                        decoration: const InputDecoration(
+                          hintText: 'ابحث عن موقع',
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ),
+                    if (_search.text.isNotEmpty)
+                      IconButton(
+                        tooltip: 'مسح البحث',
+                        onPressed: () {
+                          _search.clear();
+                          _onSearchChanged('');
+                        },
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    IconButton(
+                      tooltip: 'تصفية',
+                      onPressed: () {
+                        setState(() => _showSuggestions = false);
+                        showMapFilters(context, ref, fixedRadius: true);
+                      },
+                      icon: const DesignAsset(
+                        'map_imgIconSlidersHorizontal',
+                        size: 18,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_showSuggestions)
+              Positioned(
+                top: 80,
+                left: 16,
+                right: 16,
+                child: Material(
+                  color: Colors.white,
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 300),
+                    child: _searching || _resolving
+                        ? const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: LinearProgressIndicator(),
+                          )
+                        : _searchError != null
+                        ? Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_searchError!),
+                                TextButton(
+                                  onPressed: () =>
+                                      _onSearchChanged(_search.text),
+                                  child: const Text('إعادة المحاولة'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ListView(
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            children: [
+                              for (final suggestion in _suggestions)
+                                ListTile(
+                                  leading: const Icon(
+                                    Icons.location_on_outlined,
+                                  ),
+                                  title: Text(suggestion.title),
+                                  subtitle: Text(suggestion.subtitle),
+                                  onTap: () => _choose(suggestion),
+                                ),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
+            if (_locating || feed.isLoading || _resolving)
+              const Positioned(
+                top: 78,
+                left: 24,
+                right: 24,
+                child: LinearProgressIndicator(),
+              ),
+            Positioned(
+              left: 16,
+              bottom: selected == null ? 24 : 160,
+              child: FloatingActionButton.small(
+                heroTag: 'map-recenter',
+                tooltip: 'موقعي الحالي',
+                onPressed: _locating ? null : _locate,
+                backgroundColor: Colors.white,
+                child: const DesignAsset('map_imgIconNavigation'),
+              ),
+            ),
+            if (!_locating && center == null)
+              Positioned(
+                left: 72,
+                right: 16,
+                bottom: 24,
+                child: _message(
+                  _locationFailure?.message ??
+                      'اسمح باستخدام الموقع أو ابحث عن مكان في السعودية',
+                  _locate,
+                  'إعادة تحديد موقعي',
+                  settings:
+                      _locationFailure?.problem == LocationProblem.disabled ||
+                      _locationFailure?.problem ==
+                          LocationProblem.deniedForever,
+                ),
+              ),
+            if (center != null && feed.hasError)
+              Positioned(
+                left: 72,
+                right: 16,
+                bottom: 24,
+                child: _message(
+                  'تعذّر تحميل الأماكن',
+                  () => ref.invalidate(mapFeedProvider),
+                  'إعادة المحاولة',
+                ),
+              ),
+            if (feed.asData?.value.loadMoreError != null)
+              Positioned(
+                top: 90,
+                left: 16,
+                right: 16,
+                child: _message(
+                  'تعذّر تحميل بعض الأماكن',
+                  ref.read(mapFeedProvider.notifier).retryRemaining,
+                  'إعادة المحاولة',
+                ),
+              ),
+            if (feed.asData?.value.loadingMore == true)
+              const Positioned(
+                top: 78,
+                left: 24,
+                right: 24,
+                child: LinearProgressIndicator(),
+              ),
+            if (selected != null)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 24,
+                height: 120,
+                child: MapVenuePreview(venue: selected),
+              ),
+            if (center != null &&
+                feed.hasValue &&
+                !feed.isLoading &&
+                venues.isEmpty)
+              Positioned(
+                left: 72,
+                right: 16,
+                bottom: 24,
+                child: _message(
+                  'لا توجد أماكن تطابق بحثك ضمن ٧ كم',
+                  () => showMapFilters(context, ref, fixedRadius: true),
+                  'تعديل التصفية',
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _message(
+    String text,
+    VoidCallback action,
+    String label, {
+    bool settings = false,
+  }) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(24),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text),
+          TextButton(onPressed: action, child: Text(label)),
+          if (settings)
+            TextButton(
+              onPressed: () => ref
+                  .read(locationServiceProvider)
+                  .openSettings(
+                    app:
+                        _locationFailure?.problem ==
+                        LocationProblem.deniedForever,
+                  ),
+              child: const Text('فتح الإعدادات'),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class MapVenuePreview extends StatelessWidget {
+  const MapVenuePreview({super.key, required this.venue});
+  final Venue venue;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(24),
+      side: const BorderSide(color: AppColors.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => context.push('/places/${venue.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    venue.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${venue.rating == null ? venue.ratingLabel : arabicNumber(venue.rating!)} · ${venue.distance == null ? '' : '${arabicNumber(venue.distance!)} كم · '}${venue.openNow ? 'مفتوح الآن' : 'مغلق الآن'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    venue.priceLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.brand,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                width: 92,
+                height: 96,
+                child: venue.image.isEmpty
+                    ? const Icon(Icons.image_not_supported_outlined)
+                    : Image.network(
+                        venue.image,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            const Icon(Icons.image_not_supported_outlined),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

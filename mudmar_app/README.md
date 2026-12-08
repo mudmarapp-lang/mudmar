@@ -1,6 +1,6 @@
 # Mudmar customer app
 
-Fresh Flutter application, separate from `growth_world_app`. Implements Figma section **01 — الاكتشاف والبحث · 01–08**.
+Fresh Flutter application, separate from `growth_world_app`. Implements Figma sections **01 — الاكتشاف والبحث · 01–08** and **02 — الخريطة والتصفية · 09–15**.
 
 Design: https://www.figma.com/design/wJ4KBeALN4oejeI5DDuM0d/?node-id=85-3106
 
@@ -21,6 +21,9 @@ flutter run
 | --- | --- | --- |
 | `/` | 4:2 | Discovery home, RTL category strip and venue carousels |
 | `/search` | 4:43 | Search, filters, results and progressive display |
+| `/map` | 4:131, 15:1275 | Live Google map, Saudi Google Places search and all places within 7 km |
+| `/location-permission` | 6:475 | Location explanation, permission and settings recovery |
+| `/filters` | 4:84 | Full-page alternative to the map filter sheet |
 | `/nearby` | 7:837 | Nearby venues, radius and open-now controls |
 | `/categories` | 7:903 | Browse categories |
 | `/sort` | 6:491 | Apply or discard a sort choice |
@@ -46,9 +49,9 @@ Search also renders loading, empty and failure states from its repository result
 
 Categories, venue names, cover images, package prices, amenities and opening hours now come from the local Laravel API. That database currently contains seeded sample records; the client no longer falls back to bundled demo venues. API errors render retry states.
 
-The list endpoint returns complete card data in bounded pages. The app requests one page at a time and loads more on scroll in search/nearby screens; it never fetches all result pages upfront. Sorting, open-now/category/search filters and radius filtering run on the backend before pagination. Later-page errors retain existing results and offer retry; changed queries and pull-to-refresh restart at page one. Opening status uses Asia/Riyadh. Missing prices and photos show unavailable states; ratings and distances are not invented. Popularity ranking and server-side favorites remain unavailable. Favorites are session-local. GPS or a confirmed map selection updates the origin used for API distances and nearby results.
+The list endpoint returns complete card data in bounded pages. The app requests one page at a time and loads more on scroll in search/nearby screens; these lists never fetch all result pages upfront. Sorting, open-now/category/search filters and radius filtering run on the backend before pagination. Later-page errors retain existing results and offer retry; changed queries and pull-to-refresh restart at page one. Opening status uses Asia/Riyadh. Missing prices and photos show unavailable states; ratings and distances are not invented. Popularity ranking and server-side favorites remain unavailable. Favorites are session-local. GPS supplies the origin used for API distances and nearby results. The map maintains its own center.
 
-The map, assistant, venue details, comparison, bookings and account flows belong to subsequent design sections. Their entry points show an Arabic availability message. Filters and location pickers are minimal functional supporting UI because this section does not specify their full designs.
+The map opens at a fresh GPS fix and uses live Google tiles and API coordinates/photos. It loads every matching place within a fixed 7 km of its center through sequential bounded API pages. Moving the map or selecting a Google Places result updates the center and reloads those results. Google suggestions and resolved destinations are restricted to Saudi Arabia. Typing searches Google Places rather than the venue catalog. Place previews appear only after tapping a marker; tapping the map dismisses the preview. Partial load failures preserve retrieved markers and offer retry. The former location-picker route and screen have been removed; location entry points open the map. Map filters apply amenities, section (the dedicated places.section value: men, women or both), stored rating, whole-riyal price, matching period-access duration and opening hours on the server. The map radius remains 7 km; other catalog screens retain their radius controls. The 24-hour filter requires a midnight-to-23:59-or-later opening interval on all seven weekdays. Filters remain drafts until applied; close discards changes. The full-page filter alternative is available from the sheet. Map keys continue to use the existing native configuration; unavailable maps expose an explicit message. Assistant, comparison, bookings and account flows remain subsequent sections.
 
 ## Verification
 

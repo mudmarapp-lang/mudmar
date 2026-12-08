@@ -129,6 +129,7 @@ return [
         ],
     ],
     'fields' => [
+        'section' => 'Section',
         'is_recommended' => 'Worth trying',
         'visit_count' => 'Visits',
         'id' => 'Id',
@@ -241,6 +242,9 @@ return [
         'password' => 'Password',
     ],
     'values' => [
+        'men_only' => 'Men only',
+        'women_only' => 'Women only',
+        'both_sections' => 'Both',
         'owner' => 'Owner',
         'manager' => 'Manager',
         'staff' => 'Staff',

@@ -1,3 +1,4 @@
+import 'map_filters.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,6 @@ import 'widgets/discovery_shell.dart';
 import 'widgets/catalog_refresh.dart';
 import '../../../core/design/shimmer.dart';
 import 'widgets/search_field.dart';
-import 'widgets/radius_slider.dart';
 import 'widgets/paged_venue_list.dart';
 import 'pagination_controller.dart';
 
@@ -104,9 +104,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     showFilters(context, ref);
                   }
                 },
-                onSecondary: () => showError
-                    ? context.go('/')
-                    : showLocationPicker(context, ref),
+                onSecondary: () =>
+                    showError ? context.go('/') : openLocationMap(context, ref),
               ),
             )
           else ...[
@@ -194,7 +193,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   data: (feed) => feed.items.isEmpty
                       ? SearchMessage(
                           onPrimary: () => showFilters(context, ref),
-                          onSecondary: () => showLocationPicker(context, ref),
+                          onSecondary: () => openLocationMap(context, ref),
                         )
                       : PagedVenueList(
                           key: ValueKey((
@@ -376,86 +375,9 @@ class SearchMessage extends StatelessWidget {
   );
 }
 
-Future<bool> showFilters(BuildContext context, WidgetRef ref) async {
-  final current = ref.read(queryProvider);
-  final result = await showModalBottomSheet<VenueQuery>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (context) => _FiltersSheet(
-      query: current,
-      categories: ref.read(categoriesProvider).asData?.value ?? [],
-    ),
-  );
-  if (result != null) ref.read(queryProvider.notifier).update(result);
-  return result != null;
-}
+Future<bool> showFilters(BuildContext context, WidgetRef ref) =>
+    showMapFilters(context, ref);
 
-class _FiltersSheet extends StatefulWidget {
-  const _FiltersSheet({required this.query, required this.categories});
-  final List<VenueCategory> categories;
-  final VenueQuery query;
-  @override
-  State<_FiltersSheet> createState() => _FiltersSheetState();
-}
-
-class _FiltersSheetState extends State<_FiltersSheet> {
-  late VenueQuery query = widget.query.copyWith(
-    radius: widget.query.radius.clamp(1.0, 30.0).toDouble(),
-  );
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: EdgeInsets.fromLTRB(
-      24,
-      24,
-      24,
-      MediaQuery.viewInsetsOf(context).bottom + 24,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('تصفية البحث', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<String>(
-          initialValue: query.category ?? 'الكل',
-          decoration: const InputDecoration(labelText: 'الفئة'),
-          items: [
-            'الكل',
-            ...widget.categories.map((e) => e.name),
-          ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-          onChanged: (value) => setState(
-            () => query = query.copyWith(
-              category: value,
-              clearCategory: value == 'الكل',
-            ),
-          ),
-        ),
-        SwitchListTile(
-          title: const Text('مفتوح الآن'),
-          value: query.openNow,
-          onChanged: (value) =>
-              setState(() => query = query.copyWith(openNow: value)),
-        ),
-        RadiusSlider(
-          value: query.radius,
-          onChanged: (radius) =>
-              setState(() => query = query.copyWith(radius: radius)),
-        ),
-
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, query),
-          child: const Text('تطبيق التصفية'),
-        ),
-        TextButton(
-          onPressed: () => setState(() => query = const VenueQuery()),
-          child: const Text('إعادة تعيين'),
-        ),
-      ],
-    ),
-  );
-}
-
-Future<void> showLocationPicker(BuildContext context, WidgetRef ref) async {
-  await context.push('/location');
+Future<void> openLocationMap(BuildContext context, WidgetRef ref) async {
+  await context.push('/map');
 }

@@ -54,6 +54,7 @@ class PlaceResource extends BaseResource
     public static function bookingFields(): array
     {
         return [
+            Select::make('section')->label(__('admin.fields.section'))->options(['men' => __('admin.values.men_only'), 'women' => __('admin.values.women_only'), 'both' => __('admin.values.both_sections')])->default('both')->required()->in(['men', 'women', 'both']),
             Select::make('booking_type')->label(__('admin.fields.booking_type'))->options(['packages' => __('admin.values.packages'), 'slots' => __('admin.values.slots'), 'both' => __('admin.values.both')])->default('packages')->required()->helperText(__('ux.booking_hint')),
             Select::make('status')->label(__('ux.visible_status'))->options(['draft' => __('ux.draft'), 'published' => __('ux.published'), 'archived' => __('ux.archived')])->default('draft')->required()->helperText(__('ux.draft_hint')),
             TextInput::make('cancellation_notice_hours')->label(__('admin.fields.cancellation_notice_hours'))->integer()->minValue(0)->default(12)->required(),
@@ -84,6 +85,7 @@ class PlaceResource extends BaseResource
             }),
         ])->filters([
             SelectFilter::make('category')->label(__('admin.fields.category_id'))->relationship('category', 'name'),
+            SelectFilter::make('section')->label(__('admin.fields.section'))->options(['men' => __('admin.values.men_only'), 'women' => __('admin.values.women_only'), 'both' => __('admin.values.both_sections')]),
             SelectFilter::make('booking_type')->label(__('admin.fields.booking_type'))->options(['packages' => __('admin.values.packages'), 'slots' => __('admin.values.slots'), 'both' => __('admin.values.both')]),
             SelectFilter::make('status')->label(__('admin.fields.status'))->options(['draft' => __('ux.draft'), 'published' => __('ux.published'), 'archived' => __('ux.archived')]),
         ])->recordUrl(fn (Place $record) => static::getUrl('edit', ['record' => $record]))

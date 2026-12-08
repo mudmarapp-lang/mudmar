@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Place extends DomainModel
 {
-    protected $attributes = ['timezone' => 'Asia/Riyadh', 'city' => 'الرياض', 'booking_type' => 'packages', 'status' => 'draft', 'cancellation_notice_hours' => 12];
+    protected $attributes = ['timezone' => 'Asia/Riyadh', 'city' => 'الرياض', 'booking_type' => 'packages', 'section' => 'both', 'status' => 'draft', 'cancellation_notice_hours' => 12];
 
     use SoftDeletes;
 

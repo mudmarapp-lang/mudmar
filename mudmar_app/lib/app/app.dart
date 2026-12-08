@@ -3,10 +3,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/design/app_theme.dart';
+import '../features/discovery/presentation/map_screen.dart';
+import '../features/discovery/presentation/map_filters.dart';
+import '../features/discovery/presentation/location_permission_screen.dart';
 import '../features/discovery/presentation/home_screen.dart';
 import '../features/discovery/presentation/search_screen.dart';
 import '../features/discovery/presentation/browse_screens.dart';
-import '../features/discovery/presentation/location_picker_screen.dart';
 import '../features/discovery/presentation/discovery_controller.dart';
 import '../features/discovery/presentation/place_screen.dart';
 
@@ -21,14 +23,17 @@ final startupLocationProvider = FutureProvider<void>((ref) async {
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     routes: [
+      GoRoute(path: '/map', builder: (_, _) => const MapScreen()),
+      GoRoute(path: '/filters', builder: (_, _) => const MapFiltersScreen()),
+      GoRoute(
+        path: '/location-permission',
+        builder: (_, _) => const LocationPermissionScreen(),
+      ),
       GoRoute(
         path: '/places/:id',
         builder: (_, state) => PlaceScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
-        path: '/location',
-        builder: (_, state) => const LocationPickerScreen(),
-      ),
+
       GoRoute(path: '/', builder: (_, state) => const HomeScreen()),
       GoRoute(
         path: '/search',
@@ -78,10 +83,7 @@ class _MudmarAppState extends ConsumerState<MudmarApp>
     final path = _router.routeInformationProvider.value.uri.path;
     final previous = _lastPath;
     _lastPath = path;
-    // A just-confirmed manual location should survive returning from the picker.
-    if (path != previous &&
-        previous != '/location' &&
-        _locationScreens.contains(path)) {
+    if (path != previous && _locationScreens.contains(path)) {
       _refreshLocation();
     }
   }

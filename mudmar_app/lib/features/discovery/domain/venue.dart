@@ -21,7 +21,9 @@ class Venue {
     this.description = '',
     this.visitCount = 0,
     this.isRecommended = false,
+    this.point,
   });
+  final GeoPoint? point;
   final String id, name, district, image, category;
   final int? price;
   final int reviewCount;
@@ -71,7 +73,9 @@ class VenueQuery {
     this.origin,
     this.nearby = false,
     this.collection = VenueCollection.all,
+    this.filters = const VenueFilters(),
   });
+  final VenueFilters filters;
   final String text;
   final String? category;
   final VenueSort sort;
@@ -90,6 +94,7 @@ class VenueQuery {
     GeoPoint? origin,
     bool? nearby,
     VenueCollection? collection,
+    VenueFilters? filters,
   }) => VenueQuery(
     text: text ?? this.text,
     category: clearCategory ? null : category ?? this.category,
@@ -99,6 +104,7 @@ class VenueQuery {
     origin: origin ?? this.origin,
     nearby: nearby ?? this.nearby,
     collection: collection ?? this.collection,
+    filters: filters ?? this.filters,
   );
 }
 
@@ -111,6 +117,7 @@ abstract interface class VenueRepository {
     int perPage = 10,
   });
   Future<List<VenueCategory>> categories();
+  Future<List<VenueAmenity>> amenities();
   Future<Venue> openPlace(String id);
 }
 
@@ -135,4 +142,52 @@ class VenuePage {
   final List<Venue> items;
   final int total;
   final int? nextPage;
+}
+
+/// Immutable filter draft shared by the sheet, full page, and API requests.
+class VenueFilters {
+  const VenueFilters({
+    this.amenities = const {},
+    this.section,
+    this.minRating,
+    this.minPrice,
+    this.maxPrice,
+    this.durationDays,
+    this.open24Hours = false,
+  });
+  final Set<String> amenities;
+  final String? section;
+  final double? minRating;
+  final int? minPrice, maxPrice, durationDays;
+  final bool open24Hours;
+  VenueFilters copyWith({
+    Set<String>? amenities,
+    String? section,
+    double? minRating,
+    int? minPrice,
+    int? maxPrice,
+    int? durationDays,
+    bool? open24Hours,
+    bool clearSection = false,
+    bool clearRating = false,
+    bool clearPrice = false,
+    bool clearDuration = false,
+  }) => VenueFilters(
+    amenities: Set.unmodifiable(amenities ?? this.amenities),
+    section: clearSection ? null : section ?? this.section,
+    minRating: clearRating ? null : minRating ?? this.minRating,
+    minPrice: clearPrice ? null : minPrice ?? this.minPrice,
+    maxPrice: clearPrice ? null : maxPrice ?? this.maxPrice,
+    durationDays: clearDuration ? null : durationDays ?? this.durationDays,
+    open24Hours: open24Hours ?? this.open24Hours,
+  );
+}
+
+class VenueAmenity {
+  const VenueAmenity({
+    required this.id,
+    required this.name,
+    required this.slug,
+  });
+  final String id, name, slug;
 }

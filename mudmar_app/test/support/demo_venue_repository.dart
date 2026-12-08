@@ -3,6 +3,11 @@ import 'package:mudmar_app/features/discovery/domain/venue.dart';
 /// Explicit fixture data until the backend contract is connected.
 /// The presentation layer depends only on VenueRepository.
 class DemoVenueRepository implements VenueRepository {
+  @override
+  Future<List<VenueAmenity>> amenities() async => const [
+    VenueAmenity(id: '1', name: 'مسبح', slug: 'pool'),
+    VenueAmenity(id: '2', name: 'ساونا', slug: 'sauna'),
+  ];
   final openedPlaces = <String>[];
   @override
   Future<Venue> openPlace(String id) async {

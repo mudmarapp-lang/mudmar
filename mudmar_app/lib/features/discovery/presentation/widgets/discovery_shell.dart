@@ -80,7 +80,7 @@ class DiscoveryNavigation extends StatelessWidget {
               'اكتشف',
               '4_37_imgIconHouse',
               () => context.go('/'),
-              active: true,
+              active: GoRouterState.of(context).uri.path != '/map',
             ),
             _tab(
               context,
@@ -93,7 +93,7 @@ class DiscoveryNavigation extends StatelessWidget {
                 button: true,
                 label: 'الخريطة',
                 child: InkWell(
-                  onTap: () => showUpcomingSection(context, 'الخريطة'),
+                  onTap: () => context.go('/map'),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
