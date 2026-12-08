@@ -8,16 +8,23 @@ import '../features/discovery/presentation/search_screen.dart';
 import '../features/discovery/presentation/browse_screens.dart';
 import '../features/discovery/presentation/location_picker_screen.dart';
 import '../features/discovery/presentation/discovery_controller.dart';
+import '../features/discovery/presentation/place_screen.dart';
 
 final startupLocationProvider = FutureProvider<void>((ref) async {
   // Start after the app's first build so permission prompts have an active UI.
   await Future<void>.delayed(Duration.zero);
-  if (ref.mounted) await ref.read(locationProvider.notifier).locate();
+  if (ref.mounted) {
+    await ref.read(locationProvider.notifier).locate(preserveSelection: true);
+  }
 });
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     routes: [
+      GoRoute(
+        path: '/places/:id',
+        builder: (_, state) => PlaceScreen(id: state.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/location',
         builder: (_, state) => const LocationPickerScreen(),
@@ -81,7 +88,11 @@ class _MudmarAppState extends ConsumerState<MudmarApp>
 
   void _refreshLocation() {
     Future<void>.delayed(Duration.zero, () async {
-      if (mounted) await ref.read(locationProvider.notifier).locate();
+      if (mounted) {
+        await ref
+            .read(locationProvider.notifier)
+            .locate(preserveSelection: true);
+      }
     });
   }
 

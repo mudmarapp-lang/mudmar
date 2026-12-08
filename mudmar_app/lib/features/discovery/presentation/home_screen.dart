@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../core/design/design_asset.dart';
 import '../domain/venue.dart';
 import 'discovery_controller.dart';
+import 'pagination_controller.dart';
 import 'widgets/discovery_shell.dart';
 import 'widgets/catalog_refresh.dart';
 import 'widgets/ai_sparkles.dart';
@@ -16,7 +18,7 @@ class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final venues = ref.watch(discoveryVenuesProvider);
+    final venues = ref.watch(discoveryFeedProvider);
     final categoryState = ref.watch(categoriesProvider);
     final categories = [
       const VenueCategory(id: '', name: 'الكل', slug: 'all'),
@@ -26,10 +28,11 @@ class HomeScreen extends ConsumerWidget {
       child: CatalogRefresh(
         onRefresh: () => refreshCatalog(ref, () async {
           await Future.wait([
-            ref.refresh(discoveryVenuesProvider.future),
+            ref.refresh(discoveryFeedProvider.future),
             ref.refresh(categoriesProvider.future),
+            ref.refresh(mostVisitedFeedProvider.future),
             if (ref.read(locationPointProvider) != null)
-              ref.refresh(nearbyVenuesProvider.future),
+              ref.refresh(homeNearbyFeedProvider.future),
           ]);
         }),
         child: venues.when(
@@ -37,8 +40,8 @@ class HomeScreen extends ConsumerWidget {
           loading: () => const SearchLoading(),
           error: (error, stack) => SearchMessage(
             error: true,
-            onPrimary: () => ref.invalidate(discoveryVenuesProvider),
-            onSecondary: () => ref.invalidate(discoveryVenuesProvider),
+            onPrimary: () => ref.invalidate(discoveryFeedProvider),
+            onSecondary: () => ref.invalidate(discoveryFeedProvider),
           ),
           data: (items) => ListView(
             key: const PageStorageKey('discovery-list'),
@@ -192,27 +195,29 @@ class HomeScreen extends ConsumerWidget {
                 onTap: () => showUpcomingSection(context, 'مساعد مضمار'),
               ),
               const SizedBox(height: 20),
-              _VenueSection(
-                title: 'أماكن تستحق التجربة',
-                venues: items,
-                onAll: () {
-                  ref.read(queryProvider.notifier).update(const VenueQuery());
-                  context.push('/search');
-                },
-              ),
+              if (items.items.isNotEmpty)
+                _VenueSection(
+                  title: 'أماكن تستحق التجربة',
+                  feed: items,
+                  onLoadMore: ref.read(discoveryFeedProvider.notifier).loadMore,
+                  onAll: () {
+                    ref
+                        .read(queryProvider.notifier)
+                        .update(
+                          const VenueQuery(
+                            collection: VenueCollection.recommended,
+                            radius: homeVenueRadiusKm,
+                          ),
+                        );
+                    context.push('/search');
+                  },
+                ),
               const SizedBox(height: 20),
               _MapBanner(onTap: () => showUpcomingSection(context, 'الخريطة')),
               const SizedBox(height: 20),
               const _NearbySection(),
               const SizedBox(height: 20),
-              _VenueSection(
-                title: 'الأكثر زيارة في مضمار',
-                venues: items,
-                onAll: () {
-                  ref.read(queryProvider.notifier).update(const VenueQuery());
-                  context.push('/search');
-                },
-              ),
+              const _MostVisitedSection(),
               const SizedBox(height: 20),
               TextButton(
                 onPressed: () => context.push('/categories'),
@@ -229,11 +234,13 @@ class HomeScreen extends ConsumerWidget {
 class _VenueSection extends StatelessWidget {
   const _VenueSection({
     required this.title,
-    required this.venues,
+    required this.feed,
+    required this.onLoadMore,
     required this.onAll,
   });
   final String title;
-  final List<Venue> venues;
+  final VenueFeed feed;
+  final Future<void> Function() onLoadMore;
   final VoidCallback onAll;
   @override
   Widget build(BuildContext context) => Column(
@@ -255,16 +262,81 @@ class _VenueSection extends StatelessWidget {
       const SizedBox(height: 12),
       SizedBox(
         height: 292,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: venues.length,
-          separatorBuilder: (_, index) => const SizedBox(width: 12),
-          itemBuilder: (context, index) =>
-              VenueCard(venues[index], compact: true),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if ((notification is ScrollUpdateNotification ||
+                    notification is OverscrollNotification) &&
+                notification.depth == 0 &&
+                notification.metrics.axis == Axis.horizontal &&
+                notification.metrics.extentAfter < 400 &&
+                feed.nextPage != null &&
+                !feed.loadingMore &&
+                feed.loadMoreError == null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) unawaited(onLoadMore());
+              });
+            }
+            return false;
+          },
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: feed.items.length + (feed.nextPage == null ? 0 : 1),
+            separatorBuilder: (_, index) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              if (index < feed.items.length) {
+                return VenueCard(feed.items[index], compact: true);
+              }
+              return SizedBox(
+                width: 80,
+                child: Center(
+                  child: feed.loadMoreError != null
+                      ? TextButton(
+                          onPressed: onLoadMore,
+                          child: const Text('إعادة المحاولة'),
+                        )
+                      : feed.loadingMore
+                      ? const CircularProgressIndicator()
+                      : const SizedBox.shrink(),
+                ),
+              );
+            },
+          ),
         ),
       ),
     ],
   );
+}
+
+class _MostVisitedSection extends ConsumerWidget {
+  const _MostVisitedSection();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ref
+      .watch(mostVisitedFeedProvider)
+      .when(
+        loading: () => const SizedBox(height: 292, child: SearchLoading()),
+        error: (error, stack) => TextButton(
+          onPressed: () => ref.invalidate(mostVisitedFeedProvider),
+          child: const Text('إعادة تحميل الأماكن الأكثر زيارة'),
+        ),
+        data: (items) => items.items.isEmpty
+            ? const SizedBox.shrink()
+            : _VenueSection(
+                title: 'الأكثر زيارة في مضمار',
+                feed: items,
+                onLoadMore: ref.read(mostVisitedFeedProvider.notifier).loadMore,
+                onAll: () {
+                  ref
+                      .read(queryProvider.notifier)
+                      .update(
+                        const VenueQuery(
+                          collection: VenueCollection.mostVisited,
+                          radius: homeVenueRadiusKm,
+                        ),
+                      );
+                  context.push('/search');
+                },
+              ),
+      );
 }
 
 class _AssistantBanner extends StatelessWidget {
@@ -284,7 +356,7 @@ class _AssistantBanner extends StatelessWidget {
             const Positioned(
               left: -42,
               top: -31,
-              child: DesignAsset('46_2274_imgSoftLimeGlow', size: 190),
+              child: AiGlow(),
             ),
             const Positioned(left: 14, top: 30, child: AiSparkles()),
             const Positioned(
@@ -437,6 +509,13 @@ class _NearbySection extends ConsumerWidget {
   const _NearbySection();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    void openNearby() {
+      ref
+          .read(nearbyQueryProvider.notifier)
+          .update(const VenueQuery(radius: homeVenueRadiusKm));
+      context.push('/nearby');
+    }
+
     if (ref.watch(locationPointProvider) == null) {
       return InformationRow(
         title: 'اكتشف الأماكن القريبة منك',
@@ -445,24 +524,27 @@ class _NearbySection extends ConsumerWidget {
       );
     }
     return ref
-        .watch(nearbyVenuesProvider)
+        .watch(homeNearbyFeedProvider)
         .when(
           skipLoadingOnRefresh: false,
           loading: () => const SizedBox(height: 292, child: SearchLoading()),
           error: (error, stack) => TextButton(
-            onPressed: () => ref.invalidate(nearbyVenuesProvider),
+            onPressed: () => ref.invalidate(homeNearbyFeedProvider),
             child: const Text('إعادة تحميل الأماكن القريبة'),
           ),
-          data: (items) => items.isEmpty
+          data: (items) => items.items.isEmpty
               ? InformationRow(
                   title: 'لا توجد أماكن ضمن النطاق',
                   detail: 'غيّر نطاق البحث لعرض أماكن أبعد',
-                  onTap: () => context.push('/nearby'),
+                  onTap: openNearby,
                 )
               : _VenueSection(
                   title: 'أماكن قريبة منك',
-                  venues: items,
-                  onAll: () => context.push('/nearby'),
+                  feed: items,
+                  onLoadMore: ref
+                      .read(homeNearbyFeedProvider.notifier)
+                      .loadMore,
+                  onAll: openNearby,
                 ),
         );
   }

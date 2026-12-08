@@ -7,32 +7,47 @@ use App\Models\Category;
 use App\Models\Place;
 use App\Models\Resource;
 use App\Services\AvailabilityService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 class PlaceController extends Controller
 {
-    public function categories()
+    public function categories(Request $request)
     {
-        return Category::where('is_active', true)->orderBy('sort_order')->get();
+        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100']);
+
+        return Category::where('is_active', true)->orderBy('sort_order')->orderBy('id')->paginate($data['per_page'] ?? 100);
     }
 
     public function index(Request $request)
     {
         $data = $request->validate([
+            'page' => 'sometimes|integer|min:1',
+            'per_page' => 'sometimes|integer|min:1|max:50',
+            'sort' => 'sometimes|in:distance,rating,price,visits',
+            'recommended' => 'sometimes|boolean',
+            'open_now' => 'sometimes|boolean',
             'category_id' => 'nullable|integer',
             'search' => 'nullable|string|max:100',
             'booking_type' => 'nullable|in:packages,slots,both',
-            'latitude' => 'nullable|required_with:longitude,radius_km|numeric|between:-90,90',
-            'longitude' => 'nullable|required_with:latitude,radius_km|numeric|between:-180,180',
+            'latitude' => 'nullable|required_with:longitude,radius_km|required_if:sort,distance|numeric|between:-90,90',
+            'longitude' => 'nullable|required_with:latitude,radius_km|required_if:sort,distance|numeric|between:-180,180',
             'radius_km' => 'nullable|numeric|min:0.1|max:200',
         ]);
 
         $query = Place::where('status', 'published')
             ->whereHas('organization', fn ($q) => $q->where('is_active', true))
-            ->with(['category', 'images'])
+            ->with(['category', 'images', 'amenities', 'openingHours', 'packages' => fn ($q) => $q->where('is_active', true)->orderBy('price_riyal')->orderBy('id')->limit(1)])
+            ->when($data['recommended'] ?? false, fn ($q) => $q->where('is_recommended', true))
             ->when($data['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
             ->when($data['booking_type'] ?? null, fn ($q, $type) => $q->whereIn('booking_type', [$type, 'both']))
             ->when($data['search'] ?? null, fn ($q, $term) => $q->where('name', 'ilike', '%'.$term.'%'));
+
+        if ($data['open_now'] ?? false) {
+            $now = CarbonImmutable::now('Asia/Riyadh');
+            $query->whereHas('openingHours', fn ($hours) => $hours->where('weekday', $now->dayOfWeek)
+                ->where('opens_at', '<=', $now->format('H:i:s'))->where('closes_at', '>', $now->format('H:i:s')));
+        }
 
         if (isset($data['latitude'], $data['longitude'])) {
             $distance = '6371.0088 * acos(least(1.0, greatest(-1.0, '
@@ -45,10 +60,22 @@ class PlaceController extends Controller
             if (isset($data['radius_km'])) {
                 $query->whereRaw("($distance) <= ?", [...$bindings, (float) $data['radius_km']]);
             }
+
+        }
+
+        $sort = $data['sort'] ?? (isset($data['latitude'], $data['longitude']) ? 'distance' : 'rating');
+        if ($sort === 'visits') {
+            $query->orderByDesc('visit_count');
+        } elseif ($sort === 'rating') {
+            $query->orderByRaw('avg_rating DESC NULLS LAST')->orderByDesc('total_reviews');
+        } elseif ($sort === 'price') {
+            $query->withMin(['packages as min_price_riyal' => fn ($packages) => $packages->where('is_active', true)], 'price_riyal')
+                ->orderByRaw('min_price_riyal ASC NULLS LAST');
+        } elseif (isset($data['latitude'], $data['longitude'])) {
             $query->orderBy('distance_km');
         }
 
-        return $query->orderBy('id')->paginate(20);
+        return $query->orderBy('id')->paginate($data['per_page'] ?? 10)->withQueryString();
     }
 
     public function show(Place $place)
@@ -56,6 +83,14 @@ class PlaceController extends Controller
         abort_unless($place->status === 'published' && $place->organization->is_active, 404);
 
         return $place->load(['category', 'images' => fn ($q) => $q->orderBy('sort_order'), 'amenities', 'openingHours', 'packages' => fn ($q) => $q->where('is_active', true), 'resources' => fn ($q) => $q->where('is_active', true), 'reviews' => fn ($q) => $q->where('status', 'published')->latest()->limit(10)]);
+    }
+
+    public function visit(Place $place): array
+    {
+        abort_unless($place->status === 'published' && $place->organization->is_active, 404);
+        Place::whereKey($place->id)->increment('visit_count');
+
+        return ['visit_count' => $place->fresh()->visit_count];
     }
 
     public function availability(Request $request, Resource $resource, AvailabilityService $service)

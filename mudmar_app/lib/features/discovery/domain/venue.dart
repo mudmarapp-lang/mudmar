@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 import '../../../core/location/location_service.dart';
 
+const homeVenueRadiusKm = 15.0;
+
 class Venue {
   const Venue({
     required this.id,
@@ -16,10 +18,16 @@ class Venue {
     this.priceUnit = 'شهر',
     this.amenities = const [],
     this.reviewCount = 0,
+    this.description = '',
+    this.visitCount = 0,
+    this.isRecommended = false,
   });
   final String id, name, district, image, category;
   final int? price;
   final int reviewCount;
+  final int visitCount;
+  final String description;
+  final bool isRecommended;
   final double? rating, distance;
   final String city, priceUnit;
   final List<String> amenities;
@@ -43,7 +51,6 @@ String _arabicDigits(String value) => value.replaceAllMapped(
 );
 
 enum VenueSort {
-  relevance('الأكثر صلة', 'الترتيب الافتراضي'),
   distance('الأقرب إليك', 'ابدأ بالأماكن الأقرب إلى موقعك'),
   rating('الأعلى تقييمًا', 'ابدأ بالأماكن ذات التقييم الأعلى'),
   price('الأقل سعرًا', 'ابدأ بالأسعار الأقل');
@@ -52,15 +59,18 @@ enum VenueSort {
   final String label, description;
 }
 
+enum VenueCollection { all, recommended, mostVisited }
+
 class VenueQuery {
   const VenueQuery({
     this.text = '',
     this.category,
-    this.sort = VenueSort.relevance,
+    this.sort = VenueSort.distance,
     this.openNow = false,
-    this.radius = 10,
+    this.radius = 5,
     this.origin,
     this.nearby = false,
+    this.collection = VenueCollection.all,
   });
   final String text;
   final String? category;
@@ -69,6 +79,7 @@ class VenueQuery {
   final double radius;
   final GeoPoint? origin;
   final bool nearby;
+  final VenueCollection collection;
   VenueQuery copyWith({
     String? text,
     String? category,
@@ -78,6 +89,7 @@ class VenueQuery {
     bool clearCategory = false,
     GeoPoint? origin,
     bool? nearby,
+    VenueCollection? collection,
   }) => VenueQuery(
     text: text ?? this.text,
     category: clearCategory ? null : category ?? this.category,
@@ -86,13 +98,20 @@ class VenueQuery {
     radius: radius ?? this.radius,
     origin: origin ?? this.origin,
     nearby: nearby ?? this.nearby,
+    collection: collection ?? this.collection,
   );
 }
 
 abstract interface class VenueRepository {
   void clearCache();
   Future<List<Venue>> search(VenueQuery query);
+  Future<VenuePage> searchPage(
+    VenueQuery query, {
+    int page = 1,
+    int perPage = 10,
+  });
   Future<List<VenueCategory>> categories();
+  Future<Venue> openPlace(String id);
 }
 
 class VenueCategory {
@@ -100,12 +119,20 @@ class VenueCategory {
     required this.id,
     required this.name,
     required this.slug,
+    this.description = '',
   });
-  final String id, name, slug;
+  final String id, name, slug, description;
   String get iconAsset => switch (slug) {
     'gym' => '131_4795_imgIconDumbbell',
     'football' => '131_4795_imgSoccerBall',
     'padel' || 'tennis' => '131_4795_imgRacket',
     _ => '131_4795_imgCategoryIcon',
   };
+}
+
+class VenuePage {
+  const VenuePage({required this.items, required this.total, this.nextPage});
+  final List<Venue> items;
+  final int total;
+  final int? nextPage;
 }

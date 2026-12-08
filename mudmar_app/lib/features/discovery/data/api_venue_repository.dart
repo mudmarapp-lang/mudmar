@@ -17,11 +17,9 @@ class ApiVenueRepository implements VenueRepository {
   final Uri base;
   final DateTime Function() now;
   Future<List<VenueCategory>>? _categoryRequest;
-  final _details = <String, (DateTime, Map<String, dynamic>)>{};
 
   @override
   void clearCache() {
-    _details.clear();
     _categoryRequest = null;
   }
 
@@ -45,13 +43,16 @@ class ApiVenueRepository implements VenueRepository {
       _categoryRequest ??= _loadCategories();
   Future<List<VenueCategory>> _loadCategories() async {
     try {
-      final rows = await _get('categories') as List<dynamic>;
+      final payload =
+          await _get('categories', {'per_page': '100'}) as Map<String, dynamic>;
+      final rows = payload['data'] as List<dynamic>;
       return rows
           .map(
             (row) => VenueCategory(
               id: '${row['id']}',
               name: row['name'] as String,
               slug: row['slug'] as String,
+              description: row['description'] as String? ?? '',
             ),
           )
           .toList();
@@ -62,8 +63,28 @@ class ApiVenueRepository implements VenueRepository {
   }
 
   @override
-  Future<List<Venue>> search(VenueQuery query) async {
-    final parameters = <String, String>{};
+  Future<List<Venue>> search(VenueQuery query) async =>
+      (await searchPage(query)).items;
+
+  @override
+  Future<VenuePage> searchPage(
+    VenueQuery query, {
+    int page = 1,
+    int perPage = 10,
+  }) async {
+    final parameters = <String, String>{
+      'page': '$page',
+      'per_page': '$perPage',
+      'sort': query.collection == VenueCollection.mostVisited
+          ? 'visits'
+          : query.sort == VenueSort.distance && query.origin == null
+          ? 'rating'
+          : query.sort.name,
+      'open_now': query.openNow ? '1' : '0',
+    };
+    if (query.collection == VenueCollection.recommended) {
+      parameters['recommended'] = '1';
+    }
     if (query.origin != null) {
       parameters['latitude'] = '${query.origin!.latitude}';
       parameters['longitude'] = '${query.origin!.longitude}';
@@ -74,71 +95,24 @@ class ApiVenueRepository implements VenueRepository {
       final matches = (await categories()).where(
         (c) => c.name == query.category,
       );
-      if (matches.isEmpty) return [];
+      if (matches.isEmpty) return const VenuePage(items: [], total: 0);
       parameters['category_id'] = matches.first.id;
     }
-    final rows = <Map<String, dynamic>>[];
-    var page = 1;
-    while (true) {
-      final payload =
-          await _get('places', {...parameters, 'page': '$page'})
-              as Map<String, dynamic>;
-      rows.addAll(
-        (payload['data'] as List<dynamic>).cast<Map<String, dynamic>>(),
-      );
-      if (page >= (payload['last_page'] as int? ?? 1)) break;
-      page++;
+    final payload = await _get('places', parameters) as Map<String, dynamic>;
+    final current = payload['current_page'] as int? ?? page;
+    if (current != page) {
+      throw const CatalogException('Unexpected page returned');
     }
-    // Bound concurrent detail calls rather than issuing a request per card at
-    // once. The API currently omits card prices from its paginated list.
-    final venues = <Venue>[];
-    for (var offset = 0; offset < rows.length; offset += 4) {
-      venues.addAll(
-        await Future.wait(
-          rows.skip(offset).take(4).map((row) async {
-            final id = '${row['id']}';
-            final cached = _details[id];
-            final Map<String, dynamic> detail;
-            if (cached != null &&
-                now().difference(cached.$1) < const Duration(seconds: 30)) {
-              detail = cached.$2;
-            } else {
-              detail = await _get('places/$id') as Map<String, dynamic>;
-              _details[id] = (now(), detail);
-            }
-            return _mapVenue({
-              ...detail,
-              'distance_km': row['distance_km'],
-              if (row.containsKey('aggregate_rating'))
-                'aggregate_rating': row['aggregate_rating'],
-              if (row.containsKey('review_count'))
-                'review_count': row['review_count'],
-            });
-          }),
-        ),
-      );
-    }
-    final result = venues.where((v) => !query.openNow || v.openNow).toList();
-    if (query.sort == VenueSort.distance) {
-      result.sort(
-        (a, b) => (a.distance ?? double.infinity).compareTo(
-          b.distance ?? double.infinity,
-        ),
-      );
-    }
-    if (query.sort == VenueSort.price) {
-      result.sort(
-        (a, b) => (a.price ?? 0x7fffffff).compareTo(b.price ?? 0x7fffffff),
-      );
-    }
-    if (query.sort == VenueSort.rating) {
-      result.sort((a, b) {
-        final ratingOrder = (b.rating ?? -1).compareTo(a.rating ?? -1);
-        if (ratingOrder != 0) return ratingOrder;
-        return b.reviewCount.compareTo(a.reviewCount);
-      });
-    }
-    return result;
+    final rows = (payload['data'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+    final items = rows.map(_mapVenue).toList();
+    return VenuePage(
+      items: items,
+      total: payload['total'] as int? ?? items.length,
+      nextPage: current < (payload['last_page'] as int? ?? current)
+          ? current + 1
+          : null,
+    );
   }
 
   Venue _mapVenue(Map<String, dynamic> row) {
@@ -183,6 +157,9 @@ class ApiVenueRepository implements VenueRepository {
       priceUnit: priceUnit,
       rating: (row['aggregate_rating'] as num?)?.toDouble(),
       reviewCount: (row['review_count'] as num?)?.toInt() ?? 0,
+      description: row['description'] as String? ?? '',
+      visitCount: (row['visit_count'] as num?)?.toInt() ?? 0,
+      isRecommended: row['is_recommended'] == true,
       distance: (row['distance_km'] as num?)?.toDouble(),
       openNow: _isOpen(row['opening_hours'] as List<dynamic>? ?? []),
       image: path == null ? '' : _imageUrl(path),
@@ -190,6 +167,23 @@ class ApiVenueRepository implements VenueRepository {
           .map((a) => a['name'] as String)
           .toList(),
     );
+  }
+
+  @override
+  Future<Venue> openPlace(String id) async {
+    final row =
+        await _get('places/${Uri.encodeComponent(id)}') as Map<String, dynamic>;
+    final response = await client
+        .post(
+          base.resolve('places/${Uri.encodeComponent(id)}/visits'),
+          headers: {'Accept': 'application/json'},
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw CatalogException('Visit HTTP ${response.statusCode}');
+    }
+    final visit = jsonDecode(response.body) as Map<String, dynamic>;
+    return _mapVenue({...row, 'visit_count': visit['visit_count']});
   }
 
   String _imageUrl(String path) {

@@ -10,7 +10,9 @@ import 'widgets/discovery_shell.dart';
 import 'widgets/catalog_refresh.dart';
 import '../../../core/design/shimmer.dart';
 import 'widgets/search_field.dart';
-import 'widgets/venue_card.dart';
+import 'widgets/radius_slider.dart';
+import 'widgets/paged_venue_list.dart';
+import 'pagination_controller.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key, this.previewState});
@@ -25,7 +27,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   late final TextEditingController _text;
   Timer? _debounce;
   String? _preview;
-  int _visibleCount = 6;
   @override
   void initState() {
     super.initState();
@@ -48,7 +49,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           .update(ref.read(queryProvider).copyWith(text: value));
       setState(() {
         _preview = null;
-        _visibleCount = 6;
       });
     });
   }
@@ -63,8 +63,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         );
       }
     });
-    final venues = ref.watch(venuesProvider);
+    final venues = ref.watch(searchFeedProvider);
     final preview = _preview;
+    final showError =
+        preview == 'error' ||
+        (preview == null && venues.hasError && !venues.isLoading);
+    final showEmpty =
+        preview == 'empty' ||
+        (preview == null &&
+            !venues.isLoading &&
+            venues.asData?.value.items.isEmpty == true);
+    final location = ref.watch(locationProvider);
+    final area = location.address?.areaLabel;
     return DiscoveryShell(
       child: Column(
         children: [
@@ -72,29 +82,29 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             'نتائج البحث',
             subtitle: preview == 'loading'
                 ? 'نبحث لك عن أفضل الخيارات'
-                : preview == 'empty'
+                : showEmpty
                 ? 'لنبحث عن خيارات تناسبك'
-                : preview == 'error'
+                : showError
                 ? null
                 : ref.watch(locationPointProvider) == null
                 ? 'الأماكن المتاحة'
-                : 'الأماكن حول موقعك الحالي',
+                : '${area?.isNotEmpty == true ? area : 'موقعك الحالي'} · ضمن ${arabicNumber(ref.watch(queryProvider).radius)} كم',
           ),
           if (preview == 'loading')
             const Expanded(child: SearchLoading())
-          else if (preview == 'empty' || preview == 'error')
+          else if (showEmpty || showError)
             Expanded(
               child: SearchMessage(
-                error: preview == 'error',
+                error: showError,
                 onPrimary: () {
                   setState(() => _preview = null);
-                  if (preview == 'error') {
-                    ref.invalidate(venuesProvider);
+                  if (showError) {
+                    ref.invalidate(searchFeedProvider);
                   } else {
                     showFilters(context, ref);
                   }
                 },
-                onSecondary: () => preview == 'error'
+                onSecondary: () => showError
                     ? context.go('/')
                     : showLocationPicker(context, ref),
               ),
@@ -116,7 +126,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   Expanded(
                     child: Text(
                       venues.hasValue
-                          ? '${arabicNumber(venues.requireValue.length)} مكانًا يناسبك'
+                          ? '${arabicNumber(venues.requireValue.total)} مكانًا يناسبك'
                           : 'نبحث عن الأماكن…',
                       style: const TextStyle(
                         fontSize: 16,
@@ -147,7 +157,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               ),
                             ),
                             Text(
-                              ref.watch(queryProvider).sort.label,
+                              ref.watch(queryProvider).collection ==
+                                      VenueCollection.mostVisited
+                                  ? 'الأكثر زيارة'
+                                  : ref.watch(queryProvider).sort.label,
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -167,39 +180,31 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Expanded(
               child: CatalogRefresh(
                 onRefresh: () => refreshCatalog(ref, () async {
-                  ref.invalidate(venuesProvider);
-                  await ref.read(venuesProvider.future);
+                  ref.invalidate(searchFeedProvider);
+                  await ref.read(searchFeedProvider.future);
                 }),
                 child: venues.when(
                   skipLoadingOnRefresh: false,
                   loading: () => const SearchLoading(),
                   error: (error, stack) => SearchMessage(
                     error: true,
-                    onPrimary: () => ref.invalidate(venuesProvider),
+                    onPrimary: () => ref.invalidate(searchFeedProvider),
                     onSecondary: () => context.go('/'),
                   ),
-                  data: (items) => items.isEmpty
+                  data: (feed) => feed.items.isEmpty
                       ? SearchMessage(
                           onPrimary: () => showFilters(context, ref),
                           onSecondary: () => showLocationPicker(context, ref),
                         )
-                      : ListView.separated(
-                          key: const PageStorageKey('search-list'),
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                          itemCount: items.length > _visibleCount
-                              ? _visibleCount + 1
-                              : items.length,
-                          separatorBuilder: (_, index) =>
-                              const SizedBox(height: 16),
-                          itemBuilder: (context, index) =>
-                              index == _visibleCount
-                              ? TextButton(
-                                  onPressed: () =>
-                                      setState(() => _visibleCount += 6),
-                                  child: const Text('عرض المزيد من النتائج'),
-                                )
-                              : VenueCard(items[index]),
+                      : PagedVenueList(
+                          key: ValueKey((
+                            ref.watch(queryProvider),
+                            ref.watch(locationPointProvider),
+                          )),
+                          feed: feed,
+                          onLoadMore: ref
+                              .read(searchFeedProvider.notifier)
+                              .loadMore,
                         ),
                 ),
               ),
@@ -395,7 +400,9 @@ class _FiltersSheet extends StatefulWidget {
 }
 
 class _FiltersSheetState extends State<_FiltersSheet> {
-  late VenueQuery query = widget.query;
+  late VenueQuery query = widget.query.copyWith(
+    radius: widget.query.radius.clamp(1.0, 30.0).toDouble(),
+  );
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     padding: EdgeInsets.fromLTRB(
@@ -428,6 +435,11 @@ class _FiltersSheetState extends State<_FiltersSheet> {
           value: query.openNow,
           onChanged: (value) =>
               setState(() => query = query.copyWith(openNow: value)),
+        ),
+        RadiusSlider(
+          value: query.radius,
+          onChanged: (radius) =>
+              setState(() => query = query.copyWith(radius: radius)),
         ),
 
         const SizedBox(height: 16),

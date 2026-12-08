@@ -37,14 +37,34 @@ final venuesProvider = FutureProvider<List<Venue>>(
       .search(
         ref
             .watch(queryProvider)
-            .copyWith(origin: ref.watch(locationPointProvider)),
+            .copyWith(origin: ref.watch(locationPointProvider), nearby: true),
       ),
   retry: (count, error) => null,
 );
 final discoveryVenuesProvider = FutureProvider<List<Venue>>(
   (ref) => ref
       .watch(venueRepositoryProvider)
-      .search(VenueQuery(origin: ref.watch(locationPointProvider))),
+      .search(
+        VenueQuery(
+          origin: ref.watch(locationPointProvider),
+          collection: VenueCollection.recommended,
+          nearby: true,
+          radius: homeVenueRadiusKm,
+        ),
+      ),
+  retry: (count, error) => null,
+);
+final mostVisitedVenuesProvider = FutureProvider<List<Venue>>(
+  (ref) => ref
+      .watch(venueRepositoryProvider)
+      .search(
+        VenueQuery(
+          origin: ref.watch(locationPointProvider),
+          collection: VenueCollection.mostVisited,
+          nearby: true,
+          radius: homeVenueRadiusKm,
+        ),
+      ),
   retry: (count, error) => null,
 );
 final nearbyVenuesProvider = FutureProvider<List<Venue>>((ref) {
@@ -111,14 +131,17 @@ class FavoritesController extends Notifier<Set<String>> {
 
 class LocationController extends Notifier<LocationState> {
   int _request = 0;
+  bool _hasSelection = false;
   @override
   LocationState build() {
     final cached = ref.read(locationCacheProvider).lastKnown;
+    _hasSelection = ref.read(locationCacheProvider).isSelected;
     return LocationState(point: cached?.point, address: cached?.address);
   }
 
   void selectLocation(ResolvedLocation selection) {
     ++_request;
+    _hasSelection = true;
     state = LocationState(point: selection.point, address: selection.address);
     _cache(selection.point, selection.address);
   }
@@ -127,13 +150,16 @@ class LocationController extends Notifier<LocationState> {
     unawaited(
       ref
           .read(locationCacheProvider)
-          .save(ResolvedLocation(point, address ?? const AreaAddress()))
+          .save(
+            ResolvedLocation(point, address ?? const AreaAddress()),
+            selected: _hasSelection,
+          )
           .catchError((Object _) {}),
     );
   }
 
-  Future<void> locate() async {
-    if (state.loading) return;
+  Future<void> locate({bool preserveSelection = false}) async {
+    if (state.loading || (preserveSelection && _hasSelection)) return;
     final request = ++_request;
     final previous = state.point;
     final previousAddress = state.address;
@@ -145,6 +171,7 @@ class LocationController extends Notifier<LocationState> {
     try {
       final point = await ref.read(locationServiceProvider).current();
       if (!ref.mounted || request != _request) return;
+      _hasSelection = false;
       // Publish coordinates immediately; reverse geocoding must not delay distances.
       state = LocationState(
         point: point,

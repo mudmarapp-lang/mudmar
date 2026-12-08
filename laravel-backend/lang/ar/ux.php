@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'recommended_hint' => 'إظهار المكان في قسم أماكن تستحق التجربة في التطبيق.',
     'booking_summary' => 'تفاصيل الحجز',
     'settings' => 'الإعدادات',
     'manage_place' => 'إدارة المكان',

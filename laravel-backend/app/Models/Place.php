@@ -22,6 +22,8 @@ class Place extends DomainModel
     protected function casts(): array
     {
         return [
+            'visit_count' => 'integer',
+            'is_recommended' => 'boolean',
             'avg_rating' => 'float',
             'total_reviews' => 'integer',
             'rating_sum' => 'integer',

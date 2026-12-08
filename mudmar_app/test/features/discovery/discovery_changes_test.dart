@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mudmar_app/app/app.dart';
+import 'package:mudmar_app/core/location/address_service.dart';
+import 'package:mudmar_app/core/location/location_cache.dart';
+import 'package:mudmar_app/core/location/location_service.dart';
+import 'package:mudmar_app/features/discovery/domain/venue.dart';
+import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
+import 'package:mudmar_app/features/discovery/presentation/widgets/search_field.dart';
+import 'package:mudmar_app/features/discovery/presentation/widgets/venue_card.dart';
+import '../../support/demo_venue_repository.dart';
+
+class ChangesRepository extends DemoVenueRepository {
+  bool fail = false;
+  final queries = <VenueQuery>[];
+  @override
+  Future<VenuePage> searchPage(
+    VenueQuery query, {
+    int page = 1,
+    int perPage = 10,
+  }) {
+    queries.add(query);
+    if (fail) return Future.error(Exception('offline'));
+    return super.searchPage(query, page: page, perPage: perPage);
+  }
+}
+
+void main() {
+  Future<ProviderContainer> launch(
+    WidgetTester tester,
+    ChangesRepository repo, {
+    String path = '/search',
+  }) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    final cache = LocationCache();
+    await cache.save(
+      const ResolvedLocation(
+        GeoPoint(26.4, 50.1),
+        AreaAddress(city: 'الدمام', neighborhood: 'الشاطئ'),
+      ),
+      selected: true,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        venueRepositoryProvider.overrideWithValue(repo),
+        locationCacheProvider.overrideWithValue(cache),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const MudmarApp()),
+    );
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go(path);
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets('search uses the home-selected center and five km by default', (
+    tester,
+  ) async {
+    final repo = ChangesRepository();
+    await launch(tester, repo);
+    expect(repo.queries.last.origin!.latitude, 26.4);
+    expect(repo.queries.last.origin!.longitude, 50.1);
+    expect(repo.queries.last.radius, 5);
+    expect(repo.queries.last.nearby, isTrue);
+    expect(find.text('الدمام، الشاطئ · ضمن ٥ كم'), findsOneWidget);
+  });
+
+  testWidgets('filter radius is applied while retaining the selected center', (
+    tester,
+  ) async {
+    final repo = ChangesRepository();
+    final container = await launch(tester, repo);
+    container.read(queryProvider.notifier).update(const VenueQuery(radius: 15));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('تصفية البحث'));
+    await tester.pumpAndSettle();
+    expect(find.text('١٥ كم'), findsOneWidget);
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(25);
+    await tester.pumpAndSettle();
+    expect(container.read(queryProvider).radius, 15);
+    await tester.tap(find.text('تطبيق التصفية'));
+    await tester.pumpAndSettle();
+    expect(container.read(queryProvider).radius, 25);
+    expect(repo.queries.last.radius, 25);
+    expect(repo.queries.last.origin!.latitude, 26.4);
+  });
+
+  testWidgets(
+    'nearby radius slider reaches 1 and 30 km and applies only on confirmation',
+    (tester) async {
+      final repo = ChangesRepository();
+      final container = await launch(tester, repo, path: '/nearby');
+      await tester.tap(find.text('٥ كم'));
+      await tester.pumpAndSettle();
+      final slider = find.byType(Slider);
+      final bounds = tester.getRect(slider);
+      // The maximum is on the left in Arabic layouts.
+      await tester.tapAt(Offset(bounds.left + 1, bounds.center.dy));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 30);
+      expect(container.read(nearbyQueryProvider).radius, 5);
+      await tester.tapAt(Offset(bounds.right - 1, bounds.center.dy));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 1);
+      await tester.tap(find.text('تطبيق النطاق'));
+      await tester.pumpAndSettle();
+      expect(container.read(nearbyQueryProvider).radius, 1);
+      expect(repo.queries.last.radius, 1);
+    },
+  );
+
+  testWidgets('real empty results switch to the dedicated Figma layout', (
+    tester,
+  ) async {
+    final container = await launch(tester, ChangesRepository());
+    container
+        .read(queryProvider.notifier)
+        .update(const VenueQuery(text: 'غير موجود'));
+    await tester.pumpAndSettle();
+    expect(find.text('نوسّع الدائرة؟'), findsOneWidget);
+    expect(find.text('تغيير الموقع'), findsOneWidget);
+    expect(find.byType(VenueSearchField), findsNothing);
+    expect(find.text('ترتيب حسب'), findsNothing);
+  });
+
+  testWidgets(
+    'real errors switch fully to Figma layout and retry restores results',
+    (tester) async {
+      final repo = ChangesRepository()..fail = true;
+      await launch(tester, repo);
+      expect(find.text('تعذّر تحميل الأماكن'), findsOneWidget);
+      expect(find.text('العودة للاكتشاف'), findsOneWidget);
+      expect(find.byType(VenueSearchField), findsNothing);
+      expect(find.text('ترتيب حسب'), findsNothing);
+      repo.fail = false;
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VenueSearchField), findsOneWidget);
+      expect(find.text('تعذّر تحميل الأماكن'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'opening a place records one visit per opening rather than per rebuild',
+    (tester) async {
+      final repo = ChangesRepository();
+      final container = await launch(tester, repo);
+      await tester.tap(find.byType(VenueCard).first);
+      await tester.pumpAndSettle();
+      expect(find.text('تفاصيل المكان'), findsOneWidget);
+      expect(repo.openedPlaces, ['venue-0']);
+      await tester.pump();
+      expect(repo.openedPlaces, hasLength(1));
+      container.read(routerProvider).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(VenueCard).first);
+      await tester.pumpAndSettle();
+      expect(repo.openedPlaces, ['venue-0', 'venue-0']);
+    },
+  );
+
+  testWidgets(
+    'sort options omit Most relevant and categories use descriptions',
+    (tester) async {
+      final container = await launch(
+        tester,
+        ChangesRepository(),
+        path: '/sort',
+      );
+      expect(find.text('الأكثر صلة'), findsNothing);
+      expect(find.text('الأقرب إليك'), findsOneWidget);
+      container.read(routerProvider).go('/categories');
+      await tester.pumpAndSettle();
+      expect(find.text('لياقة، أجهزة وحصص جماعية'), findsOneWidget);
+      expect(find.text('باقات أو حجز بالتاريخ والوقت'), findsOneWidget);
+    },
+  );
+}

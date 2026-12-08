@@ -8,7 +8,9 @@ import 'discovery_controller.dart';
 import 'search_screen.dart';
 import 'widgets/discovery_shell.dart';
 import 'widgets/catalog_refresh.dart';
-import 'widgets/venue_card.dart';
+import 'widgets/paged_venue_list.dart';
+import 'widgets/radius_slider.dart';
+import 'pagination_controller.dart';
 
 class CategoriesScreen extends ConsumerWidget {
   const CategoriesScreen({super.key});
@@ -54,7 +56,7 @@ class CategoriesScreen extends ConsumerWidget {
                       final category = categories[index];
                       return InformationRow(
                         title: category.name,
-                        detail: 'استعرض الأماكن المتاحة',
+                        detail: category.description,
                         onTap: () {
                           ref
                               .read(queryProvider.notifier)
@@ -99,28 +101,9 @@ class NearbyScreen extends ConsumerWidget {
                     '${arabicNumber(query.radius)} كم',
                     '7_837_imgIconMapPin',
                     () async {
-                      final radius = await showModalBottomSheet<double>(
-                        context: context,
-                        builder: (context) => SafeArea(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final value in [
-                                2.0,
-                                5.0,
-                                10.0,
-                                25.0,
-                                50.0,
-                                100.0,
-                                200.0,
-                              ])
-                                ListTile(
-                                  title: Text('${arabicNumber(value)} كم'),
-                                  onTap: () => Navigator.pop(context, value),
-                                ),
-                            ],
-                          ),
-                        ),
+                      final radius = await showRadiusPicker(
+                        context,
+                        query.radius,
                       );
                       if (radius != null) {
                         ref
@@ -148,20 +131,20 @@ class NearbyScreen extends ConsumerWidget {
           Expanded(
             child: CatalogRefresh(
               onRefresh: () => refreshCatalog(ref, () async {
-                ref.invalidate(nearbyVenuesProvider);
-                await ref.read(nearbyVenuesProvider.future);
+                ref.invalidate(nearbyFeedProvider);
+                await ref.read(nearbyFeedProvider.future);
               }),
               child: ref
-                  .watch(nearbyVenuesProvider)
+                  .watch(nearbyFeedProvider)
                   .when(
                     skipLoadingOnRefresh: false,
                     loading: () => const SearchLoading(),
                     error: (error, stack) => SearchMessage(
                       error: true,
-                      onPrimary: () => ref.invalidate(nearbyVenuesProvider),
+                      onPrimary: () => ref.invalidate(nearbyFeedProvider),
                       onSecondary: () => context.go('/'),
                     ),
-                    data: (items) {
+                    data: (feed) {
                       if (ref.watch(locationPointProvider) == null) {
                         return SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -173,7 +156,7 @@ class NearbyScreen extends ConsumerWidget {
                           ),
                         );
                       }
-                      final nearby = items;
+                      final nearby = feed.items;
                       return nearby.isEmpty
                           ? SearchMessage(
                               onPrimary: () => ref
@@ -182,15 +165,16 @@ class NearbyScreen extends ConsumerWidget {
                               onSecondary: () =>
                                   showLocationPicker(context, ref),
                             )
-                          : ListView.separated(
-                              key: const PageStorageKey('nearby-list'),
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                              itemCount: nearby.length,
-                              separatorBuilder: (_, index) =>
-                                  const SizedBox(height: 16),
-                              itemBuilder: (context, index) =>
-                                  VenueCard(nearby[index], nearby: true),
+                          : PagedVenueList(
+                              key: ValueKey((
+                                query,
+                                ref.watch(locationPointProvider),
+                              )),
+                              feed: feed,
+                              nearby: true,
+                              onLoadMore: ref
+                                  .read(nearbyFeedProvider.notifier)
+                                  .loadMore,
                             );
                     },
                   ),
@@ -365,7 +349,14 @@ class _SortScreenState extends ConsumerState<SortScreen> {
                               .update(
                                 ref
                                     .read(queryProvider)
-                                    .copyWith(sort: selected),
+                                    .copyWith(
+                                      sort: selected,
+                                      collection:
+                                          ref.read(queryProvider).collection ==
+                                              VenueCollection.mostVisited
+                                          ? VenueCollection.all
+                                          : ref.read(queryProvider).collection,
+                                    ),
                               );
                           if (context.canPop()) {
                             context.pop();

@@ -8,8 +8,10 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -31,6 +33,7 @@ class PlaceResource extends BaseResource
                 ->createOptionForm([TextInput::make('name')->label(__('admin.fields.name'))->required()->maxLength(255)])
                 ->createOptionUsing(fn (array $data) => Organization::create(['name' => $data['name'], 'slug' => 'organization-'.Str::lower(Str::random(12))])->id),
             Textarea::make('description')->label(__('admin.fields.description'))->rows(3)->columnSpanFull(),
+            Toggle::make('is_recommended')->label(__('admin.fields.is_recommended'))->helperText(__('ux.recommended_hint'))->default(false),
         ];
     }
 
@@ -73,6 +76,8 @@ class PlaceResource extends BaseResource
             ImageColumn::make('cover')->label(__('ux.photos'))->disk('public')->getStateUsing(fn (Place $record) => ($record->images->firstWhere('is_cover', true) ?? $record->images->first())?->path),
             TextColumn::make('name')->label(__('admin.fields.name'))->searchable()->sortable()->description(fn (Place $record) => $record->district.'، '.$record->city),
             TextColumn::make('category.name')->label(__('admin.fields.category_id'))->badge(),
+            IconColumn::make('is_recommended')->label(__('admin.fields.is_recommended'))->boolean(),
+            TextColumn::make('visit_count')->label(__('admin.fields.visit_count'))->numeric()->sortable(),
             TextColumn::make('booking_type')->label(__('admin.fields.booking_type'))->formatStateUsing(fn ($state) => __('admin.values.'.$state))->badge(),
             TextColumn::make('status')->label(__('admin.fields.status'))->formatStateUsing(fn ($state) => __('admin.values.'.$state))->badge()->color(fn ($state) => match ($state) {
                 'published' => 'success','draft' => 'warning',default => 'gray'

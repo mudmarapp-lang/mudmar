@@ -100,28 +100,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('إعادة المحاولة'), findsNothing);
   });
-  testWidgets('stars animate and reduced motion stops them', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: Center(child: AiSparkles())),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-    final first = tester
-        .widget<Transform>(find.byType(Transform).first)
-        .transform
-        .clone();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(
-      tester.widget<Transform>(find.byType(Transform).first).transform,
-      isNot(first),
-    );
-    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(
-      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
-    );
-    await tester.pumpAndSettle();
-    expect(tester.binding.hasScheduledFrame, isFalse);
-  });
+  testWidgets(
+    'glow fades while sparkles stay still and respects reduced motion',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [AiGlow(), AiSparkles()],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final fade = find.descendant(
+        of: find.byType(AiGlow),
+        matching: find.byType(FadeTransition),
+      );
+      final first = tester.widget<FadeTransition>(fade).opacity.value;
+      final sparkleBounds = tester.getRect(find.byType(AiSparkles));
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(
+        tester.widget<FadeTransition>(fade).opacity.value,
+        greaterThan(first),
+      );
+      expect(tester.getRect(find.byType(AiSparkles)), sparkleBounds);
+      tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    },
+  );
   testWidgets('shimmer respects reduced motion', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: Shimmer(child: SizedBox(width: 100, height: 50))),

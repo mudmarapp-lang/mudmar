@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../core/design/design_asset.dart';
 import '../../domain/venue.dart';
 import '../discovery_controller.dart';
-import 'discovery_shell.dart';
 
 class VenueCard extends ConsumerWidget {
   const VenueCard(
@@ -31,7 +31,7 @@ class VenueCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => showUpcomingSection(context, 'تفاصيل المكان'),
+          onTap: () => context.push('/places/${venue.id}'),
           child: SizedBox(
             width: compact ? 260 : double.infinity,
             height: height,

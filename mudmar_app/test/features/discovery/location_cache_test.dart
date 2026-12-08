@@ -164,4 +164,27 @@ void main() {
     expect(container.read(locationProvider).label, 'الرياض، الياسمين');
     expect(cache.lastKnown!.point.latitude, 24.8);
   });
+  test(
+    'selected search location survives restart and automatic GPS refresh',
+    () async {
+      String? encoded;
+      final cache = LocationCache(persist: (value) async => encoded = value);
+      await cache.save(previous, selected: true);
+      final gps = PendingGps();
+      final container = ProviderContainer(
+        overrides: [
+          locationCacheProvider.overrideWithValue(
+            LocationCache(encoded: encoded),
+          ),
+          locationServiceProvider.overrideWithValue(gps),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(locationProvider.notifier)
+          .locate(preserveSelection: true);
+      expect(gps.calls, 0);
+      expect(container.read(locationProvider).label, 'الرياض، الياسمين');
+    },
+  );
 }

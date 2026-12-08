@@ -63,6 +63,10 @@ return [
         'editable' => true,
         'group' => 'Places',
         'fields' => [
+            'description' => [
+                'type' => 'text',
+                'required' => false,
+            ],
             'name' => [
                 'type' => 'string',
                 'required' => true,
@@ -87,7 +91,7 @@ return [
                 'default' => true,
             ],
         ],
-        'columns' => ['name', 'is_active', 'slug', 'icon', 'sort_order'],
+        'columns' => ['name', 'description', 'is_active', 'slug', 'icon', 'sort_order'],
     ],
     'Place' => [
         'editable' => true,

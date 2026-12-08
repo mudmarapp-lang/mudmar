@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'recommended_hint' => 'Show this place in the Worth trying section of the app.',
     'booking_summary' => 'Booking details',
     'settings' => 'Settings',
     'manage_place' => 'Manage place',

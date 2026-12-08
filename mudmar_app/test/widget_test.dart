@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudmar_app/app/app.dart';
 import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
+import 'package:mudmar_app/features/discovery/presentation/pagination_controller.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
 
 void main() {
@@ -145,7 +146,10 @@ void main() {
     await tester.tap(find.text('تطبيق الترتيب'));
     await tester.pumpAndSettle();
     expect(container.read(queryProvider).sort, VenueSort.price);
-    expect(container.read(venuesProvider).requireValue.first.price, 249);
+    expect(
+      container.read(searchFeedProvider).requireValue.items.first.price,
+      249,
+    );
   });
   testWidgets('closest sort applies ascending distances', (tester) async {
     final container = await launch(tester, '/sort');
@@ -154,8 +158,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(queryProvider).sort, VenueSort.distance);
     final distances = container
-        .read(venuesProvider)
+        .read(searchFeedProvider)
         .requireValue
+        .items
         .map((venue) => venue.distance!)
         .toList();
     expect(distances, orderedEquals([...distances]..sort()));

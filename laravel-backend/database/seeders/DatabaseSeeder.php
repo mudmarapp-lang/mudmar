@@ -10,6 +10,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(CategoryDescriptionsSeeder::class);
         foreach (['gym' => 'أندية رياضية', 'football' => 'ملاعب كرة قدم', 'padel' => 'ملاعب بادل', 'tennis' => 'ملاعب تنس', 'swimming' => 'مسابح', 'other' => 'رياضات أخرى'] as $slug => $name) {
             Category::firstOrCreate(['slug' => $slug], ['name' => $name]);
         }

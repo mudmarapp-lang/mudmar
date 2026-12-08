@@ -44,264 +44,239 @@ void main() {
     now: () => DateTime.utc(2026, 12, 8, 12),
   );
   test(
-    'closest sort orders all pages by distance and puts unknown distances last',
-    () async {
-      final repo = repository(
-        MockClient((request) async {
-          if (request.url.path.endsWith('/places')) {
-            expect(request.url.queryParameters['latitude'], '24.8');
-            expect(request.url.queryParameters['radius_km'], isNull);
-            return jsonResponse({
-              'data': request.url.queryParameters['page'] == '1'
-                  ? [
-                      {'id': 1, 'distance_km': 10},
-                      {'id': 2},
-                    ]
-                  : [
-                      {'id': 3, 'distance_km': 0},
-                      {'id': 4, 'distance_km': 2.4},
-                    ],
-              'last_page': 2,
-            });
-          }
-          return jsonResponse(place(int.parse(request.url.pathSegments.last)));
-        }),
-      );
-      final result = await repo.search(
-        const VenueQuery(
-          sort: VenueSort.distance,
-          origin: GeoPoint(24.8, 46.6),
-        ),
-      );
-      expect(result.map((venue) => venue.id), ['3', '4', '1', '2']);
-      expect(result.map((venue) => venue.distance), [0, 2.4, 10, null]);
-    },
-  );
-  test(
-    'maps cover, SAR price, amenities and Riyadh opening hours from API',
-    () async {
-      final repo = repository(
-        MockClient(
-          (request) async => request.url.path.endsWith('/places')
-              ? jsonResponse({
-                  'data': [
-                    {'id': 1},
-                  ],
-                  'last_page': 1,
-                })
-              : jsonResponse(place(1)),
-        ),
-      );
-      final venue = (await repo.search(const VenueQuery())).single;
-      expect(venue.name, 'مكان 1');
-      expect(venue.image, 'http://127.0.0.1:8000/storage/demo/gym.png');
-      expect(venue.price, 299);
-      expect(venue.priceUnit, 'شهر');
-      expect(venue.amenities, ['مسبح']);
-      expect(venue.openNow, isTrue);
-      expect(venue.rating, isNull);
-      expect(venue.distance, isNull);
-    },
-  );
-  test(
-    'uses API category ids and search parameters and loads every page',
+    'discovery feeds request admin recommendations and visit ranking',
     () async {
       final requests = <Uri>[];
       final repo = repository(
         MockClient((request) async {
           requests.add(request.url);
-          if (request.url.path.endsWith('/categories')) {
-            return jsonResponse([
-              {'id': 7, 'name': 'أندية رياضية', 'slug': 'gym'},
-            ]);
-          }
-          if (request.url.path.endsWith('/places')) {
-            final page = int.parse(request.url.queryParameters['page']!);
-            expect(request.url.queryParameters['category_id'], '7');
-            expect(request.url.queryParameters['search'], 'مكان');
-            return jsonResponse({
-              'data': [
-                {'id': page},
-              ],
-              'last_page': 2,
-            });
-          }
-          return jsonResponse(
-            place(
-              int.parse(request.url.pathSegments.last),
-              price: request.url.pathSegments.last == '1' ? 500 : 200,
-            ),
-          );
+          return jsonResponse({
+            'data': [
+              {...place(1), 'visit_count': 7, 'is_recommended': true},
+            ],
+            'total': 1,
+          });
         }),
       );
-      final result = await repo.search(
-        const VenueQuery(
-          category: 'أندية رياضية',
-          text: ' مكان ',
-          sort: VenueSort.price,
-        ),
+      final recommended = await repo.search(
+        const VenueQuery(collection: VenueCollection.recommended),
       );
-      expect(result.map((v) => v.price), [200, 500]);
-      expect(requests.where((u) => u.path.endsWith('/places')), hasLength(2));
+      expect(requests.last.queryParameters['recommended'], '1');
+      expect(recommended.single.isRecommended, isTrue);
+      expect(recommended.single.visitCount, 7);
+      await repo.search(
+        const VenueQuery(collection: VenueCollection.mostVisited),
+      );
+      expect(requests.last.queryParameters['sort'], 'visits');
+      expect(requests.last.queryParameters.containsKey('recommended'), isFalse);
     },
   );
-  test('does not fabricate missing prices or photos', () async {
-    final row = place(1, price: null)..['images'] = [];
+
+  test(
+    'place opening records one visit and list fetching records none',
+    () async {
+      final calls = <String>[];
+      final repo = repository(
+        MockClient((request) async {
+          calls.add('${request.method} ${request.url.path}');
+          if (request.method == 'POST') return jsonResponse({'visit_count': 3});
+          if (request.url.path.endsWith('/places')) {
+            return jsonResponse({
+              'data': [place(1)],
+              'total': 1,
+            });
+          }
+          return jsonResponse({...place(1), 'description': 'وصف المكان'});
+        }),
+      );
+      await repo.search(const VenueQuery());
+      expect(calls, ['GET /api/v1/places']);
+      final opened = await repo.openPlace('1');
+      expect(calls, [
+        'GET /api/v1/places',
+        'GET /api/v1/places/1',
+        'POST /api/v1/places/1/visits',
+      ]);
+      expect(opened.visitCount, 3);
+      expect(opened.description, 'وصف المكان');
+    },
+  );
+
+  test('category descriptions come from the API', () async {
     final repo = repository(
       MockClient(
-        (request) async => request.url.path.endsWith('/places')
-            ? jsonResponse({
-                'data': [
-                  {'id': 1},
-                ],
-                'last_page': 1,
-              })
-            : jsonResponse(row),
+        (_) async => jsonResponse({
+          'data': [
+            {
+              'id': 1,
+              'name': 'أندية رياضية',
+              'slug': 'gym',
+              'description': 'لياقة، أجهزة وحصص جماعية',
+            },
+          ],
+        }),
       ),
     );
-    final venue = (await repo.search(const VenueQuery())).single;
-    expect(venue.price, isNull);
-    expect(venue.priceLabel, 'السعر غير متاح');
-    expect(venue.image, isEmpty);
+    expect(
+      (await repo.categories()).single.description,
+      'لياقة، أجهزة وحصص جماعية',
+    );
   });
   test(
-    'API failure is surfaced without fixture fallback and can recover',
+    'loads only the requested page with no per-venue detail requests',
+    () async {
+      final requests = <Uri>[];
+      final repo = repository(
+        MockClient((request) async {
+          requests.add(request.url);
+          expect(request.url.path, '/api/v1/places');
+          final page = int.parse(request.url.queryParameters['page']!);
+          return jsonResponse({
+            'data': [place(page)],
+            'current_page': page,
+            'last_page': 3,
+            'total': 3,
+          });
+        }),
+      );
+      final first = await repo.searchPage(const VenueQuery());
+      expect(requests, hasLength(1));
+      expect(first.items.single.id, '1');
+      expect(first.nextPage, 2);
+      expect(first.total, 3);
+      await repo.searchPage(const VenueQuery(), page: 2);
+      expect(requests, hasLength(2));
+      expect(requests.last.queryParameters['page'], '2');
+    },
+  );
+  test(
+    'passes search, category, GPS, radius, open-now and global sorting to backend',
+    () async {
+      final repo = repository(
+        MockClient((request) async {
+          if (request.url.path.endsWith('/categories')) {
+            return jsonResponse({
+              'data': [
+                {'id': 7, 'name': 'أندية رياضية', 'slug': 'gym'},
+              ],
+              'last_page': 1,
+            });
+          }
+          expect(request.url.queryParameters, containsPair('category_id', '7'));
+          expect(request.url.queryParameters, containsPair('search', 'مكان'));
+          expect(request.url.queryParameters, containsPair('sort', 'rating'));
+          expect(request.url.queryParameters, containsPair('open_now', '1'));
+          expect(request.url.queryParameters, containsPair('latitude', '24.8'));
+          expect(
+            request.url.queryParameters,
+            containsPair('longitude', '46.6'),
+          );
+          expect(request.url.queryParameters, containsPair('radius_km', '5.0'));
+          expect(request.url.queryParameters, containsPair('page', '2'));
+          return jsonResponse({
+            'data': [
+              {
+                ...place(1),
+                'aggregate_rating': 4.5,
+                'review_count': 12,
+                'distance_km': 1.25,
+              },
+            ],
+            'current_page': 2,
+            'last_page': 2,
+            'total': 11,
+          });
+        }),
+      );
+      final page = await repo.searchPage(
+        const VenueQuery(
+          text: ' مكان ',
+          category: 'أندية رياضية',
+          sort: VenueSort.rating,
+          openNow: true,
+          origin: GeoPoint(24.8, 46.6),
+          nearby: true,
+          radius: 5,
+        ),
+        page: 2,
+      );
+      final venue = page.items.single;
+      expect(venue.rating, 4.5);
+      expect(venue.reviewCount, 12);
+      expect(venue.distance, 1.25);
+      expect(venue.price, 299);
+      expect(venue.openNow, isTrue);
+      expect(venue.amenities, ['مسبح']);
+      expect(venue.image, 'http://127.0.0.1:8000/storage/demo/gym.png');
+      expect(page.nextPage, isNull);
+    },
+  );
+  test(
+    'empty and unrated pages preserve server totals and null ratings',
+    () async {
+      final repo = repository(
+        MockClient(
+          (request) async => jsonResponse({
+            'data': [place(1, price: null)..['images'] = []],
+            'current_page': 1,
+            'last_page': 1,
+            'total': 1,
+          }),
+        ),
+      );
+      final venue = (await repo.search(const VenueQuery())).single;
+      expect(venue.rating, isNull);
+      expect(venue.reviewCount, 0);
+      expect(venue.price, isNull);
+      expect(venue.image, isEmpty);
+    },
+  );
+  test(
+    'failed page and category requests can be retried without fixture fallback',
     () async {
       var failed = true;
       final repo = repository(
         MockClient(
           (request) async => failed
               ? jsonResponse({}, 503)
-              : jsonResponse({'data': [], 'last_page': 1}),
-        ),
-      );
-      await expectLater(
-        repo.search(const VenueQuery()),
-        throwsA(isA<CatalogException>()),
-      );
-      failed = false;
-      expect(await repo.search(const VenueQuery()), isEmpty);
-    },
-  );
-  test('failed category request can be retried', () async {
-    var count = 0;
-    final repo = repository(
-      MockClient(
-        (request) async => ++count == 1
-            ? jsonResponse({}, 500)
-            : jsonResponse([
-                {'id': 1, 'name': 'أندية رياضية', 'slug': 'gym'},
-              ]),
-      ),
-    );
-    await expectLater(repo.categories(), throwsA(isA<CatalogException>()));
-    expect((await repo.categories()).single.id, '1');
-  });
-  test(
-    'sends GPS coordinates and maps fresh API distances over cached details',
-    () async {
-      var distance = 1.25;
-      final repo = repository(
-        MockClient((request) async {
-          if (request.url.path.endsWith('/places')) {
-            expect(request.url.queryParameters['latitude'], '24.8');
-            expect(request.url.queryParameters['longitude'], '46.6');
-            expect(request.url.queryParameters['radius_km'], '5.0');
-            return jsonResponse({
-              'data': [
-                {'id': 1, 'distance_km': distance},
-              ],
-              'last_page': 1,
-            });
-          }
-          return jsonResponse(place(1));
-        }),
-      );
-      const query = VenueQuery(
-        origin: GeoPoint(24.8, 46.6),
-        nearby: true,
-        radius: 5,
-      );
-      expect((await repo.search(query)).single.distance, 1.25);
-      distance = 2.5;
-      expect((await repo.search(query)).single.distance, 2.5);
-    },
-  );
-  test(
-    'maps aggregate rating/count and refreshes them over cached details',
-    () async {
-      var rating = 4.5;
-      var count = 12;
-      final repo = repository(
-        MockClient(
-          (request) async => request.url.path.endsWith('/places')
+              : request.url.path.endsWith('/categories')
               ? jsonResponse({
                   'data': [
-                    {
-                      'id': 1,
-                      'aggregate_rating': rating,
-                      'review_count': count,
-                    },
+                    {'id': 1, 'name': 'أندية رياضية', 'slug': 'gym'},
                   ],
-                  'last_page': 1,
                 })
               : jsonResponse({
-                  ...place(1),
-                  'aggregate_rating': 1.0,
-                  'review_count': 1,
+                  'data': [],
+                  'current_page': 1,
+                  'last_page': 1,
+                  'total': 0,
                 }),
         ),
       );
-      final first = (await repo.search(const VenueQuery())).single;
-      expect(first.rating, 4.5);
-      expect(first.reviewCount, 12);
-      rating = 4.7;
-      count = 13;
-      final updated = (await repo.search(const VenueQuery())).single;
-      expect(updated.rating, 4.7);
-      expect(updated.reviewCount, 13);
+      await expectLater(
+        repo.searchPage(const VenueQuery()),
+        throwsA(isA<CatalogException>()),
+      );
+      await expectLater(repo.categories(), throwsA(isA<CatalogException>()));
+      failed = false;
+      expect(await repo.categories(), hasLength(1));
+      expect((await repo.searchPage(const VenueQuery())).items, isEmpty);
     },
   );
   test(
-    'highest rated sorting uses API averages with unrated venues last',
-    () async {
-      final stats = [(1, null, 0), (2, 4.0, 3), (3, 4.8, 8)];
-      final repo = repository(
-        MockClient(
-          (request) async => request.url.path.endsWith('/places')
-              ? jsonResponse({
-                  'data': [
-                    for (final stat in stats)
-                      {
-                        'id': stat.$1,
-                        'aggregate_rating': stat.$2,
-                        'review_count': stat.$3,
-                      },
-                  ],
-                  'last_page': 1,
-                })
-              : jsonResponse(place(int.parse(request.url.pathSegments.last))),
-        ),
-      );
-      final result = await repo.search(
-        const VenueQuery(sort: VenueSort.rating),
-      );
-      expect(result.map((venue) => venue.id), ['3', '2', '1']);
-      expect(result.last.rating, isNull);
-      expect(result.last.reviewCount, 0);
-    },
-  );
-  test(
-    'local API serves catalog and referenced cover image',
+    'local API exposes paginated card data and referenced photos',
     () async {
       final client = http.Client();
       addTearDown(client.close);
       final repo = repository(client);
       expect(await repo.categories(), isNotEmpty);
-      final venues = await repo.search(const VenueQuery());
-      expect(venues, isNotEmpty);
-      expect(venues.every((v) => !v.id.startsWith('venue-')), isTrue);
-      final image = venues.firstWhere((v) => v.image.isNotEmpty).image;
+      final page = await repo.searchPage(const VenueQuery(), perPage: 2);
+      expect(page.items, hasLength(2));
+      expect(page.nextPage, 2);
+      expect(page.total, greaterThan(2));
+      final image = page.items
+          .firstWhere((venue) => venue.image.isNotEmpty)
+          .image;
       expect((await client.get(Uri.parse(image))).statusCode, 200);
     },
     skip: !const bool.fromEnvironment('LIVE_API_TEST'),

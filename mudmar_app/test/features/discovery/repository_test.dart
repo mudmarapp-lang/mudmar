@@ -22,7 +22,9 @@ void main() {
     );
   });
   test('radius limits results and price sort orders numerically', () async {
-    final nearby = await repository.search(const VenueQuery(radius: 2));
+    final nearby = await repository.search(
+      const VenueQuery(radius: 2, nearby: true),
+    );
     expect(nearby.every((v) => (v.distance ?? 0) <= 2), isTrue);
     final prices = await repository.search(
       const VenueQuery(sort: VenueSort.price),

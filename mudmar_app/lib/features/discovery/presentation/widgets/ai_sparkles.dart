@@ -1,19 +1,27 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/design/design_asset.dart';
 
-class AiSparkles extends StatefulWidget {
+class AiSparkles extends StatelessWidget {
   const AiSparkles({super.key});
   @override
-  State<AiSparkles> createState() => _AiSparklesState();
+  Widget build(BuildContext context) =>
+      const DesignAsset('46_2274_imgIconAiSparklesLime', size: 70);
 }
 
-class _AiSparklesState extends State<AiSparkles>
-    with SingleTickerProviderStateMixin {
+class AiGlow extends StatefulWidget {
+  const AiGlow({super.key});
+  @override
+  State<AiGlow> createState() => _AiGlowState();
+}
+
+class _AiGlowState extends State<AiGlow> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3200),
+    duration: const Duration(seconds: 3),
   );
+  late final Animation<double> _opacity = _controller
+      .drive(CurveTween(curve: Curves.easeInOut))
+      .drive(Tween<double>(begin: .55, end: .75));
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -22,7 +30,7 @@ class _AiSparklesState extends State<AiSparkles>
       _controller.stop();
       _controller.value = 0;
     } else if (!_controller.isAnimating) {
-      _controller.repeat();
+      _controller.repeat(reverse: true);
     }
   }
 
@@ -33,18 +41,10 @@ class _AiSparklesState extends State<AiSparkles>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    child: const DesignAsset('46_2274_imgIconAiSparklesLime', size: 70),
-    builder: (context, child) {
-      final wave = math.sin(_controller.value * math.pi * 2);
-      return Transform.translate(
-        offset: Offset(0, -3 * wave),
-        child: Transform.rotate(
-          angle: .045 * wave,
-          child: Transform.scale(scale: 1 + .06 * wave, child: child),
-        ),
-      );
-    },
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _opacity,
+    child: const RepaintBoundary(
+      child: DesignAsset('46_2274_imgSoftLimeGlow', size: 190),
+    ),
   );
 }
