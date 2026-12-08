@@ -1,5 +1,6 @@
 import '../../auth/auth_sheet.dart';
 import 'package:flutter/material.dart';
+import '../../memberships/checkout_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/design/app_theme.dart';
@@ -322,6 +323,10 @@ void _showAuthenticatedBookingHandoff(
   PlaceSlot? slot,
   PlaceResource? resource,
 }) {
+  if (package != null) {
+    context.push('/checkout', extra: MembershipCheckout(place, package));
+    return;
+  }
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
