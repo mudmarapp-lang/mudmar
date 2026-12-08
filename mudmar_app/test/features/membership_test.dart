@@ -13,6 +13,7 @@ import 'package:http/testing.dart';
 import 'package:mudmar_app/core/design/app_theme.dart';
 import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'package:mudmar_app/features/memberships/checkout_screen.dart';
+import 'package:mudmar_app/features/memberships/slot_checkout_screen.dart';
 import 'package:mudmar_app/features/memberships/membership.dart';
 import 'package:mudmar_app/features/memberships/membership_screens.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
@@ -134,6 +135,112 @@ void main() {
     PlacePackage(id: '2', name: 'الاشتراك الشهري', price: 299, days: 30),
   );
 
+  final slot = PlaceSlot(
+    DateTime.parse('2030-12-09T18:00:00+03:00'),
+    DateTime.parse('2030-12-09T19:00:00+03:00'),
+    120,
+    true,
+  );
+  final slotSelection = SlotCheckout(
+    place,
+    const PlaceResource('3', 'ملعب ١', [60]),
+    slot,
+  );
+  Map<String, dynamic> slotBooking() => {
+    'id': 42,
+    'reference': 'slot-review',
+    'place_id': 1,
+    'type': 'slot',
+    'status': 'confirmed',
+    'total_riyal': 120,
+    'place': {'name': place.name},
+    'slot_booking': {
+      'starts_at': slot.start.toIso8601String(),
+      'ends_at': slot.end.toIso8601String(),
+      'resource': {'name': 'ملعب ١'},
+    },
+  };
+  testWidgets(
+    'slot checkout reserves and confirms with safe retries at both steps',
+    (tester) async {
+      final reservations = <Map<String, dynamic>>[];
+      var confirms = 0;
+      await launch(tester, SlotCheckoutScreen(selection: slotSelection), (
+        request,
+      ) async {
+        if (request.method == 'GET') return json(slotBooking());
+        if (request.url.path.endsWith('/confirm')) {
+          confirms++;
+          return confirms == 1
+              ? json({'message': 'حاول مرة أخرى'}, 500)
+              : json(slotBooking());
+        }
+        reservations.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return reservations.length == 1
+            ? json({'message': 'تعذر الاتصال'}, 500)
+            : json({'id': 42, 'total_riyal': 120}, 201);
+      });
+      expect(find.text('ملعب ١'), findsOneWidget);
+      expect(find.text('١٨:٠٠ — ١٩:٠٠'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'حجز مسائي');
+      for (var attempt = 0; attempt < 3; attempt++) {
+        await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+        await tester.pumpAndSettle();
+      }
+      expect(reservations.length, 2);
+      expect(reservations[0], reservations[1]);
+      expect(reservations[0]['resource_id'], 3);
+      expect(reservations[0]['starts_at'], '2030-12-09T15:00:00.000Z');
+      expect(reservations[0]['duration_minutes'], 60);
+      expect(reservations[0]['notes'], 'حجز مسائي');
+      expect(confirms, 2);
+      expect(find.text('حجزك مؤكد'), findsOneWidget);
+      expect(find.text('تفاصيل الحجز'), findsOneWidget);
+      expect(find.textContaining('لن يبدأ الاشتراك'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('unavailable slot remains on checkout without confirming', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    await launch(tester, SlotCheckoutScreen(selection: slotSelection), (
+      request,
+    ) async {
+      requests.add(request);
+      return json({'message': 'الفترة محجوزة. اختر موعدًا آخر.'}, 422);
+    }, width: 320);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+    await tester.pumpAndSettle();
+    expect(requests.length, 1);
+    expect(find.text('الفترة محجوزة. اختر موعدًا آخر.'), findsOneWidget);
+    expect(find.text('حجزك مؤكد'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('changed server price requires reselection before confirmation', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    await launch(tester, SlotCheckoutScreen(selection: slotSelection), (
+      request,
+    ) async {
+      requests.add(request);
+      return json({'id': 42, 'total_riyal': 140}, 201);
+    });
+    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+    await tester.pumpAndSettle();
+    expect(requests.length, 1);
+    expect(find.textContaining('تغيّر سعر الفترة'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'تأكيد الحجز'),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
   testWidgets('checkout retries the same pending request without activation', (
     tester,
   ) async {

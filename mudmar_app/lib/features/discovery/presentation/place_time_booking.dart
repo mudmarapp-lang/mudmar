@@ -13,8 +13,10 @@ class PlaceTimeBooking extends ConsumerStatefulWidget {
     super.key,
     required this.place,
     this.onSelectionChanged,
+    this.initialDate,
   });
   final Venue place;
+  final DateTime? initialDate;
   final void Function(PlaceResource?, PlaceSlot?)? onSelectionChanged;
   @override
   ConsumerState<PlaceTimeBooking> createState() => _PlaceTimeBookingState();
@@ -31,7 +33,14 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
   void initState() {
     super.initState();
     final now = DateTime.now().toUtc().add(const Duration(hours: 3));
-    _date = DateTime(now.year, now.month, now.day);
+    final today = DateTime(now.year, now.month, now.day);
+    final preferred = widget.initialDate;
+    _date =
+        preferred != null &&
+            !preferred.isBefore(today) &&
+            !preferred.isAfter(today.add(const Duration(days: 90)))
+        ? preferred
+        : today;
     _resources = DetailFeed(
       (page) => ref
           .read(placeDetailsRepositoryProvider)

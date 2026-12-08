@@ -30,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
             $model::observe(AuditObserver::class);
         }
         RateLimiter::for('api', fn (Request $r) => Limit::perMinute(120)->by($r->user()?->id ?? $r->ip()));
+        RateLimiter::for('ai', fn (Request $r) => [Limit::perMinute(10)->by('ai:'.$r->user()->id), Limit::perDay(100)->by('ai:'.$r->user()->id)]);
         RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(5)->by($r->ip().'|'.strtolower((string) $r->input('email'))));
     }
 }

@@ -85,6 +85,7 @@ class VenueQuery {
   const VenueQuery({
     this.text = '',
     this.favoritesOnly = false,
+    this.bookingType,
     this.category,
     this.sort = VenueSort.distance,
     this.openNow = false,
@@ -95,6 +96,7 @@ class VenueQuery {
     this.filters = const VenueFilters(),
   });
   final bool favoritesOnly;
+  final String? bookingType;
   final VenueFilters filters;
   final String text;
   final String? category;
@@ -117,6 +119,7 @@ class VenueQuery {
     VenueFilters? filters,
   }) => VenueQuery(
     favoritesOnly: favoritesOnly,
+    bookingType: bookingType,
     text: text ?? this.text,
     category: clearCategory ? null : category ?? this.category,
     sort: sort ?? this.sort,

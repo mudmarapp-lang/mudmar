@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AiAssistantController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\FavoriteController;
@@ -24,6 +25,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::post('places/{place}/visits', [PlaceController::class, 'visit']);
     Route::get('resources/{resource}/availability', [PlaceController::class, 'availability']);
     Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
+        Route::post('ai/assistant', AiAssistantController::class)->middleware('throttle:ai');
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('profile', [ProfileController::class, 'show']);
         Route::patch('profile', [ProfileController::class, 'update']);

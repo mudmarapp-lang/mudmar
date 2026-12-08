@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import '../features/ai/ai_screen.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/design/app_theme.dart';
 import '../features/memberships/checkout_screen.dart';
+import '../features/memberships/slot_checkout_screen.dart';
 import '../features/memberships/membership_screens.dart';
 import '../features/memberships/membership.dart';
 import '../features/profile/profile_screens.dart';
@@ -31,6 +33,13 @@ final startupLocationProvider = FutureProvider<void>((ref) async {
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     routes: [
+      GoRoute(
+        path: '/slot-checkout',
+        builder: (_, state) => state.extra is SlotCheckout
+            ? SlotCheckoutScreen(selection: state.extra as SlotCheckout)
+            : const BookingsScreen(),
+      ),
+      GoRoute(path: '/ai', builder: (_, _) => const AiScreen()),
       GoRoute(
         path: '/checkout',
         builder: (_, state) => state.extra is MembershipCheckout

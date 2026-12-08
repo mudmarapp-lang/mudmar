@@ -1,5 +1,6 @@
 import 'package:mudmar_app/features/favorites/favorite_controller.dart';
 import 'package:mudmar_app/features/memberships/checkout_screen.dart';
+import 'package:mudmar_app/features/memberships/slot_checkout_screen.dart';
 import '../../support/auth_fixture.dart';
 import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'dart:io';
@@ -153,6 +154,11 @@ void main() {
     final router = GoRouter(
       routes: [
         GoRoute(
+          path: '/slot-checkout',
+          builder: (_, state) =>
+              SlotCheckoutScreen(selection: state.extra as SlotCheckout),
+        ),
+        GoRoute(
           path: '/checkout',
           builder: (_, state) =>
               CheckoutScreen(selection: state.extra as MembershipCheckout),
@@ -276,6 +282,19 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('selected date and time opens functional slot checkout', (
+    tester,
+  ) async {
+    await launch(tester, null, timed: true, height: 2100);
+    await tester.tap(find.text('١٨:٠٠'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('متابعة الحجز').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(SlotCheckoutScreen), findsOneWidget);
+    expect(find.text('موعد الحجز'), findsOneWidget);
+    expect(find.textContaining('إتمام الحجز سيكون متاحًا'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('detail favorite uses the shared catalog selection', (
     tester,
   ) async {

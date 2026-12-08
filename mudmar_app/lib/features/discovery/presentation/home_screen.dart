@@ -192,7 +192,7 @@ class HomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
               _AssistantBanner(
-                onTap: () => showUpcomingSection(context, 'مساعد مضمار'),
+                onTap: () => context.push('/ai'),
               ),
               const SizedBox(height: 20),
               if (items.items.isNotEmpty)

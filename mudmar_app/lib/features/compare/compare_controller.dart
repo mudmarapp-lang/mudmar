@@ -11,6 +11,8 @@ class ComparisonController extends Notifier<List<Venue>> {
   @override
   List<Venue> build() => const [];
 
+  void replace(List<Venue> venues) => state = List.unmodifiable(venues.take(2));
+
   void select(Venue venue, {int? slot}) {
     if (state.any((item) => item.id == venue.id)) return;
     final items = [...state];

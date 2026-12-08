@@ -31,7 +31,7 @@ class ProfileApi {
         'PATCH' => client.patch(uri, headers: headers, body: jsonEncode(body)),
         'PUT' => client.put(uri, headers: headers, body: jsonEncode(body)),
         _ => client.get(uri, headers: headers),
-      }).timeout(const Duration(seconds: 20));
+      }).timeout(Duration(seconds: path == 'ai/assistant' ? 45 : 20));
       if (!ref.mounted ||
           ref.read(authProvider).value?.token != session.token) {
         throw const AuthFailure('تغيّرت جلسة الحساب. حاول مجددًا.');

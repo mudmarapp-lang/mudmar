@@ -383,7 +383,9 @@ class _MembershipCard extends StatelessWidget {
                       ),
                     ),
                     DetailText(
-                      booking.active
+                      booking.isSlot
+                          ? 'عرض تفاصيل الحجز'
+                          : booking.active
                           ? 'عرض بطاقة الدخول'
                           : booking.expired
                           ? 'استعرض الباقات'
@@ -564,7 +566,11 @@ class _Details extends ConsumerWidget {
           : b.expired || b.active
           ? 'تفاصيل الاشتراك'
           : 'تفاصيل الطلب',
-      subtitle: b.expired ? 'اشتراك سابق' : 'تابع الخطوة القادمة لاشتراكك',
+      subtitle: b.isSlot
+          ? 'كل تفاصيل موعدك في مكان واحد'
+          : b.expired
+          ? 'اشتراك سابق'
+          : 'تابع الخطوة القادمة لاشتراكك',
       children: [
         MembershipBox(
           soft: true,
@@ -584,7 +590,8 @@ class _Details extends ConsumerWidget {
                       children: [
                         const MembershipIcon('fbcce', size: 46),
                         MembershipIcon(
-                          b.active
+                          b.active ||
+                                  (b.isSlot && b.json['status'] == 'confirmed')
                               ? 'fbc8f'
                               : b.pending || b.expired
                               ? '8357d'
@@ -601,20 +608,24 @@ class _Details extends ConsumerWidget {
                       spacing: 8,
                       children: [
                         DetailText(
-                          b.expired ? 'اشتراك سابق' : 'طلب ${b.reference}',
+                          b.isSlot
+                              ? 'حجز ${b.reference}'
+                              : b.expired
+                              ? 'اشتراك سابق'
+                              : 'طلب ${b.reference}',
                           size: 12,
                           bold: true,
                           color: AppColors.brand,
                         ),
                         DetailText(
-                          b.active
+                          b.isSlot
+                              ? b.status
+                              : b.active
                               ? 'اشتراكك نشط'
                               : b.pending
                               ? 'بانتظار تأكيد المكان'
                               : b.expired
                               ? 'انتهت مدة الاشتراك'
-                              : b.isSlot
-                              ? b.status
                               : 'لم يتم تفعيل الطلب',
                           size: 21,
                           bold: true,
@@ -626,7 +637,9 @@ class _Details extends ConsumerWidget {
                 ],
               ),
               DetailText(
-                b.pending
+                b.isSlot
+                    ? b.dates
+                    : b.pending
                     ? 'الطلب مُرسل، ولن يبدأ الاشتراك قبل التأكيد.'
                     : b.expired
                     ? 'انتهت صلاحية الاشتراك، ورمز الدخول غير صالح.'
@@ -645,7 +658,16 @@ class _Details extends ConsumerWidget {
           meta: '${b.price} · ${b.method}',
           photo: b.photo,
         ),
-        if (b.pending) ...[
+        if (b.isSlot)
+          MembershipNotice(
+            b.json['status'] == 'confirmed'
+                ? 'حجزك مؤكد'
+                : 'حالة الحجز: ${b.status}',
+            b.json['status'] == 'confirmed'
+                ? 'الدفع عند الوصول إلى المكان. احتفظ برقم الحجز للرجوع إليه.'
+                : 'راجع حالة الحجز قبل التوجه إلى المكان.',
+          )
+        else if (b.pending) ...[
           _Timeline(
             'تم إرسال الطلب',
             membershipDate(DateTime.tryParse('${b.json['created_at']}')),

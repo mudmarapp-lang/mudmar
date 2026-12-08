@@ -1,6 +1,7 @@
 import '../../auth/auth_sheet.dart';
 import 'package:flutter/material.dart';
 import '../../memberships/checkout_screen.dart';
+import '../../memberships/slot_checkout_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/design/app_theme.dart';
@@ -327,45 +328,9 @@ void _showAuthenticatedBookingHandoff(
     context.push('/checkout', extra: MembershipCheckout(place, package));
     return;
   }
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    backgroundColor: AppColors.paper,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            const DetailText('اختيارك للحجز', size: 22, bold: true),
-            DetailText(place.name, size: 16, bold: true),
-            DetailText(
-              package?.name ??
-                  '${resource?.name ?? ''} · ${slot?.timeLabel ?? ''}',
-            ),
-            DetailText(
-              package?.priceLabel ?? '${arabicNumber(slot?.price ?? 0)} ر.س',
-              size: 24,
-              bold: true,
-              color: AppColors.brand,
-            ),
-            const DetailText(
-              'لم يتم تأكيد الحجز. إتمام الحجز سيكون متاحًا مع قسم الحجوزات.',
-              size: 13,
-              color: AppColors.muted,
-            ),
-            DetailAction(
-              'العودة للاختيار',
-              primary: true,
-              onTap: () => Navigator.pop(context),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  if (slot != null && resource != null && slot.available) {
+    context.push('/slot-checkout', extra: SlotCheckout(place, resource, slot));
+  }
 }
 
 class PlaceGalleryScreen extends ConsumerStatefulWidget {

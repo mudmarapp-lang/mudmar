@@ -112,6 +112,7 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
   }) async {
     final parameters = <String, String>{
       'page': '$page',
+      if (query.bookingType != null) 'booking_type': query.bookingType!,
       'per_page': '$perPage',
       if (query.favoritesOnly) 'favorites_only': '1',
       'sort': query.collection == VenueCollection.mostVisited
