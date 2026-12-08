@@ -1,3 +1,5 @@
+import '../../favorites/favorite_controller.dart';
+import '../../auth/auth_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -157,7 +159,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
   @override
   Widget build(BuildContext context) {
     final p = widget.place;
-    final favorite = ref.watch(favoritesProvider).contains(p.id);
+    final favorite = ref.watch(favoriteProvider(p.id)).value ?? false;
     final hoursNow = ref.watch(openingHoursClockProvider);
     final openNow = p.openingHours.isEmpty
         ? p.openNow
@@ -236,7 +238,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                       _round(
                         favorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة',
                         'IconHeart',
-                        () => ref.read(favoritesProvider.notifier).toggle(p.id),
+                        () => togglePlaceFavorite(context, ref, p.id),
                         active: favorite,
                       ),
                     ],
@@ -791,7 +793,10 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                               padding: EdgeInsets.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            onPressed: () => _handoff('كتابة تقييم'),
+                            onPressed: () => requireAuth(
+                              context,
+                              () => _handoff('كتابة تقييم'),
+                            ),
                             child: const DetailText(
                               'اكتب تجربتك',
                               size: 13,

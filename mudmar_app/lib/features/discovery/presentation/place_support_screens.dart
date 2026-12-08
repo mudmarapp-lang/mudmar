@@ -1,3 +1,4 @@
+import '../../auth/auth_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -302,6 +303,25 @@ void showBookingHandoff(
   PlaceSlot? slot,
   PlaceResource? resource,
 }) {
+  requireAuth(
+    context,
+    () => _showAuthenticatedBookingHandoff(
+      context,
+      place,
+      package: package,
+      slot: slot,
+      resource: resource,
+    ),
+  );
+}
+
+void _showAuthenticatedBookingHandoff(
+  BuildContext context,
+  Venue place, {
+  PlacePackage? package,
+  PlaceSlot? slot,
+  PlaceResource? resource,
+}) {
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -327,7 +347,7 @@ void showBookingHandoff(
               color: AppColors.brand,
             ),
             const DetailText(
-              'لم يتم تأكيد الحجز. تسجيل الدخول وإتمام الحجز سيكونان متاحين مع قسم الحجوزات.',
+              'لم يتم تأكيد الحجز. إتمام الحجز سيكون متاحًا مع قسم الحجوزات.',
               size: 13,
               color: AppColors.muted,
             ),

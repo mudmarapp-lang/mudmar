@@ -1,3 +1,6 @@
+import 'package:mudmar_app/features/favorites/favorite_controller.dart';
+import '../../support/auth_fixture.dart';
+import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -12,7 +15,6 @@ import 'package:mudmar_app/features/discovery/domain/venue.dart';
 import 'package:mudmar_app/features/discovery/domain/opening_hours.dart';
 import 'package:mudmar_app/features/discovery/domain/place_details.dart';
 import 'package:mudmar_app/features/discovery/presentation/place_screen.dart';
-import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
 import 'package:mudmar_app/features/discovery/presentation/place_support_screens.dart';
 
 const plans = [
@@ -162,7 +164,11 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [placeDetailsRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+          authProvider.overrideWith(SignedInAuthController.new),
+          authClientProvider.overrideWithValue(favoriteTestClient()),
+          placeDetailsRepositoryProvider.overrideWithValue(repo),
+        ],
         child: RepaintBoundary(
           key: const ValueKey('capture'),
           child: MaterialApp.router(
@@ -268,10 +274,10 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(PlaceScreen)),
     );
-    expect(container.read(favoritesProvider), isEmpty);
+    expect(container.read(favoriteProvider('1')).value, isFalse);
     await tester.tap(find.byTooltip('إضافة للمفضلة'));
     await tester.pumpAndSettle();
-    expect(container.read(favoritesProvider), contains('1'));
+    expect(container.read(favoriteProvider('1')).value, isTrue);
     expect(find.byTooltip('إزالة من المفضلة'), findsOneWidget);
   });
   test(

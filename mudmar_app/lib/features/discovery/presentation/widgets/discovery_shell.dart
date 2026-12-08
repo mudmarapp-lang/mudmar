@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../auth/auth_sheet.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../core/design/design_asset.dart';
 
@@ -129,13 +130,16 @@ class DiscoveryNavigation extends StatelessWidget {
               context,
               'حجوزاتي',
               '4_37_imgIconDumbbell',
-              () => showUpcomingSection(context, 'حجوزاتي'),
+              () => requireAuth(
+                context,
+                () => showUpcomingSection(context, 'حجوزاتي'),
+              ),
             ),
             _tab(
               context,
               'حسابي',
               '4_37_imgIconUserRound',
-              () => showUpcomingSection(context, 'حسابي'),
+              () => requireAuth(context, () => showAccountSheet(context)),
             ),
           ],
         ),

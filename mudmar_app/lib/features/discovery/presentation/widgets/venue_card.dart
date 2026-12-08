@@ -1,10 +1,10 @@
+import '../../../favorites/favorite_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../core/design/design_asset.dart';
 import '../../domain/venue.dart';
-import '../discovery_controller.dart';
 
 class VenueCard extends ConsumerWidget {
   const VenueCard(
@@ -17,7 +17,7 @@ class VenueCard extends ConsumerWidget {
   final bool compact, nearby;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final favorite = ref.watch(favoritesProvider).contains(venue.id);
+    final favorite = ref.watch(favoriteProvider(venue.id)).value ?? false;
     final height = nearby
         ? 320.0
         : compact
@@ -226,7 +226,7 @@ class VenueCard extends ConsumerWidget {
                         ? 'إزالة من المفضلة'
                         : 'إضافة إلى المفضلة',
                     onPressed: () {
-                      ref.read(favoritesProvider.notifier).toggle(venue.id);
+                      togglePlaceFavorite(context, ref, venue.id);
                     },
                     icon: Container(
                       width: nearby ? 38 : 32,

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\PlaceController;
 use App\Http\Middleware\EnsureActiveUser;
 use Illuminate\Http\Request;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:auth');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth');
+    Route::post('verify-email', [AuthController::class, 'verify'])->middleware('throttle:auth');
+    Route::post('resend-verification', [AuthController::class, 'resend'])->middleware('throttle:auth');
     Route::get('amenities', [PlaceController::class, 'amenities']);
     Route::get('categories', [PlaceController::class, 'categories']);
     Route::get('places', [PlaceController::class, 'index']);
@@ -20,6 +23,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', fn (Request $request) => $request->user());
+        Route::get('favorites/{place}', [FavoriteController::class, 'show']);
+        Route::put('favorites/{place}', [FavoriteController::class, 'store']);
+        Route::delete('favorites/{place}', [FavoriteController::class, 'destroy']);
         Route::get('bookings', [BookingController::class, 'index']);
         Route::get('bookings/{booking}', [BookingController::class, 'show']);
         Route::post('bookings', [BookingController::class, 'store']);

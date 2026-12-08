@@ -80,9 +80,6 @@ final nearbyVenuesProvider = FutureProvider<List<Venue>>((ref) {
         ref.watch(nearbyQueryProvider).copyWith(origin: origin, nearby: true),
       );
 }, retry: (count, error) => null);
-final favoritesProvider = NotifierProvider<FavoritesController, Set<String>>(
-  FavoritesController.new,
-);
 final addressServiceProvider = Provider<AddressService>(
   (ref) => NativeAddressService(),
 );
@@ -124,13 +121,6 @@ class VenueQueryController extends Notifier<VenueQuery> {
   @override
   VenueQuery build() => const VenueQuery();
   void update(VenueQuery query) => state = query;
-}
-
-class FavoritesController extends Notifier<Set<String>> {
-  @override
-  Set<String> build() => {};
-  void toggle(String id) =>
-      state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
 }
 
 class LocationController extends Notifier<LocationState> {

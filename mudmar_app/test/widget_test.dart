@@ -1,3 +1,6 @@
+import 'package:mudmar_app/features/favorites/favorite_controller.dart';
+import 'support/auth_fixture.dart';
+import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'package:mudmar_app/core/location/location_service.dart';
 import 'dart:io';
 import 'support/demo_venue_repository.dart';
@@ -40,6 +43,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
       overrides: [
+        authProvider.overrideWith(SignedInAuthController.new),
+        authClientProvider.overrideWithValue(favoriteTestClient()),
         venueRepositoryProvider.overrideWithValue(DemoVenueRepository()),
         locationPointProvider.overrideWithValue(const GeoPoint(24.8, 46.6)),
       ],
@@ -169,10 +174,10 @@ void main() {
     final container = await launch(tester, '/search');
     await tester.tap(find.byTooltip('إضافة إلى المفضلة').first);
     await tester.pumpAndSettle();
-    expect(container.read(favoritesProvider), contains('venue-0'));
+    expect(container.read(favoriteProvider('venue-0')).value, isTrue);
     await tester.tap(find.byTooltip('إزالة من المفضلة').first);
     await tester.pumpAndSettle();
-    expect(container.read(favoritesProvider), isEmpty);
+    expect(container.read(favoriteProvider('venue-0')).value, isFalse);
   });
   testWidgets('narrow phone renders', (tester) async {
     await launch(tester, '/', size: const Size(320, 700));
