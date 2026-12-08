@@ -26,13 +26,20 @@ class DiscoveryShell extends StatelessWidget {
 }
 
 class PageHeading extends StatelessWidget {
-  const PageHeading(this.title, {super.key, this.subtitle, this.back = true});
+  const PageHeading(
+    this.title, {
+    super.key,
+    this.subtitle,
+    this.back = true,
+    this.bottomPadding = 20,
+  });
   final String title;
   final String? subtitle;
   final bool back;
+  final double bottomPadding;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 24, 12, 20),
+    padding: EdgeInsets.fromLTRB(24, 24, 12, bottomPadding),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -81,13 +88,17 @@ class DiscoveryNavigation extends StatelessWidget {
               'اكتشف',
               '4_37_imgIconHouse',
               () => context.go('/'),
-              active: GoRouterState.of(context).uri.path != '/map',
+              active: !{
+                '/map',
+                '/compare',
+              }.contains(GoRouterState.of(context).uri.path),
             ),
             _tab(
               context,
               'المقارنة',
               '4_37_imgIconGitCompareArrows',
-              () => showUpcomingSection(context, 'المقارنة'),
+              () => context.go('/compare'),
+              active: GoRouterState.of(context).uri.path == '/compare',
             ),
             Expanded(
               child: Semantics(

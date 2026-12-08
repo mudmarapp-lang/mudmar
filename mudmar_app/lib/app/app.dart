@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/design/app_theme.dart';
+import '../features/compare/compare_screen.dart';
+import '../features/reviews/review_screens.dart';
 import '../features/discovery/presentation/map_screen.dart';
 import '../features/discovery/presentation/map_filters.dart';
 import '../features/discovery/presentation/location_permission_screen.dart';
@@ -24,6 +26,7 @@ final startupLocationProvider = FutureProvider<void>((ref) async {
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     routes: [
+      GoRoute(path: '/compare', builder: (_, _) => const CompareScreen()),
       GoRoute(path: '/map', builder: (_, _) => const MapScreen()),
       GoRoute(path: '/filters', builder: (_, _) => const MapFiltersScreen()),
       GoRoute(
@@ -34,6 +37,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/places/:id',
         builder: (_, state) => PlaceScreen(id: state.pathParameters['id']!),
         routes: [
+          GoRoute(
+            path: 'reviews',
+            builder: (_, state) =>
+                ReviewsScreen(placeId: state.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'write',
+                builder: (_, state) => WriteReviewScreen(
+                  placeId: state.pathParameters['id']!,
+                  placeName: state.extra is String
+                      ? state.extra as String
+                      : null,
+                ),
+              ),
+            ],
+          ),
           for (final section in [
             'packages',
             'gallery',

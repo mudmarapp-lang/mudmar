@@ -13,6 +13,8 @@ class Review extends DomainModel
     {
         return [
             'rating' => 'integer',
+            'rating_dimensions' => 'array',
+            'visit_date' => 'date',
         ];
     }
 

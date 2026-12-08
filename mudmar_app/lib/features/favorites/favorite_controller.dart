@@ -11,6 +11,23 @@ final favoriteProvider =
       retry: (count, error) => null,
     );
 
+// Values are scoped to the credential that fetched the catalog response.
+final catalogFavoritesProvider =
+    NotifierProvider<CatalogFavorites, Map<String, bool>>(CatalogFavorites.new);
+
+class CatalogFavorites extends Notifier<Map<String, bool>> {
+  @override
+  Map<String, bool> build() {
+    ref.watch(authProvider);
+    return {};
+  }
+
+  void merge(String? token, Map<String, bool> values) {
+    if (token != ref.read(authProvider).value?.token) return;
+    state = {...state, ...values};
+  }
+}
+
 class FavoriteController extends AsyncNotifier<bool> {
   FavoriteController(this.placeId);
   final String placeId;
@@ -20,14 +37,17 @@ class FavoriteController extends AsyncNotifier<bool> {
   Future<bool> build() async {
     final session = await ref.watch(authProvider.future);
     if (session == null) return false;
-    return _status(session.token);
+    return ref.watch(
+          catalogFavoritesProvider.select((values) => values[placeId]),
+        ) ??
+        false;
   }
 
   Future<bool> _status(String token) async {
     final response = await ref
         .read(authClientProvider)
         .get(
-          Uri.parse('${ApiConfig.baseUrl}/favorites/$placeId'),
+          Uri.parse('${ApiConfig.baseUrl}/places/$placeId'),
           headers: {
             'Accept': 'application/json',
             'Authorization': 'Bearer $token',
@@ -49,8 +69,11 @@ class FavoriteController extends AsyncNotifier<bool> {
       final session = await ref.read(authProvider.future);
       if (session == null) throw const AuthFailure('سجل الدخول لحفظ المفضلة.');
       final token = session.token;
-      // Await restored server state before deciding whether to save or remove.
-      final current = await future;
+      await future;
+      // A guest may sign in after this card was loaded. Only that first tap
+      // needs a status lookup if the authenticated catalog has not loaded yet.
+      final current =
+          ref.read(catalogFavoritesProvider)[placeId] ?? await _status(token);
       final client = ref.read(authClientProvider);
       final uri = Uri.parse('${ApiConfig.baseUrl}/favorites/$placeId');
       final headers = {
@@ -66,6 +89,9 @@ class FavoriteController extends AsyncNotifier<bool> {
         throw const AuthFailure('تعذر حفظ المفضلة. حاول مرة أخرى.');
       }
       if (ref.mounted && ref.read(authProvider).value?.token == token) {
+        ref.read(catalogFavoritesProvider.notifier).merge(token, {
+          placeId: !current,
+        });
         state = AsyncData(!current);
       }
     } finally {

@@ -1,4 +1,5 @@
 import '../../favorites/favorite_controller.dart';
+import '../../compare/compare_controller.dart';
 import '../../auth/auth_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -155,11 +156,11 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
     }
   }
 
-  void _handoff(String section) => showUpcomingSection(context, section);
   @override
   Widget build(BuildContext context) {
     final p = widget.place;
     final favorite = ref.watch(favoriteProvider(p.id)).value ?? false;
+    final comparison = ref.watch(comparisonProvider);
     final hoursNow = ref.watch(openingHoursClockProvider);
     final openNow = p.openingHours.isEmpty
         ? p.openNow
@@ -432,9 +433,16 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   children: [
                     Expanded(
                       child: DetailAction(
-                        'إضافة للمقارنة',
+                        comparison.length == 2
+                            ? 'عرض المقارنة'
+                            : comparison.any((place) => place.id == p.id)
+                            ? 'متابعة المقارنة'
+                            : 'إضافة للمقارنة',
                         icon: 'IconGitCompareArrows',
-                        onTap: () => _handoff('المقارنة'),
+                        onTap: () {
+                          ref.read(comparisonProvider.notifier).select(p);
+                          context.push('/compare');
+                        },
                       ),
                     ),
                     Expanded(
@@ -728,7 +736,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   'تقييمات الزوار',
                   key: _reviewsKey,
                   action: 'عرض الكل',
-                  onTap: () => _handoff('التقييمات'),
+                  onTap: () => context.push('/places/${p.id}/reviews'),
                 ),
                 DetailCard(
                   child: Column(
@@ -778,7 +786,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                         children: [
                           Expanded(
                             child: InkWell(
-                              onTap: () => _handoff('التقييمات'),
+                              onTap: () =>
+                                  context.push('/places/${p.id}/reviews'),
                               child: const DetailText(
                                 'عرض كل التقييمات',
                                 size: 13,
@@ -795,7 +804,10 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             ),
                             onPressed: () => requireAuth(
                               context,
-                              () => _handoff('كتابة تقييم'),
+                              () => context.push(
+                                '/places/${p.id}/reviews/write',
+                                extra: p.name,
+                              ),
                             ),
                             child: const DetailText(
                               'اكتب تجربتك',

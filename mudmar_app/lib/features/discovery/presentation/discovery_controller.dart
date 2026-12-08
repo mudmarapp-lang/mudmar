@@ -1,3 +1,5 @@
+import '../../auth/auth_controller.dart';
+import '../../favorites/favorite_controller.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,11 +13,18 @@ import '../../../core/location/place_search_service.dart';
 import '../../../core/location/location_cache.dart';
 
 final venueRepositoryProvider = Provider<VenueRepository>((ref) {
+  ref.watch(authProvider);
   final client = http.Client();
   ref.onDispose(client.close);
   return ApiVenueRepository(
     client: client,
     baseUrl: ApiConfig.baseUrl,
+    getToken: () async => (await ref.read(authProvider.future))?.token,
+    onFavorites: (token, values) {
+      if (ref.mounted) {
+        ref.read(catalogFavoritesProvider.notifier).merge(token, values);
+      }
+    },
     onResponse: kDebugMode
         ? (path, status) => debugPrint('Catalog API $path → $status')
         : null,

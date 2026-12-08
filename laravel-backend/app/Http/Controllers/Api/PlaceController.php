@@ -125,12 +125,18 @@ class PlaceController extends Controller
             $query->orderBy('distance_km');
         }
 
+        $customer = $request->user('sanctum');
+        $query->withExists(['favorites as favorited' => fn ($q) => $q->where('user_id', $customer?->is_active ? $customer->id : null)]);
+
         return $query->orderBy('id')->paginate($data['per_page'] ?? 10)->withQueryString();
     }
 
-    public function show(Place $place)
+    public function show(Request $request, Place $place)
     {
         abort_unless($place->status === 'published' && $place->organization->is_active, 404);
+
+        $customer = $request->user('sanctum');
+        $place->loadExists(['favorites as favorited' => fn ($q) => $q->where('user_id', $customer?->is_active ? $customer->id : null)]);
 
         return $place->loadCount(['images', 'packages' => fn ($q) => $q->where('is_active', true)])->load(['category', 'images' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')->limit(3), 'amenities', 'openingHours', 'packages' => fn ($q) => $q->where('is_active', true)->orderBy('price_riyal')->orderBy('id')->limit(3), 'resources' => fn ($q) => $q->where('is_active', true)->orderBy('id')->limit(1), 'reviews' => fn ($q) => $q->where('status', 'published')->latest()->limit(10)]);
     }

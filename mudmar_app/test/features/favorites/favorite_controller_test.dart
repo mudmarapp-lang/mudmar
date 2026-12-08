@@ -1,3 +1,5 @@
+import 'package:mudmar_app/features/discovery/data/api_venue_repository.dart';
+import 'package:mudmar_app/features/discovery/domain/venue.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,9 @@ import '../../support/auth_fixture.dart';
 
 class TestAuthController extends SignedInAuthController {
   void signOut() => state = const AsyncData(null);
+  void switchAccount() => state = const AsyncData(
+    AuthSession('other-token', 'Other', 'other@example.com'),
+  );
 }
 
 void main() {
@@ -24,16 +29,63 @@ void main() {
     return result;
   }
 
-  test('restores saved hearts in a fresh app container', () async {
-    final client = favoriteTestClient();
+  test('catalog restores saved hearts without per-place requests', () async {
+    var saved = false;
+    final paths = <String>[];
+    final client = MockClient((request) async {
+      paths.add('${request.method} ${request.url.path}');
+      expect(request.headers['authorization'], 'Bearer test-token');
+      if (request.method == 'PUT') {
+        saved = true;
+        return http.Response('{"favorited":true}', 200);
+      }
+      if (request.method == 'DELETE') {
+        saved = false;
+        return http.Response('', 204);
+      }
+      expect(request.url.path, '/api/v1/places');
+      return http.Response(
+        jsonEncode({
+          'data': [
+            {'id': 1, 'name': 'Gym', 'favorited': saved},
+          ],
+          'current_page': 1,
+          'last_page': 1,
+          'total': 1,
+        }),
+        200,
+      );
+    });
+    Future<void> load(ProviderContainer app) async {
+      await app.read(authProvider.future);
+      final repo = ApiVenueRepository(
+        client: client,
+        baseUrl: 'http://localhost/api/v1',
+        getToken: () async => (await app.read(authProvider.future))?.token,
+        onFavorites: (token, values) =>
+            app.read(catalogFavoritesProvider.notifier).merge(token, values),
+      );
+      await repo.searchPage(const VenueQuery());
+    }
+
     final first = container(client);
+    await load(first);
     expect(await first.read(favoriteProvider('1').future), isFalse);
     await first.read(favoriteProvider('1').notifier).toggle();
     final restarted = container(client);
+    await load(restarted);
     expect(await restarted.read(favoriteProvider('1').future), isTrue);
     await restarted.read(favoriteProvider('1').notifier).toggle();
     final third = container(client);
+    await load(third);
     expect(await third.read(favoriteProvider('1').future), isFalse);
+    expect(paths, [
+      'GET /api/v1/places',
+      'PUT /api/v1/favorites/1',
+      'GET /api/v1/places',
+      'DELETE /api/v1/favorites/1',
+      'GET /api/v1/places',
+    ]);
   });
 
   test('failed save preserves confirmed state and allows retry', () async {
@@ -77,6 +129,28 @@ void main() {
     expect(methods, ['GET', 'DELETE']);
     expect(app.read(provider).value, isFalse);
   });
+
+  test(
+    'account changes discard old catalog favorites and late responses',
+    () async {
+      final app = container(favoriteTestClient());
+      await app.read(authProvider.future);
+      app.read(catalogFavoritesProvider.notifier).merge('test-token', {
+        '1': true,
+      });
+      expect(await app.read(favoriteProvider('1').future), isTrue);
+      (app.read(authProvider.notifier) as TestAuthController).switchAccount();
+      await app.pump();
+      app.read(catalogFavoritesProvider.notifier).merge('test-token', {
+        '1': true,
+      });
+      expect(await app.read(favoriteProvider('1').future), isFalse);
+      app.read(catalogFavoritesProvider.notifier).merge('other-token', {
+        '1': true,
+      });
+      expect(await app.read(favoriteProvider('1').future), isTrue);
+    },
+  );
 
   test('logout clears hearts and prevents saving without a session', () async {
     final app = container(favoriteTestClient());

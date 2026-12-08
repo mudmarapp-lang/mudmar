@@ -13,8 +13,12 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
     required String baseUrl,
     DateTime Function()? now,
     this.onResponse,
+    this.getToken,
+    this.onFavorites,
   }) : base = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/'),
        now = now ?? DateTime.now;
+  final Future<String?> Function()? getToken;
+  final void Function(String? token, Map<String, bool> values)? onFavorites;
   final http.Client client;
   final void Function(String path, int status)? onResponse;
   final Uri base;
@@ -27,18 +31,35 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
   }
 
   Future<dynamic> _get(String path, [Map<String, String>? parameters]) async {
+    final token = await getToken?.call();
     final uri = base.resolve(path).replace(queryParameters: parameters);
     final response = await client
         .get(
           uri,
-          headers: {'Accept': 'application/json', 'Accept-Language': 'ar'},
+          headers: {
+            'Accept': 'application/json',
+            'Accept-Language': 'ar',
+            if (token != null) 'Authorization': 'Bearer $token',
+          },
         )
         .timeout(const Duration(seconds: 15));
     onResponse?.call(uri.path, response.statusCode);
     if (response.statusCode != 200) {
       throw CatalogException('Catalog HTTP ${response.statusCode}');
     }
-    return jsonDecode(utf8.decode(response.bodyBytes));
+    final payload = jsonDecode(utf8.decode(response.bodyBytes));
+    if (payload is Map<String, dynamic>) {
+      final rows = payload['data'] is List
+          ? payload['data'] as List
+          : [payload];
+      final values = <String, bool>{
+        for (final row in rows)
+          if (row is Map && row['id'] != null && row['favorited'] is bool)
+            '${row['id']}': row['favorited'] as bool,
+      };
+      if (values.isNotEmpty) onFavorites?.call(token, values);
+    }
+    return payload;
   }
 
   @override

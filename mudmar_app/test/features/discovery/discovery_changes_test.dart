@@ -173,6 +173,11 @@ void main() {
       await tester.tap(find.byType(VenueCard).first);
       await tester.pumpAndSettle();
       expect(repo.openedPlaces, ['venue-0', 'venue-0']);
+
+      // Dispose the test-owned container before Flutter checks for pending
+      // timers, so the real opening-hours clock runs its cleanup in time.
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
     },
   );
 

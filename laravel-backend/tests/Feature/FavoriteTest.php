@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Favorite;
 use App\Models\Organization;
 use App\Models\Place;
 use App\Models\User;
@@ -47,6 +48,23 @@ class FavoriteTest extends TestCase
         $this->putJson('/api/v1/favorites/'.$place->id)->assertNotFound();
         $this->putJson('/api/v1/favorites/999999')->assertNotFound();
         $this->assertDatabaseCount('favorites', 0);
+    }
+
+    public function test_catalog_and_details_include_only_the_current_customers_favorite_status(): void
+    {
+        $place = $this->place();
+        $second = $place->replicate();
+        $second->slug = 'second-place';
+        $second->save();
+        $customer = User::factory()->create();
+        Favorite::create(['user_id' => $customer->id, 'place_id' => $place->id]);
+        $this->getJson('/api/v1/places?per_page=1')->assertOk()->assertJsonPath('data.0.favorited', false)->assertJsonPath('total', 2);
+        $this->getJson('/api/v1/places/'.$place->id)->assertOk()->assertJsonPath('favorited', false);
+        $token = $customer->createToken('catalog')->plainTextToken;
+        $this->withToken($token)->getJson('/api/v1/places?per_page=1')->assertOk()->assertJsonPath('data.0.favorited', true)->assertJsonCount(1, 'data');
+        $this->withToken($token)->getJson('/api/v1/places?per_page=1&page=2')->assertOk()->assertJsonPath('data.0.favorited', false)->assertJsonPath('current_page', 2);
+        $this->withToken($token)->getJson('/api/v1/places/'.$place->id)->assertOk()->assertJsonPath('favorited', true);
+        $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/places')->assertOk()->assertJsonPath('data.0.favorited', false);
     }
 
     private function place(): Place

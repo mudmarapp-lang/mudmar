@@ -1,0 +1,48 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../discovery/domain/venue.dart';
+import '../discovery/presentation/discovery_controller.dart';
+import '../discovery/domain/place_details.dart';
+
+final comparisonProvider = NotifierProvider<ComparisonController, List<Venue>>(
+  ComparisonController.new,
+);
+
+class ComparisonController extends Notifier<List<Venue>> {
+  @override
+  List<Venue> build() => const [];
+
+  void select(Venue venue, {int? slot}) {
+    if (state.any((item) => item.id == venue.id)) return;
+    final items = [...state];
+    if (slot != null && slot >= 0 && slot < items.length) {
+      items[slot] = venue;
+    } else if (items.length < 2) {
+      items.add(venue);
+    }
+    state = List.unmodifiable(items);
+  }
+}
+
+final comparisonDetailsProvider = FutureProvider.autoDispose
+    .family<({Venue place, int branches}), String>((ref, id) async {
+      final repository = ref.watch(venueRepositoryProvider);
+      final details = repository as PlaceDetailsRepository;
+      final (place, branches) = await (
+        repository.openPlace(id),
+        details.branches(id),
+      ).wait;
+      return (place: place, branches: branches.total);
+    }, retry: (_, _) => null);
+
+String comparisonSummary(Venue a, Venue b) {
+  if (a.price != null &&
+      b.price != null &&
+      a.priceUnit.isNotEmpty &&
+      a.priceUnit != 'باقة' &&
+      a.priceUnit == b.priceUnit &&
+      a.price != b.price) {
+    final cheaper = a.price! < b.price! ? a : b;
+    return '${cheaper.name} أوفر بـ ${arabicNumber((a.price! - b.price!).abs())} ر.س${a.priceUnit == 'شهر' ? ' شهريًا' : ' / ${a.priceUnit}'}';
+  }
+  return 'قارن التفاصيل واختر حسب أولوياتك';
+}
