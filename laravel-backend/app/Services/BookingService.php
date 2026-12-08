@@ -114,6 +114,7 @@ class BookingService
                 $entitlement = $booking->packageBooking->customerPackage;
                 abort_if($entitlement && $entitlement->usage()->whereNull('reversed_at')->exists(), 422, __('A used package needs manual review.'));
                 $entitlement?->update(['status' => 'cancelled']);
+                $entitlement?->accessPasses()->update(['revoked_at' => now()]);
             }
             $booking->update(['cancelled_at' => now()]);
             $this->transition($booking, 'cancelled', $actor->id);

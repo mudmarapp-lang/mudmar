@@ -98,7 +98,7 @@ class FigmaDemoSeeder extends Seeder
             $monthly = $gym->packages()->where('name', 'اشتراك شهر')->firstOrFail();
             if (! Booking::where('user_id', $customer->id)->where('idempotency_key', 'figma-monthly-package')->exists()) {
                 $b = $service->purchasePackage($customer, $monthly->id, 'figma-monthly-package', 'اشتراك تجريبي من فيجما');
-                $service->confirm($b, $customer);
+                $service->confirm($b, User::firstOrCreate(['email' => 'figma-admin@example.test'], ['name' => 'مشرف البيانات التجريبية', 'password' => Str::password(32), 'is_admin' => true]));
             }
         });
     }

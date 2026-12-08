@@ -11,11 +11,13 @@ class MembershipPage extends StatelessWidget {
     required this.subtitle,
     required this.children,
     this.footer,
+    this.onRefresh,
     this.navigation = false,
   });
   final String title, subtitle;
   final List<Widget> children;
   final Widget? footer;
+  final Future<void> Function()? onRefresh;
   final bool navigation;
   @override
   Widget build(BuildContext context) => DiscoveryShell(
@@ -24,21 +26,27 @@ class MembershipPage extends StatelessWidget {
       children: [
         PageHeading(title, subtitle: subtitle, bottomPadding: 14),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            children: [
-              for (final child in children)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: child,
-                ),
-            ],
+          child: _refreshable(
+            ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              children: [
+                for (final child in children)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: child,
+                  ),
+              ],
+            ),
           ),
         ),
-        if (footer != null) footer!,
+        ?footer,
       ],
     ),
   );
+  Widget _refreshable(Widget child) => onRefresh == null
+      ? child
+      : RefreshIndicator(onRefresh: onRefresh!, child: child);
 }
 
 class MembershipBox extends StatelessWidget {

@@ -1,4 +1,5 @@
 import 'package:mudmar_app/features/favorites/favorite_controller.dart';
+import 'package:mudmar_app/features/memberships/checkout_screen.dart';
 import '../../support/auth_fixture.dart';
 import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'dart:io';
@@ -152,6 +153,11 @@ void main() {
     final router = GoRouter(
       routes: [
         GoRoute(
+          path: '/checkout',
+          builder: (_, state) =>
+              CheckoutScreen(selection: state.extra as MembershipCheckout),
+        ),
+        GoRoute(
           path: '/',
           builder: (_, _) => PlaceScreen(
             id: '1',
@@ -242,8 +248,11 @@ void main() {
       expect(find.text('٧٩٩ ر.س'), findsNWidgets(2));
       await tester.tap(find.text('متابعة · اشتراك ٣ أشهر'));
       await tester.pumpAndSettle();
-      expect(find.text('اختيارك للحجز'), findsOneWidget);
-      expect(find.textContaining('لم يتم تأكيد الحجز'), findsOneWidget);
+      expect(find.text('تأكيد الاشتراك'), findsOneWidget);
+      expect(
+        find.textContaining('إرسال الطلب لا يفعّل الاشتراك'),
+        findsOneWidget,
+      );
     },
   );
   testWidgets(

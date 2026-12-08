@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,9 +15,18 @@ import 'membership_widgets.dart';
 final membershipProvider = FutureProvider.autoDispose
     .family<Membership, String>((ref, id) async {
       ref.watch(authProvider.select((value) => value.value?.token));
-      return Membership(
+      final booking = Membership(
         await ref.read(profileApiProvider).request('bookings/$id'),
       );
+      final expiry = booking.end;
+      if (expiry != null && expiry.isAfter(DateTime.now())) {
+        final timer = Timer(
+          expiry.difference(DateTime.now()),
+          ref.invalidateSelf,
+        );
+        ref.onDispose(timer.cancel);
+      }
+      return booking;
     }, retry: (_, _) => null);
 final accessProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, id) {
@@ -28,10 +38,11 @@ Future<void> openMembershipLink(BuildContext context, Uri uri) async {
   try {
     if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
   } catch (_) {}
-  if (context.mounted)
+  if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تعذر فتح الرابط. حاول مرة أخرى.')),
     );
+  }
 }
 
 Widget contactMembership(BuildContext context, Membership booking) {
@@ -101,11 +112,12 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
         busy = false;
       });
     } catch (e) {
-      if (mounted && run == generation)
+      if (mounted && run == generation) {
         setState(() {
           busy = false;
           error = '$e';
         });
+      }
     }
   }
 
@@ -130,9 +142,14 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(authProvider.select((auth) => auth.value?.token), (_, _) {
-      generation++;
-      if (mounted) context.go('/profile');
+    ref.listen(authProvider.select((auth) => auth.value?.token), (
+      previous,
+      current,
+    ) {
+      if (previous != null && previous != current) {
+        generation++;
+        if (mounted) context.go('/profile');
+      }
     });
     if (ref.watch(authProvider).value == null) return const ProfileScreen();
     final empty = rows.isEmpty && !busy && error == null && filter == 'all';
@@ -398,8 +415,8 @@ class MembershipScreen extends ConsumerWidget {
   final bool access;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(membershipProvider(id));
     if (submitted != null) return _Submitted(booking: submitted!);
+    final state = ref.watch(membershipProvider(id));
     return state.when(
       loading: () => const DiscoveryShell(
         navigation: false,
@@ -470,7 +487,7 @@ class _Submitted extends StatelessWidget {
       MembershipSummary(
         name: booking.name,
         detail: booking.packageName,
-        meta: booking.price,
+        meta: booking.duration,
         photo: booking.photo,
       ),
       MembershipBox(
@@ -538,7 +555,15 @@ class _Details extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final b = booking;
     return MembershipPage(
-      title: b.expired || b.active ? 'تفاصيل الاشتراك' : 'تفاصيل الطلب',
+      onRefresh: () async {
+        ref.invalidate(membershipProvider(b.id));
+        await ref.read(membershipProvider(b.id).future);
+      },
+      title: b.isSlot
+          ? 'تفاصيل الحجز'
+          : b.expired || b.active
+          ? 'تفاصيل الاشتراك'
+          : 'تفاصيل الطلب',
       subtitle: b.expired ? 'اشتراك سابق' : 'تابع الخطوة القادمة لاشتراكك',
       children: [
         MembershipBox(
@@ -640,10 +665,6 @@ class _Details extends ConsumerWidget {
             'قبل زيارتك للنادي',
             'انتظر تأكيد الطلب. رمز الدخول لا يكون متاحًا للطلبات المعلّقة.',
           ),
-          MembershipAction(
-            'تحديث حالة الطلب',
-            onTap: () => ref.invalidate(membershipProvider(b.id)),
-          ),
         ] else if (b.expired)
           const MembershipNotice(
             'جاهز ترجع للتمرين؟',
@@ -670,7 +691,6 @@ class _Details extends ConsumerWidget {
             '/places/${b.placeId}${b.expired || (!b.pending && !b.active && !b.isSlot) ? '/packages' : ''}',
           ),
         ),
-        contactMembership(context, b),
       ],
     );
   }
@@ -707,7 +727,7 @@ class _Access extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = booking;
-    if (!b.active)
+    if (!b.active) {
       return MembershipPage(
         title: 'بطاقة الدخول',
         subtitle: 'الاشتراك غير نشط',
@@ -725,6 +745,7 @@ class _Access extends ConsumerWidget {
           ),
         ],
       );
+    }
     final pass = ref.watch(accessProvider(b.id));
     return MembershipPage(
       title: 'بطاقة الدخول',

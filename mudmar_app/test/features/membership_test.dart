@@ -1,0 +1,272 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mudmar_app/core/design/app_theme.dart';
+import 'package:mudmar_app/features/auth/auth_controller.dart';
+import 'package:mudmar_app/features/memberships/checkout_screen.dart';
+import 'package:mudmar_app/features/memberships/membership.dart';
+import 'package:mudmar_app/features/memberships/membership_screens.dart';
+import 'package:mudmar_app/features/discovery/domain/venue.dart';
+import 'package:mudmar_app/features/discovery/domain/place_details.dart';
+import '../support/auth_fixture.dart';
+
+Map<String, dynamic> booking(String status, [int id = 1]) => {
+  'id': id,
+  'reference': 'MD–2048',
+  'type': 'package',
+  'place_id': 1,
+  'status': status,
+  'total_riyal': 299,
+  'confirmation_method': 'whatsapp',
+  'created_at': '2026-12-01T12:00:00+03:00',
+  'place': {'name': 'وقت اللياقة — الياسمين', 'whatsapp': '+966511111111'},
+  'package_booking': {
+    'name_snapshot': 'الاشتراك الشهري',
+    'validity_days_snapshot': 30,
+    if (status == 'confirmed' || status == 'expired')
+      'customer_package': {
+        'status': status == 'expired' ? 'expired' : 'active',
+        'activated_at': '2026-12-01T00:00:00+03:00',
+        'expires_at': status == 'expired'
+            ? '2026-12-02T00:00:00+03:00'
+            : '2099-12-31T00:00:00+03:00',
+      },
+  },
+};
+void main() {
+  setUpAll(() async {
+    final fonts = FontLoader('ThmanyahSans')
+      ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
+      ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Bold.otf'));
+    await fonts.load();
+  });
+  Future<void> launch(
+    WidgetTester tester,
+    Widget screen,
+    Future<http.Response> Function(http.Request) handler, {
+    double width = 390,
+  }) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    tester.view.physicalSize = Size(width, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => screen),
+        GoRoute(
+          path: '/memberships/:id/submitted',
+          builder: (_, state) => MembershipScreen(
+            id: state.pathParameters['id']!,
+            submitted: state.extra as Membership,
+          ),
+        ),
+        GoRoute(
+          path: '/memberships/:id',
+          builder: (_, state) =>
+              MembershipScreen(id: state.pathParameters['id']!),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(SignedInAuthController.new),
+          authClientProvider.overrideWithValue(MockClient(handler)),
+        ],
+        child: RepaintBoundary(
+          key: const ValueKey('capture'),
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            routerConfig: router,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    if (Platform.environment['CAPTURE_MEMBERSHIPS'] != '1') return;
+    await tester.runAsync(() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('capture')),
+      );
+      final image = await boundary.toImage();
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File(
+        '/tmp/membership_$name.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
+      image.dispose();
+    });
+  }
+
+  http.Response json(Object data, [int status = 200]) => http.Response(
+    jsonEncode(data),
+    status,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+  const place = Venue(
+    id: '1',
+    name: 'وقت اللياقة — الياسمين',
+    district: 'الياسمين',
+    price: 299,
+    rating: null,
+    distance: null,
+    image: '',
+    whatsapp: '+966511111111',
+  );
+  const selection = MembershipCheckout(
+    place,
+    PlacePackage(id: '2', name: 'الاشتراك الشهري', price: 299, days: 30),
+  );
+
+  testWidgets('checkout retries the same pending request without activation', (
+    tester,
+  ) async {
+    final bodies = <Map<String, dynamic>>[];
+    await launch(tester, const CheckoutScreen(selection: selection), (
+      request,
+    ) async {
+      expect(request.method, 'POST');
+      bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return bodies.length == 1
+          ? json({'message': 'حاول مجددًا'}, 500)
+          : json(booking('pending'), 201);
+    });
+    await capture(tester, 'checkout_whatsapp');
+    await tester.tap(find.text('الدفع عند الوصول'));
+    await tester.pumpAndSettle();
+    await capture(tester, 'checkout_cash');
+    await tester.enterText(find.byType(TextField), 'زيارة مسائية');
+    await tester.tap(find.text('إرسال الطلب'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إرسال الطلب'));
+    await tester.pumpAndSettle();
+    expect(bodies.length, 2);
+    expect(bodies[0], bodies[1]);
+    expect(bodies[0]['confirmation_method'], 'pay_on_arrival');
+    expect(bodies[0]['notes'], 'زيارة مسائية');
+    expect(find.text('تم إرسال طلبك'), findsOneWidget);
+    expect(find.text('بانتظار تأكيد المكان'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  for (final status in ['pending', 'confirmed', 'cancelled', 'expired']) {
+    testWidgets('$status detail renders at normal and narrow phone widths', (
+      tester,
+    ) async {
+      for (final width in [390.0, 320.0]) {
+        await launch(
+          tester,
+          const MembershipScreen(id: '1'),
+          (_) async => json(booking(status)),
+          width: width,
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text('تفاصيل الطلب').evaluate().isNotEmpty ||
+              find.text('تفاصيل الاشتراك').evaluate().isNotEmpty,
+          isTrue,
+        );
+        if (status == 'pending') {
+          expect(find.text('عرض بطاقة الدخول'), findsNothing);
+        }
+        if (width == 390) await capture(tester, status);
+      }
+    });
+  }
+  testWidgets('entry card requires active membership and server issued code', (
+    tester,
+  ) async {
+    for (final status in ['pending', 'confirmed']) {
+      var accessCalls = 0;
+      await launch(tester, const MembershipScreen(id: '1', access: true), (
+        request,
+      ) async {
+        if (request.url.path.endsWith('/access')) {
+          accessCalls++;
+          return json({'code': 'MD-8K42'});
+        }
+        return json(booking(status));
+      });
+      expect(accessCalls, status == 'confirmed' ? 1 : 0);
+      expect(
+        find.text('MD-8K42'),
+        status == 'confirmed' ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      if (status == 'confirmed') await capture(tester, 'access');
+    }
+  });
+  testWidgets(
+    'list loads later pages on scroll and sends filter on every page',
+    (tester) async {
+      final calls = <Uri>[];
+      await launch(tester, const BookingsScreen(), (request) async {
+        calls.add(request.url);
+        final page = int.parse(request.url.queryParameters['page']!);
+        return json({
+          'data': List.generate(
+            10,
+            (i) => booking('pending', (page - 1) * 10 + i + 1),
+          ),
+          'last_page': 2,
+        });
+      });
+      expect(calls.length, 1);
+      await tester.drag(find.byType(ListView), const Offset(0, -2400));
+      await tester.pumpAndSettle();
+      expect(calls.length, 2);
+      expect(calls.last.queryParameters['page'], '2');
+      expect(calls.last.queryParameters['status'], 'all');
+      await tester.drag(find.byType(ListView), const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('نشط'));
+      await tester.pumpAndSettle();
+      expect(calls.last.queryParameters['status'], 'active');
+      expect(calls.last.queryParameters['page'], '1');
+      expect(tester.takeException(), isNull);
+      await capture(tester, 'list');
+    },
+  );
+  testWidgets('empty list offers discovery', (tester) async {
+    await launch(
+      tester,
+      const BookingsScreen(),
+      (_) async => json({'data': [], 'last_page': 1}),
+    );
+    expect(find.text('اشتراكك الأول ينتظرك'), findsOneWidget);
+    expect(find.text('اكتشف الأماكن'), findsOneWidget);
+    await capture(tester, 'empty');
+  });
+  for (final method in ['whatsapp', 'pay_on_arrival']) {
+    testWidgets('$method submitted confirmation', (tester) async {
+      await launch(
+        tester,
+        MembershipScreen(
+          id: '1',
+          submitted: Membership({
+            ...booking('pending'),
+            'confirmation_method': method,
+          }),
+        ),
+        (_) async => json(booking('pending')),
+      );
+      expect(tester.takeException(), isNull);
+      await capture(tester, 'submitted_$method');
+    });
+  }
+}

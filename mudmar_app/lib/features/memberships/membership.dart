@@ -53,10 +53,15 @@ class Membership {
       package['name_snapshot'] as String? ??
       (slot['resource'] as Map?)?['name'] as String? ??
       'حجز موعد';
+  String get duration => package['validity_days_snapshot'] == null
+      ? 'المدة غير متاحة'
+      : membershipDuration(package['validity_days_snapshot'] as int);
   String get price => '${arabicNumber(json['total_riyal'] as int? ?? 0)} ر.س';
   String get method =>
       json['confirmation_method'] == 'whatsapp' ? 'واتساب' : 'الدفع عند الوصول';
-  String get dates => pending
+  String get dates => isSlot
+      ? '${membershipDate(start)} · ${membershipTime(start)} — ${membershipTime(end)}'
+      : pending
       ? 'الطلب مُرسل · لم يبدأ الاشتراك بعد'
       : '${membershipDate(start)} — ${membershipDate(end)}';
   String get photo => apiImage(
@@ -68,10 +73,30 @@ class Membership {
 
 String membershipDate(DateTime? date) => date == null
     ? 'غير متاح'
-    : DateFormat(
-        'd MMMM y',
-        'ar',
-      ).format(date.toUtc().add(const Duration(hours: 3)));
+    : DateFormat('d MMMM y', 'ar')
+          .format(date.toUtc().add(const Duration(hours: 3)))
+          .replaceAllMapped(
+            RegExp(r'[0-9]'),
+            (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
+          );
 String apiImage(String path) => path.isEmpty || path.startsWith('http')
     ? path
     : '${Uri.parse(ApiConfig.baseUrl).origin}/storage/${path.replaceFirst(RegExp(r'^/?storage/'), '')}';
+
+String membershipTime(DateTime? date) => date == null
+    ? 'غير متاح'
+    : DateFormat('HH:mm', 'ar')
+          .format(date.toUtc().add(const Duration(hours: 3)))
+          .replaceAllMapped(
+            RegExp(r'[0-9]'),
+            (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
+          );
+
+String membershipDuration(int days) => switch (days) {
+  1 => 'يوم واحد',
+  7 => 'أسبوع واحد',
+  30 => 'شهر واحد',
+  90 => '٣ أشهر',
+  365 => 'سنة واحدة',
+  _ => '${arabicNumber(days)} يوم',
+};

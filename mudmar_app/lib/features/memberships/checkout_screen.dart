@@ -74,11 +74,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       });
       context.replace('/memberships/${booking.id}/submitted', extra: booking);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           busy = false;
           error = '$e';
         });
+      }
     }
   }
 
@@ -130,7 +131,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         MembershipSummary(
           name: p.name,
           detail: package.name,
-          meta: '${arabicNumber(package.days)} يوم',
+          meta: membershipDuration(package.days),
           photo: p.image,
         ),
         MembershipBox(
@@ -150,7 +151,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ],
               ),
               DetailText(
-                'مدة الاشتراك: ${arabicNumber(package.days)} يوم',
+                'مدة الاشتراك: ${membershipDuration(package.days)}',
                 size: 12,
                 color: AppColors.muted,
               ),
@@ -228,16 +229,39 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
             ),
           ),
-        TextField(
-          controller: notes,
-          enabled: !locked,
-          maxLength: 2000,
-          minLines: 1,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'ملاحظات · اختياري',
-            hintText: 'أضف أي تفاصيل تود مشاركتها',
-            counterText: '',
+        MembershipBox(
+          padding: 14,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const DetailText(
+                'ملاحظات · اختياري',
+                size: 12,
+                color: AppColors.muted,
+              ),
+              Semantics(
+                label: 'ملاحظات · اختياري',
+                child: TextField(
+                  controller: notes,
+                  enabled: !locked,
+                  maxLength: 2000,
+                  minLines: 1,
+                  maxLines: 4,
+                  style: const TextStyle(fontSize: 15),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    contentPadding: EdgeInsets.zero,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    hintText: 'أضف أي تفاصيل تود مشاركتها',
+                    counterText: '',
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         const MembershipNotice(

@@ -115,9 +115,10 @@ class BackendTest extends TestCase
         $user = User::factory()->create();
         $service = app(BookingService::class);
         $booking = $service->purchasePackage($user, $package->id, 'package-key');
+        $admin = User::factory()->create(['is_admin' => true]);
         $package->update(['price_riyal' => 500, 'name' => 'New name']);
-        $service->confirm($booking, $user);
-        $service->confirm($booking, $user);
+        $service->confirm($booking, $admin);
+        $service->confirm($booking, $admin);
         $this->assertSame(420, $booking->fresh()->total_riyal);
         $this->assertSame('Four sessions', $booking->packageBooking->name_snapshot);
         $this->assertDatabaseCount('customer_packages', 1);
