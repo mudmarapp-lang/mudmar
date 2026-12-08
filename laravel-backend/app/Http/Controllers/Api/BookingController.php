@@ -11,7 +11,9 @@ class BookingController extends Controller
 {
     public function index(Request $request)
     {
-        return $request->user()->bookings()->with(['slotBooking.resource', 'packageBooking', 'place'])->latest()->paginate(20);
+        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:50']);
+
+        return $request->user()->bookings()->with(['slotBooking.resource', 'packageBooking', 'place'])->latest()->orderByDesc('id')->paginate($data['per_page'] ?? 20)->withQueryString();
     }
 
     public function show(Request $request, Booking $booking)

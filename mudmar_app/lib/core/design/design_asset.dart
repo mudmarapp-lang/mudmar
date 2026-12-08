@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 class DesignAsset extends StatelessWidget {
   // These Figma assets are authored for RTL: forward points left, back right.
   static const _directionalAssets = {
+    'profile_imgIconChevronLeft',
     '4_43_imgIconArrowRight',
     'place_imgIconArrowRight',
     'place_imgIconChevronLeft',

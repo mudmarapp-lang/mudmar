@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\PlaceController;
+use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Middleware\EnsureActiveUser;
 use Illuminate\Http\Request;
@@ -24,6 +25,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('resources/{resource}/availability', [PlaceController::class, 'availability']);
     Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
+        Route::get('profile', [ProfileController::class, 'show']);
+        Route::patch('profile', [ProfileController::class, 'update']);
+        Route::put('profile/preferences', [ProfileController::class, 'preferences']);
+        Route::put('profile/password', [ProfileController::class, 'password'])->middleware('throttle:auth');
         Route::get('me', fn (Request $request) => $request->user());
         Route::get('favorites/{place}', [FavoriteController::class, 'show']);
         Route::put('favorites/{place}', [FavoriteController::class, 'store']);

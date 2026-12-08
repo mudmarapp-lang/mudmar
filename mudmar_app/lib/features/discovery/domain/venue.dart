@@ -84,6 +84,7 @@ enum VenueCollection { all, recommended, mostVisited }
 class VenueQuery {
   const VenueQuery({
     this.text = '',
+    this.favoritesOnly = false,
     this.category,
     this.sort = VenueSort.distance,
     this.openNow = false,
@@ -93,6 +94,7 @@ class VenueQuery {
     this.collection = VenueCollection.all,
     this.filters = const VenueFilters(),
   });
+  final bool favoritesOnly;
   final VenueFilters filters;
   final String text;
   final String? category;
@@ -114,6 +116,7 @@ class VenueQuery {
     VenueCollection? collection,
     VenueFilters? filters,
   }) => VenueQuery(
+    favoritesOnly: favoritesOnly,
     text: text ?? this.text,
     category: clearCategory ? null : category ?? this.category,
     sort: sort ?? this.sort,

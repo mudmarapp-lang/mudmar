@@ -101,6 +101,18 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     }
   }
 
+  void updateIdentity(String name) {
+    final session = state.value;
+    if (session != null) {
+      state = AsyncData(AuthSession(session.token, name, session.email));
+    }
+  }
+
+  Future<void> clearSession() async {
+    await (await SharedPreferences.getInstance()).remove(_tokenKey);
+    state = const AsyncData(null);
+  }
+
   Future<void> logout() async {
     final token = state.value?.token;
     if (token != null) {

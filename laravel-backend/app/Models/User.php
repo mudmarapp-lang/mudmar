@@ -23,7 +23,7 @@ class User extends Authenticatable implements FilamentUser
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_admin' => 'boolean', 'is_active' => 'boolean'];
+        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'email_notifications' => 'boolean', 'app_notifications' => 'boolean', 'is_admin' => 'boolean', 'is_active' => 'boolean'];
     }
 
     public function canAccessPanel(Panel $panel): bool

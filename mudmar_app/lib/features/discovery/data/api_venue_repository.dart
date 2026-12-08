@@ -113,6 +113,7 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
     final parameters = <String, String>{
       'page': '$page',
       'per_page': '$perPage',
+      if (query.favoritesOnly) 'favorites_only': '1',
       'sort': query.collection == VenueCollection.mostVisited
           ? 'visits'
           : query.sort == VenueSort.distance && query.origin == null

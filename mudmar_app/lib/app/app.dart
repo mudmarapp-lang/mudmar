@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/design/app_theme.dart';
+import '../features/profile/profile_screens.dart';
+import '../features/profile/profile_lists.dart';
 import '../features/compare/compare_screen.dart';
 import '../features/reviews/review_screens.dart';
 import '../features/discovery/presentation/map_screen.dart';
@@ -26,6 +28,27 @@ final startupLocationProvider = FutureProvider<void>((ref) async {
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     routes: [
+      GoRoute(
+        path: '/profile',
+        builder: (_, _) => const ProfileScreen(),
+        routes: [
+          GoRoute(
+            path: 'favorites',
+            builder: (_, _) => const FavoritesScreen(),
+          ),
+          GoRoute(path: 'bookings', builder: (_, _) => const BookingsScreen()),
+          for (final section in [
+            'personal',
+            'security',
+            'notifications',
+            'language',
+          ])
+            GoRoute(
+              path: section,
+              builder: (_, _) => ProfileScreen(section: section),
+            ),
+        ],
+      ),
       GoRoute(path: '/compare', builder: (_, _) => const CompareScreen()),
       GoRoute(path: '/map', builder: (_, _) => const MapScreen()),
       GoRoute(path: '/filters', builder: (_, _) => const MapFiltersScreen()),

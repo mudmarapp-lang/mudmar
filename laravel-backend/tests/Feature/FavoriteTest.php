@@ -67,6 +67,25 @@ class FavoriteTest extends TestCase
         $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/places')->assertOk()->assertJsonPath('data.0.favorited', false);
     }
 
+    public function test_favorites_filter_is_applied_before_pagination_and_kept_in_links(): void
+    {
+        $place = $this->place();
+        $customer = User::factory()->create();
+        $other = User::factory()->create();
+        foreach (range(1, 3) as $index) {
+            $saved = $place->replicate();
+            $saved->slug = 'saved-'.$index;
+            $saved->save();
+            Favorite::create(['user_id' => $customer->id, 'place_id' => $saved->id]);
+        }
+        Favorite::create(['user_id' => $other->id, 'place_id' => $place->id]);
+        $this->getJson('/api/v1/places?favorites_only=1')->assertUnauthorized();
+        $page = $this->actingAs($customer, 'sanctum')->getJson('/api/v1/places?favorites_only=1&per_page=2')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('total', 3);
+        $this->assertStringContainsString('favorites_only=1', $page->json('next_page_url'));
+        $this->getJson('/api/v1/places?favorites_only=1&per_page=2&page=2')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('total', 3);
+        $this->getJson('/api/v1/profile')->assertOk()->assertJsonPath('favorites_count', 3);
+    }
+
     private function place(): Place
     {
         $organization = Organization::create(['name' => 'Favorites', 'slug' => 'favorites']);

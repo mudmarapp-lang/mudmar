@@ -88,10 +88,12 @@ class DiscoveryNavigation extends StatelessWidget {
               'اكتشف',
               '4_37_imgIconHouse',
               () => context.go('/'),
-              active: !{
-                '/map',
-                '/compare',
-              }.contains(GoRouterState.of(context).uri.path),
+              active:
+                  !GoRouterState.of(context).uri.path.startsWith('/profile') &&
+                  !{
+                    '/map',
+                    '/compare',
+                  }.contains(GoRouterState.of(context).uri.path),
             ),
             _tab(
               context,
@@ -141,16 +143,14 @@ class DiscoveryNavigation extends StatelessWidget {
               context,
               'حجوزاتي',
               '4_37_imgIconDumbbell',
-              () => requireAuth(
-                context,
-                () => showUpcomingSection(context, 'حجوزاتي'),
-              ),
+              () => requireAuth(context, () => context.go('/profile/bookings')),
             ),
             _tab(
               context,
               'حسابي',
               '4_37_imgIconUserRound',
-              () => requireAuth(context, () => showAccountSheet(context)),
+              () => requireAuth(context, () => context.go('/profile')),
+              active: GoRouterState.of(context).uri.path.startsWith('/profile'),
             ),
           ],
         ),

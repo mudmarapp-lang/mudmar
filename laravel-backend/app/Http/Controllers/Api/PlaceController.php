@@ -34,6 +34,7 @@ class PlaceController extends Controller
             'per_page' => 'sometimes|integer|min:1|max:50',
             'sort' => 'sometimes|in:distance,rating,price,visits',
             'recommended' => 'sometimes|boolean',
+            'favorites_only' => 'sometimes|boolean',
             'open_now' => 'sometimes|boolean',
             'amenities' => 'sometimes|array|max:100',
             'amenities.*' => 'required|string|max:80|distinct',
@@ -126,6 +127,10 @@ class PlaceController extends Controller
         }
 
         $customer = $request->user('sanctum');
+        if ($data['favorites_only'] ?? false) {
+            abort_unless($customer?->is_active, 401);
+            $query->whereHas('favorites', fn ($favorites) => $favorites->where('user_id', $customer->id));
+        }
         $query->withExists(['favorites as favorited' => fn ($q) => $q->where('user_id', $customer?->is_active ? $customer->id : null)]);
 
         return $query->orderBy('id')->paginate($data['per_page'] ?? 10)->withQueryString();
