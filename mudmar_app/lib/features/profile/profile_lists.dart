@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../auth/auth_controller.dart';
+import '../favorites/favorite_controller.dart';
 import '../discovery/domain/venue.dart';
 import '../discovery/presentation/pagination_controller.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
@@ -10,7 +11,7 @@ import 'profile_controller.dart';
 import 'profile_screens.dart';
 
 final favoritesFeedProvider =
-    AsyncNotifierProvider<FavoritesFeedController, VenueFeed>(
+    AsyncNotifierProvider.autoDispose<FavoritesFeedController, VenueFeed>(
       FavoritesFeedController.new,
       retry: (_, _) => null,
     );
@@ -19,6 +20,7 @@ class FavoritesFeedController extends VenueFeedController {
   @override
   Future<VenueFeed> build() {
     ref.watch(authProvider.select((auth) => auth.value?.token));
+    ref.watch(favoriteRevisionProvider);
     return firstPage(
       const VenueQuery(favoritesOnly: true, sort: VenueSort.rating),
     );

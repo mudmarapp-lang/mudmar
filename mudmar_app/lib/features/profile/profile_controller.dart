@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_config.dart';
 import '../auth/auth_controller.dart';
+import '../favorites/favorite_controller.dart';
 
 final profileApiProvider = Provider((ref) => ProfileApi(ref));
 
@@ -58,7 +59,8 @@ class ProfileApi {
   }
 }
 
-final profileProvider = FutureProvider<Map<String, dynamic>>((ref) {
+final profileProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) {
+  ref.watch(favoriteRevisionProvider);
   final token = ref.watch(authProvider).value?.token;
   if (token == null) return Future.value({});
   return ref.watch(profileApiProvider).request('profile');

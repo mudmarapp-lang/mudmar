@@ -28,6 +28,22 @@ class CatalogFavorites extends Notifier<Map<String, bool>> {
   }
 }
 
+// Only confirmed mutations advance this revision; catalog reads must not cause
+// profile/list refetch loops when they merge the same heart states.
+final favoriteRevisionProvider = NotifierProvider<FavoriteRevision, int>(
+  FavoriteRevision.new,
+);
+
+class FavoriteRevision extends Notifier<int> {
+  @override
+  int build() {
+    ref.watch(authProvider.select((auth) => auth.value?.token));
+    return 0;
+  }
+
+  void changed() => state++;
+}
+
 class FavoriteController extends AsyncNotifier<bool> {
   FavoriteController(this.placeId);
   final String placeId;
@@ -93,6 +109,7 @@ class FavoriteController extends AsyncNotifier<bool> {
           placeId: !current,
         });
         state = AsyncData(!current);
+        ref.read(favoriteRevisionProvider.notifier).changed();
       }
     } finally {
       _saving = false;
