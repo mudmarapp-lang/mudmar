@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../domain/venue.dart';
 import '../domain/place_details.dart';
+import '../domain/opening_hours.dart';
 import '../../../core/location/location_service.dart';
 
 /// Laravel's published catalog. A failure is surfaced to the UI; there is no
@@ -200,11 +201,8 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
       phone: row['phone'] as String? ?? '',
       whatsapp: row['whatsapp'] as String? ?? '',
       address: row['address'] as String? ?? '',
-      hours: (row['opening_hours'] as List<dynamic>? ?? [])
-          .map(
-            (h) =>
-                '${['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][h['weekday'] as int]} · ${(h['opens_at'] as String).substring(0, 5)} – ${(h['closes_at'] as String).substring(0, 5)}',
-          )
+      openingHours: (row['opening_hours'] as List<dynamic>? ?? [])
+          .map((h) => OpeningPeriod.fromJson(h as Map<String, dynamic>))
           .toList(),
       reviewPreview:
           ((row['reviews'] as List<dynamic>? ?? []).firstOrNull)?['comment']
@@ -353,21 +351,11 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
         .toString();
   }
 
-  bool _isOpen(List<dynamic> hours) {
-    final riyadh = now().toUtc().add(const Duration(hours: 3));
-    final minute = riyadh.hour * 60 + riyadh.minute;
-    int time(String value) {
-      final parts = value.split(':');
-      return int.parse(parts[0]) * 60 + int.parse(parts[1]);
-    }
-
-    return hours.any(
-      (hour) =>
-          hour['weekday'] == riyadh.weekday % 7 &&
-          minute >= time(hour['opens_at'] as String) &&
-          minute < time(hour['closes_at'] as String),
-    );
-  }
+  bool _isOpen(List<dynamic> hours) => WeeklyHours(
+    hours
+        .map((h) => OpeningPeriod.fromJson(h as Map<String, dynamic>))
+        .toList(),
+  ).isOpenAt(now());
 }
 
 class CatalogException implements Exception {

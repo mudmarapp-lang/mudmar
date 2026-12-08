@@ -11,6 +11,7 @@ import 'pagination_controller.dart';
 import 'search_screen.dart';
 import 'widgets/discovery_shell.dart';
 import 'widgets/place_widgets.dart';
+import 'widgets/working_hours.dart';
 import 'place_support_screens.dart';
 import 'place_time_booking.dart';
 
@@ -157,6 +158,10 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
   Widget build(BuildContext context) {
     final p = widget.place;
     final favorite = ref.watch(favoritesProvider).contains(p.id);
+    final hoursNow = ref.watch(openingHoursClockProvider);
+    final openNow = p.openingHours.isEmpty
+        ? p.openNow
+        : p.schedule.isOpenAt(hoursNow);
     final origin = ref.watch(locationPointProvider);
     final distance =
         p.distance ??
@@ -382,7 +387,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             const SizedBox(width: 6),
                             Flexible(
                               child: DetailText(
-                                p.openNow ? 'مفتوح الآن' : 'مغلق الآن',
+                                openNow ? 'مفتوح الآن' : 'مغلق الآن',
                                 size: 12,
                                 color: AppColors.brand,
                               ),
@@ -713,20 +718,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                         ),
                       ),
                       const Divider(color: AppColors.line, height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: DetailText(
-                              p.hours.isEmpty
-                                  ? 'ساعات العمل غير متاحة'
-                                  : p.hours.join('\n'),
-                              size: 12,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const PlaceIcon('IconClock', size: 18),
-                        ],
-                      ),
+                      TodayWorkingHours(place: p),
                     ],
                   ),
                 ),

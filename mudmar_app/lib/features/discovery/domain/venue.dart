@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'place_details.dart';
+import 'opening_hours.dart';
 import '../../../core/location/location_service.dart';
 
 const homeVenueRadiusKm = 15.0;
@@ -30,14 +31,15 @@ class Venue {
     this.phone = '',
     this.whatsapp = '',
     this.address = '',
-    this.hours = const [],
+    this.openingHours = const [],
     this.imageCount = 0,
     this.reviewPreview = '',
   });
   final List<PlacePhoto> photos;
   final List<PlacePackage> packages;
   final String bookingType, section, phone, whatsapp, address, reviewPreview;
-  final List<String> hours;
+  final List<OpeningPeriod> openingHours;
+  WeeklyHours get schedule => WeeklyHours(openingHours);
   final int imageCount;
   final GeoPoint? point;
   final String id, name, district, image, category;

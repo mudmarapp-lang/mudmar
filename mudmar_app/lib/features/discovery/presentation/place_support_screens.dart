@@ -8,6 +8,7 @@ import 'discovery_controller.dart';
 import 'place_screen.dart';
 import 'widgets/discovery_shell.dart';
 import 'widgets/place_widgets.dart';
+import 'widgets/working_hours.dart';
 
 /// Requests one bounded page at a time, including after a retry.
 class DetailFeed<T> extends ChangeNotifier {
@@ -566,21 +567,7 @@ class _PlaceBranchesScreenState extends ConsumerState<PlaceBranchesScreen> {
                     ],
                   ),
                   DetailText(branch.address, size: 12, color: AppColors.muted),
-                  Row(
-                    children: [
-                      const PlaceIcon('IconClock', size: 18),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: DetailText(
-                          branch.hours.isEmpty
-                              ? 'ساعات العمل غير متاحة'
-                              : branch.hours.first,
-                          size: 12,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
+                  TodayWorkingHours(place: branch),
                   DetailAction(
                     'الاتجاهات',
                     icon: 'IconNavigation',

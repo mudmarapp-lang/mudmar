@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mudmar_app/core/design/app_theme.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
+import 'package:mudmar_app/features/discovery/domain/opening_hours.dart';
 import 'package:mudmar_app/features/discovery/domain/place_details.dart';
 import 'package:mudmar_app/features/discovery/presentation/place_screen.dart';
 import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
@@ -64,7 +65,10 @@ Venue venue({bool timed = false}) => Venue(
     'وصول لذوي الإعاقة',
     'غرفة صلاة',
   ],
-  hours: const ['مفتوح ٢٤ ساعة · طوال الأسبوع'],
+  openingHours: [
+    for (final day in [0, 1, 2, 3, 4, 5, 6])
+      OpeningPeriod(weekday: day, opensAt: 0, closesAt: 1439),
+  ],
   address: 'شارع أنس بن مالك، الرياض',
   reviewPreview: 'مكان مرتب، تجهيزات متنوعة، وطاقم متعاون.',
 );
