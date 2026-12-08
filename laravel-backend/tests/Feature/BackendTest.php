@@ -251,4 +251,17 @@ class BackendTest extends TestCase
         $this->get('/admin/bookings')->assertOk()->assertSee('مؤكد');
         $this->get('/admin/place-images')->assertOk();
     }
+
+    public function test_availability_endpoint_pages_slots_and_preserves_date_and_duration(): void
+    {
+        [, $resource] = $this->catalog();
+        $date = CarbonImmutable::now('Asia/Riyadh')->addDay()->toDateString();
+        $url = '/api/v1/resources/'.$resource->id.'/availability?date='.$date.'&duration_minutes=60&per_page=2';
+        $first = $this->getJson($url)->assertOk()->assertJsonCount(2, 'data')->assertJsonCount(2, 'slots')->assertJsonPath('timezone', 'Asia/Riyadh');
+        $this->assertStringContainsString('duration_minutes=60', $first->json('next_page_url'));
+        $second = $this->getJson($first->json('next_page_url'))->assertOk()->assertJsonPath('current_page', 2);
+        $this->assertNotSame($first->json('data.0.starts_at'), $second->json('data.0.starts_at'));
+        $this->getJson($url.'&page=0')->assertUnprocessable();
+        $this->getJson($url.'&per_page=51')->assertUnprocessable();
+    }
 }

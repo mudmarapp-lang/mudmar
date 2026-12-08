@@ -14,6 +14,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('categories', [PlaceController::class, 'categories']);
     Route::get('places', [PlaceController::class, 'index']);
     Route::get('places/{place}', [PlaceController::class, 'show']);
+    Route::get('places/{place}/{collection}', [PlaceController::class, 'collection'])->whereIn('collection', ['packages', 'images', 'resources', 'reviews', 'branches']);
     Route::post('places/{place}/visits', [PlaceController::class, 'visit']);
     Route::get('resources/{resource}/availability', [PlaceController::class, 'availability']);
     Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {

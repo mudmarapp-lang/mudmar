@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../domain/venue.dart';
+import '../domain/place_details.dart';
 import '../../../core/location/location_service.dart';
 
 /// Laravel's published catalog. A failure is surfaced to the UI; there is no
 /// fixture fallback. Details supply prices/amenities absent from the list API.
-class ApiVenueRepository implements VenueRepository {
+class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
   ApiVenueRepository({
     required this.client,
     required String baseUrl,
@@ -181,6 +182,34 @@ class ApiVenueRepository implements VenueRepository {
         : 'باقة';
     return Venue(
       id: '${row['id']}',
+      photos: images
+          .map(
+            (i) => PlacePhoto(
+              _imageUrl(i['path'] as String),
+              i['alt_text'] as String? ?? '',
+            ),
+          )
+          .toList(),
+      imageCount: row['images_count'] as int? ?? images.length,
+      packages: packages
+          .where((p) => p['id'] != null)
+          .map(PlacePackage.fromJson)
+          .toList(),
+      bookingType: row['booking_type'] as String? ?? 'packages',
+      section: row['section'] as String? ?? 'both',
+      phone: row['phone'] as String? ?? '',
+      whatsapp: row['whatsapp'] as String? ?? '',
+      address: row['address'] as String? ?? '',
+      hours: (row['opening_hours'] as List<dynamic>? ?? [])
+          .map(
+            (h) =>
+                '${['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][h['weekday'] as int]} · ${(h['opens_at'] as String).substring(0, 5)} – ${(h['closes_at'] as String).substring(0, 5)}',
+          )
+          .toList(),
+      reviewPreview:
+          ((row['reviews'] as List<dynamic>? ?? []).firstOrNull)?['comment']
+              as String? ??
+          '',
       point: _point(row),
       name: row['name'] as String,
       district: row['district'] as String? ?? '',
@@ -232,6 +261,89 @@ class ApiVenueRepository implements VenueRepository {
     final visit = jsonDecode(response.body) as Map<String, dynamic>;
     return _mapVenue({...row, 'visit_count': visit['visit_count']});
   }
+
+  Future<DetailPage<T>> _page<T>(
+    String path,
+    int page,
+    T Function(Map<String, dynamic>) map, [
+    Map<String, String> parameters = const {},
+  ]) async {
+    final payload =
+        await _get(path, {...parameters, 'page': '$page', 'per_page': '12'})
+            as Map<String, dynamic>;
+    if (payload['current_page'] != page) {
+      throw const CatalogException('Unexpected detail page');
+    }
+    return DetailPage(
+      (payload['data'] as List<dynamic>)
+          .map((r) => map(r as Map<String, dynamic>))
+          .toList(),
+      payload['total'] as int,
+      page < (payload['last_page'] as int) ? page + 1 : null,
+    );
+  }
+
+  @override
+  Future<DetailPage<PlacePackage>> packages(String id, {int page = 1}) => _page(
+    'places/${Uri.encodeComponent(id)}/packages',
+    page,
+    PlacePackage.fromJson,
+  );
+  @override
+  Future<DetailPage<PlacePhoto>> photos(String id, {int page = 1}) => _page(
+    'places/${Uri.encodeComponent(id)}/images',
+    page,
+    (r) => PlacePhoto(
+      _imageUrl(r['path'] as String),
+      r['alt_text'] as String? ?? '',
+    ),
+  );
+  @override
+  Future<DetailPage<Venue>> branches(
+    String id, {
+    int page = 1,
+    double? latitude,
+    double? longitude,
+  }) => _page('places/${Uri.encodeComponent(id)}/branches', page, _mapVenue, {
+    if (latitude != null && longitude != null) ...{
+      'latitude': '$latitude',
+      'longitude': '$longitude',
+    },
+  });
+  @override
+  Future<DetailPage<PlaceResource>> resources(String id, {int page = 1}) =>
+      _page(
+        'places/${Uri.encodeComponent(id)}/resources',
+        page,
+        (r) => PlaceResource(
+          '${r['id']}',
+          r['name'] as String,
+          (r['booking_options'] as List<dynamic>? ?? [])
+              .map((o) => o['duration_minutes'] as int)
+              .toList(),
+        ),
+      );
+  @override
+  Future<DetailPage<PlaceSlot>> slots(
+    String resourceId,
+    DateTime date,
+    int duration, {
+    int page = 1,
+  }) => _page(
+    'resources/${Uri.encodeComponent(resourceId)}/availability',
+    page,
+    (r) => PlaceSlot(
+      DateTime.parse(r['starts_at'] as String),
+      DateTime.parse(r['ends_at'] as String),
+      r['price_riyal'] as int,
+      r['available'] == true,
+    ),
+    {
+      'date':
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+      'duration_minutes': '$duration',
+    },
+  );
 
   String _imageUrl(String path) {
     final uri = Uri.tryParse(path);

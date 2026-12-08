@@ -11,6 +11,7 @@ import '../features/discovery/presentation/search_screen.dart';
 import '../features/discovery/presentation/browse_screens.dart';
 import '../features/discovery/presentation/discovery_controller.dart';
 import '../features/discovery/presentation/place_screen.dart';
+import '../features/discovery/domain/venue.dart';
 
 final startupLocationProvider = FutureProvider<void>((ref) async {
   // Start after the app's first build so permission prompts have an active UI.
@@ -32,6 +33,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/places/:id',
         builder: (_, state) => PlaceScreen(id: state.pathParameters['id']!),
+        routes: [
+          for (final section in [
+            'packages',
+            'gallery',
+            'branches',
+            'facilities',
+          ])
+            GoRoute(
+              path: section,
+              builder: (_, state) => PlaceScreen(
+                id: state.pathParameters['id']!,
+                section: section,
+                initialPlace: state.extra is Venue
+                    ? state.extra as Venue
+                    : null,
+              ),
+            ),
+        ],
       ),
 
       GoRoute(path: '/', builder: (_, state) => const HomeScreen()),

@@ -10,6 +10,7 @@ use App\Models\Resource;
 use App\Services\AvailabilityService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 
 class PlaceController extends Controller
@@ -131,7 +132,31 @@ class PlaceController extends Controller
     {
         abort_unless($place->status === 'published' && $place->organization->is_active, 404);
 
-        return $place->load(['category', 'images' => fn ($q) => $q->orderBy('sort_order'), 'amenities', 'openingHours', 'packages' => fn ($q) => $q->where('is_active', true), 'resources' => fn ($q) => $q->where('is_active', true), 'reviews' => fn ($q) => $q->where('status', 'published')->latest()->limit(10)]);
+        return $place->loadCount(['images', 'packages' => fn ($q) => $q->where('is_active', true)])->load(['category', 'images' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')->limit(3), 'amenities', 'openingHours', 'packages' => fn ($q) => $q->where('is_active', true)->orderBy('price_riyal')->orderBy('id')->limit(3), 'resources' => fn ($q) => $q->where('is_active', true)->orderBy('id')->limit(1), 'reviews' => fn ($q) => $q->where('status', 'published')->latest()->limit(10)]);
+    }
+
+    public function collection(Request $request, Place $place, string $collection)
+    {
+        abort_unless($place->status === 'published' && $place->organization->is_active, 404);
+        $data = $request->validate([
+            'page' => 'sometimes|integer|min:1',
+            'per_page' => 'sometimes|integer|min:1|max:50',
+            'latitude' => 'nullable|required_with:longitude|numeric|between:-90,90',
+            'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
+        ]);
+        $query = match ($collection) {
+            'packages' => $place->packages()->where('is_active', true)->orderBy('price_riyal'),
+            'images' => $place->images()->orderBy('sort_order'),
+            'resources' => $place->resources()->where('is_active', true)->with(['bookingOptions' => fn ($q) => $q->where('is_active', true)->orderBy('duration_minutes')->limit(50)]),
+            'reviews' => $place->reviews()->where('status', 'published')->latest(),
+            'branches' => Place::query()->where('organization_id', $place->organization_id)->where('status', 'published')->with('openingHours'),
+            default => abort(404),
+        };
+        if ($collection === 'branches' && isset($data['latitude'], $data['longitude'])) {
+            $query->select('places.*')->selectRaw('6371.0088 * acos(least(1.0, greatest(-1.0, cos(radians(?)) * cos(radians(latitude::double precision)) * cos(radians(longitude::double precision) - radians(?)) + sin(radians(?)) * sin(radians(latitude::double precision))))) as distance_km', [$data['latitude'], $data['longitude'], $data['latitude']])->orderByRaw('distance_km ASC NULLS LAST');
+        }
+
+        return $query->orderBy('id')->paginate($data['per_page'] ?? 10)->withQueryString();
     }
 
     public function visit(Place $place): array
@@ -145,8 +170,13 @@ class PlaceController extends Controller
     public function availability(Request $request, Resource $resource, AvailabilityService $service)
     {
         abort_unless($resource->is_active && $resource->place->status === 'published' && $resource->place->organization->is_active, 404);
-        $data = $request->validate(['date' => 'required|date_format:Y-m-d', 'duration_minutes' => 'required|integer|min:1|max:1440']);
+        $data = $request->validate(['date' => 'required|date_format:Y-m-d', 'duration_minutes' => 'required|integer|min:1|max:1440', 'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:50']);
 
-        return ['timezone' => 'Asia/Riyadh', 'currency' => 'SAR', 'slots' => $service->slots($resource, $data['date'], (int) $data['duration_minutes'])];
+        $slots = $service->slots($resource, $data['date'], (int) $data['duration_minutes']);
+        $page = (int) ($data['page'] ?? 1);
+        $perPage = (int) ($data['per_page'] ?? 12);
+        $paginator = new LengthAwarePaginator(array_slice($slots, ($page - 1) * $perPage, $perPage), count($slots), $perPage, $page, ['path' => $request->url(), 'query' => $request->query()]);
+
+        return array_merge($paginator->toArray(), ['timezone' => 'Asia/Riyadh', 'currency' => 'SAR', 'slots' => $paginator->items()]);
     }
 }

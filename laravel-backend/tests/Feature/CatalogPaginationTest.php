@@ -52,4 +52,28 @@ class CatalogPaginationTest extends TestCase
             $this->getJson($url)->assertUnprocessable();
         }
     }
+
+    public function test_detail_collections_filter_sort_and_paginate_with_bounded_sizes(): void
+    {
+        $organization = Organization::create(['name' => 'Details', 'slug' => (string) Str::uuid()]);
+        $category = Category::create(['name' => 'Gym', 'slug' => (string) Str::uuid()]);
+        $place = Place::create(['organization_id' => $organization->id, 'category_id' => $category->id, 'name' => 'Main', 'slug' => (string) Str::uuid(), 'address' => 'Riyadh', 'status' => 'published']);
+        foreach ([300, 200, 100, 400] as $price) {
+            Package::create(['place_id' => $place->id, 'name' => 'Plan', 'price_riyal' => $price, 'benefit_type' => 'period_access', 'validity_days' => 30, 'is_active' => $price !== 400]);
+            $place->images()->create(['path' => 'photo-'.$price.'.png', 'sort_order' => 0]);
+        }
+        $base = '/api/v1/places/'.$place->id;
+        $first = $this->getJson($base.'/packages?per_page=2')->assertOk()->assertJsonPath('total', 3)->assertJsonCount(2, 'data');
+        $this->assertSame([100, 200], array_column($first->json('data'), 'price_riyal'));
+        $this->getJson($first->json('next_page_url'))->assertOk()->assertJsonPath('data.0.price_riyal', 300)->assertJsonPath('next_page_url', null);
+        $this->getJson($base.'/images?per_page=2&page=2')->assertOk()->assertJsonPath('total', 4)->assertJsonCount(2, 'data');
+        $this->getJson($base.'/resources')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson($base.'/branches')->assertOk()->assertJsonPath('total', 1);
+        foreach (['packages', 'images', 'resources', 'reviews', 'branches'] as $collection) {
+            $this->getJson($base.'/'.$collection.'?per_page=51')->assertUnprocessable();
+            $this->getJson($base.'/'.$collection.'?page=0')->assertUnprocessable();
+        }
+        $place->update(['status' => 'draft']);
+        $this->getJson($base.'/packages')->assertNotFound();
+    }
 }

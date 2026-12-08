@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'place_details.dart';
 import '../../../core/location/location_service.dart';
 
 const homeVenueRadiusKm = 15.0;
@@ -22,7 +23,22 @@ class Venue {
     this.visitCount = 0,
     this.isRecommended = false,
     this.point,
+    this.photos = const [],
+    this.packages = const [],
+    this.bookingType = 'packages',
+    this.section = 'both',
+    this.phone = '',
+    this.whatsapp = '',
+    this.address = '',
+    this.hours = const [],
+    this.imageCount = 0,
+    this.reviewPreview = '',
   });
+  final List<PlacePhoto> photos;
+  final List<PlacePackage> packages;
+  final String bookingType, section, phone, whatsapp, address, reviewPreview;
+  final List<String> hours;
+  final int imageCount;
   final GeoPoint? point;
   final String id, name, district, image, category;
   final int? price;

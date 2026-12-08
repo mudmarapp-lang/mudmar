@@ -6,6 +6,8 @@ class DesignAsset extends StatelessWidget {
   // These Figma assets are authored for RTL: forward points left, back right.
   static const _directionalAssets = {
     '4_43_imgIconArrowRight',
+    'place_imgIconArrowRight',
+    'place_imgIconChevronLeft',
     '4_6_imgIconChevronLeft',
     '4_16_imgIconChevronLeft',
     '46_2274_imgIconChevronLeft',

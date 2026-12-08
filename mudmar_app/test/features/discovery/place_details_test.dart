@@ -1,0 +1,298 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mudmar_app/core/design/app_theme.dart';
+import 'package:mudmar_app/features/discovery/domain/venue.dart';
+import 'package:mudmar_app/features/discovery/domain/place_details.dart';
+import 'package:mudmar_app/features/discovery/presentation/place_screen.dart';
+import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
+import 'package:mudmar_app/features/discovery/presentation/place_support_screens.dart';
+
+const plans = [
+  PlacePackage(
+    id: '1',
+    name: 'اشتراك شهر',
+    price: 299,
+    days: 30,
+    description: 'أجهزة اللياقة والمقاومة · حصص جماعية · المسبح والساونا',
+  ),
+  PlacePackage(id: '2', name: 'اشتراك ٣ أشهر', price: 799, days: 90),
+  PlacePackage(id: '3', name: 'اشتراك سنة', price: 2499, days: 365),
+];
+Venue venue({bool timed = false}) => Venue(
+  id: '1',
+  name: 'وقت اللياقة — الياسمين',
+  district: 'الياسمين',
+  price: 299,
+  rating: 4.8,
+  distance: 1.2,
+  image: 'assets/design/4_43_imgGymPhoto.png',
+  bookingType: timed ? 'slots' : 'packages',
+  section: 'men',
+  reviewCount: 128,
+  description:
+      'تجهيزات حديثة، مرافق متكاملة، وفريق يساعدك تستمتع بتجربتك. اختر الحجز اللي يناسب يومك.',
+  packages: plans,
+  imageCount: 3,
+  photos: const [
+    PlacePhoto('assets/design/4_43_imgGymPhoto.png', 'صالة الأجهزة'),
+    PlacePhoto('assets/design/4_43_imgGymPhoto1.png', 'المسبح'),
+  ],
+  amenities: const [
+    'مدرب شخصي',
+    'إرشاد تغذوي',
+    'حصص جماعية',
+    'مسبح',
+    'ساونا',
+    'خزائن',
+    'دش',
+    'مناشف',
+    'تكييف',
+    'واي فاي',
+    'مواقف',
+    'مقهى',
+    'مصعد',
+    'قسم رجال',
+    'قسم نساء',
+    'قسم عائلي',
+    'وصول لذوي الإعاقة',
+    'غرفة صلاة',
+  ],
+  hours: const ['مفتوح ٢٤ ساعة · طوال الأسبوع'],
+  address: 'شارع أنس بن مالك، الرياض',
+  reviewPreview: 'مكان مرتب، تجهيزات متنوعة، وطاقم متعاون.',
+);
+
+class DetailsFake implements PlaceDetailsRepository {
+  final packagePages = <int>[];
+  int slotRequests = 0;
+  @override
+  Future<DetailPage<PlacePackage>> packages(String id, {int page = 1}) async {
+    packagePages.add(page);
+    return DetailPage(plans, 3, null);
+  }
+
+  @override
+  Future<DetailPage<PlacePhoto>> photos(String id, {int page = 1}) async =>
+      DetailPage(venue().photos, 2, null);
+  @override
+  Future<DetailPage<Venue>> branches(
+    String id, {
+    int page = 1,
+    double? latitude,
+    double? longitude,
+  }) async => DetailPage([venue(), venue(), venue()], 3, null);
+  @override
+  Future<DetailPage<PlaceResource>> resources(
+    String id, {
+    int page = 1,
+  }) async => const DetailPage(
+    [
+      PlaceResource('r1', 'ملعب ١', [60]),
+    ],
+    1,
+    null,
+  );
+  @override
+  Future<DetailPage<PlaceSlot>> slots(
+    String resourceId,
+    DateTime date,
+    int duration, {
+    int page = 1,
+  }) async {
+    slotRequests++;
+    return DetailPage(
+      [
+        for (var i = 0; i < 6; i++)
+          PlaceSlot(
+            DateTime.utc(date.year, date.month, date.day, 15 + i),
+            DateTime.utc(date.year, date.month, date.day, 16 + i),
+            120 + i * 10,
+            i != 1,
+          ),
+      ],
+      6,
+      null,
+    );
+  }
+}
+
+void main() {
+  setUpAll(() async {
+    final loader = FontLoader('ThmanyahSans')
+      ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
+      ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Bold.otf'));
+    await loader.load();
+  });
+  Future<DetailsFake> launch(
+    WidgetTester tester,
+    String? section, {
+    bool timed = false,
+    double height = 844,
+  }) async {
+    tester.view.physicalSize = Size(390, height);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 32, bottom: 20);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = DetailsFake();
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => PlaceScreen(
+            id: '1',
+            section: section,
+            initialPlace: venue(timed: timed),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [placeDetailsRepositoryProvider.overrideWithValue(repo)],
+        child: RepaintBoundary(
+          key: const ValueKey('capture'),
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light,
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            routerConfig: router,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(MaterialApp));
+      for (final asset in [
+        '4_43_imgGymPhoto.png',
+        '4_43_imgGymPhoto1.png',
+        'place_imgTiltedGoogleMap.png',
+      ]) {
+        await precacheImage(AssetImage('assets/design/$asset'), context);
+      }
+    });
+    await tester.pumpAndSettle();
+    return repo;
+  }
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    if (!const bool.fromEnvironment('CAPTURE_PLACE')) return;
+    await tester.runAsync(() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('capture')),
+      );
+      final image = await boundary.toImage();
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await Directory('/tmp/mudmar-place-preview').create(recursive: true);
+      await File(
+        '/tmp/mudmar-place-preview/$name.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
+      image.dispose();
+    });
+  }
+
+  for (final section in ['packages', 'gallery', 'branches', 'facilities']) {
+    testWidgets('$section renders without overflow at mobile width', (
+      tester,
+    ) async {
+      await launch(tester, section);
+      await capture(tester, section);
+      expect(tester.takeException(), isNull);
+    });
+  }
+  for (final timed in [false, true]) {
+    testWidgets('${timed ? 'time' : 'package'} details render all sections', (
+      tester,
+    ) async {
+      await launch(tester, null, timed: timed, height: timed ? 1891 : 1832);
+      await capture(tester, timed ? 'time-details' : 'details');
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets(
+    'package selection updates total and hands off without confirming',
+    (tester) async {
+      final repo = await launch(tester, 'packages');
+      expect(repo.packagePages, [1]);
+      await tester.tap(find.text('اشتراك ٣ أشهر'));
+      await tester.pumpAndSettle();
+      expect(find.text('متابعة · اشتراك ٣ أشهر'), findsOneWidget);
+      expect(find.text('٧٩٩ ر.س'), findsNWidgets(2));
+      await tester.tap(find.text('متابعة · اشتراك ٣ أشهر'));
+      await tester.pumpAndSettle();
+      expect(find.text('اختيارك للحجز'), findsOneWidget);
+      expect(find.textContaining('لم يتم تأكيد الحجز'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'date changes clear selection and unavailable slots cannot be selected',
+    (tester) async {
+      final repo = await launch(tester, null, timed: true, height: 1891);
+      expect(repo.slotRequests, 1);
+      await tester.tap(find.text('محجوز'));
+      await tester.pumpAndSettle();
+      expect(find.text('اختر التاريخ والوقت'), findsOneWidget);
+      await tester.tap(find.text('١٨:٠٠'));
+      await tester.pumpAndSettle();
+      expect(find.text('متابعة الحجز'), findsNWidgets(2));
+      final dates = find.byWidgetPredicate(
+        (w) => w is SizedBox && w.width == 46,
+      );
+      await tester.tap(dates.at(1));
+      await tester.pumpAndSettle();
+      expect(repo.slotRequests, 2);
+      expect(find.text('اختر التاريخ والوقت'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('detail favorite uses the shared catalog selection', (
+    tester,
+  ) async {
+    await launch(tester, null);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PlaceScreen)),
+    );
+    expect(container.read(favoritesProvider), isEmpty);
+    await tester.tap(find.byTooltip('إضافة للمفضلة'));
+    await tester.pumpAndSettle();
+    expect(container.read(favoritesProvider), contains('1'));
+    expect(find.byTooltip('إزالة من المفضلة'), findsOneWidget);
+  });
+  test(
+    'detail feed retries the same page and stops after the last page',
+    () async {
+      final requests = <int>[];
+      var fail = true;
+      final feed = DetailFeed<int>((page) async {
+        requests.add(page);
+        if (page == 2 && fail) {
+          fail = false;
+          throw Exception('offline');
+        }
+        return DetailPage([page], 2, page == 1 ? 2 : null);
+      });
+      await feed.more();
+      expect(requests, [1]);
+      await feed.more();
+      expect(feed.items, [1]);
+      expect(feed.failed, isTrue);
+      await feed.more();
+      await feed.more();
+      expect(requests, [1, 2, 2]);
+      expect(feed.items, [1, 2]);
+      feed.dispose();
+    },
+  );
+}

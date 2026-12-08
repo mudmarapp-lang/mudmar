@@ -1,0 +1,312 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import '../../../core/design/app_theme.dart';
+import '../domain/venue.dart';
+import '../domain/place_details.dart';
+import 'place_screen.dart';
+import 'place_support_screens.dart';
+import 'widgets/place_widgets.dart';
+
+class PlaceTimeBooking extends ConsumerStatefulWidget {
+  const PlaceTimeBooking({
+    super.key,
+    required this.place,
+    this.onSelectionChanged,
+  });
+  final Venue place;
+  final void Function(PlaceResource?, PlaceSlot?)? onSelectionChanged;
+  @override
+  ConsumerState<PlaceTimeBooking> createState() => _PlaceTimeBookingState();
+}
+
+class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
+  late final DetailFeed<PlaceResource> _resources;
+  DetailFeed<PlaceSlot>? _slots;
+  PlaceResource? _resource;
+  int? _duration;
+  PlaceSlot? _selected;
+  late DateTime _date;
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now().toUtc().add(const Duration(hours: 3));
+    _date = DateTime(now.year, now.month, now.day);
+    _resources = DetailFeed(
+      (page) => ref
+          .read(placeDetailsRepositoryProvider)
+          .resources(widget.place.id, page: page),
+    );
+    _resources.addListener(_resourceChanged);
+    _resources.more();
+  }
+
+  void _resourceChanged() {
+    if (_resource == null && _resources.items.isNotEmpty) {
+      _resource = _resources.items.first;
+      _duration = _resource!.durations.firstOrNull;
+      _loadSlots();
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _loadSlots() {
+    _slots?.dispose();
+    _slots = null;
+    _selected = null;
+    // Parent updates occur after this build or asynchronous response completes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onSelectionChanged?.call(_resource, null);
+    });
+    if (_resource == null || _duration == null) return;
+    final resource = _resource!, date = _date, duration = _duration!;
+    _slots = DetailFeed(
+      (page) => ref
+          .read(placeDetailsRepositoryProvider)
+          .slots(resource.id, date, duration, page: page),
+    );
+    _slots!.more();
+  }
+
+  @override
+  void dispose() {
+    _resources.removeListener(_resourceChanged);
+    _resources.dispose();
+    _slots?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now().toUtc().add(const Duration(hours: 3));
+    final today = DateTime(now.year, now.month, now.day);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        if (_resources.loading && _resources.items.isEmpty)
+          const Center(child: CircularProgressIndicator()),
+        if (_resources.failed)
+          DetailFeedback('تعذر تحميل خيارات الحجز', retry: _resources.more),
+        if (!_resources.loading &&
+            !_resources.failed &&
+            _resources.items.isEmpty)
+          const DetailFeedback('لا توجد موارد متاحة للحجز'),
+        if (_resources.items.length > 1)
+          DropdownButtonFormField<String>(
+            initialValue: _resource?.id,
+            decoration: const InputDecoration(labelText: 'الملعب أو المساحة'),
+            items: [
+              for (final resource in _resources.items)
+                DropdownMenuItem(
+                  value: resource.id,
+                  child: Text(resource.name),
+                ),
+            ],
+            onChanged: (id) => setState(() {
+              _resource = _resources.items.firstWhere((r) => r.id == id);
+              _duration = _resource!.durations.firstOrNull;
+              _loadSlots();
+            }),
+          ),
+        if (_resources.nextPage != null && !_resources.loading)
+          TextButton(
+            onPressed: _resources.more,
+            child: const Text('عرض المزيد من المساحات'),
+          ),
+        if ((_resource?.durations.length ?? 0) > 1)
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final duration in _resource!.durations)
+                ChoiceChip(
+                  label: Text('${arabicNumber(duration)} دقيقة'),
+                  selected: _duration == duration,
+                  onSelected: (_) => setState(() {
+                    _duration = duration;
+                    _loadSlots();
+                  }),
+                ),
+            ],
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: DetailText(
+                '${DateFormat('MMMM', 'ar').format(_date)} ${arabicNumber(_date.year)}',
+                size: 20,
+                bold: true,
+              ),
+            ),
+            IconButton(
+              tooltip: 'اختيار التاريخ',
+              onPressed: () async {
+                final value = await showDatePicker(
+                  context: context,
+                  initialDate: _date,
+                  firstDate: today,
+                  lastDate: today.add(const Duration(days: 90)),
+                );
+                if (value != null && mounted) {
+                  setState(() {
+                    _date = value;
+                    _loadSlots();
+                  });
+                }
+              },
+              icon: const Text(
+                'تغيير',
+                style: TextStyle(fontSize: 12, color: AppColors.brand),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(
+          height: 64,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: 91,
+            separatorBuilder: (_, _) => const SizedBox(width: 3),
+            itemBuilder: (_, i) {
+              final day = today.add(Duration(days: i));
+              final selected = DateUtils.isSameDay(day, _date);
+              return Semantics(
+                button: true,
+                selected: selected,
+                child: Material(
+                  color: selected ? AppColors.lime : Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    onTap: () => setState(() {
+                      _date = day;
+                      _loadSlots();
+                    }),
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: 46,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 4,
+                        children: [
+                          DetailText(
+                            DateFormat('EEE', 'ar').format(day),
+                            size: 9,
+                          ),
+                          DetailText(
+                            arabicNumber(day.day),
+                            bold: true,
+                            size: 14,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const DetailText('الفترات المتاحة', size: 20, bold: true),
+        if (_resource != null && _duration == null)
+          const DetailFeedback('لا توجد مدد حجز متاحة لهذه المساحة'),
+        if (_slots != null)
+          ListenableBuilder(
+            listenable: _slots!,
+            builder: (context, _) {
+              final feed = _slots!;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  if (feed.items.isNotEmpty)
+                    LayoutBuilder(
+                      builder: (context, constraints) => Wrap(
+                        spacing: 8,
+                        runSpacing: 16,
+                        children: [
+                          for (final slot in feed.items)
+                            SizedBox(
+                              width: (constraints.maxWidth - 16) / 3,
+                              height: 66,
+                              child: Semantics(
+                                button: true,
+                                enabled: slot.available,
+                                selected: identical(slot, _selected),
+                                child: Opacity(
+                                  opacity: slot.available ? 1 : .45,
+                                  child: Material(
+                                    color: identical(slot, _selected)
+                                        ? AppColors.lime
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: InkWell(
+                                      onTap: !slot.available
+                                          ? null
+                                          : () {
+                                              setState(() => _selected = slot);
+                                              widget.onSelectionChanged?.call(
+                                                _resource,
+                                                slot,
+                                              );
+                                            },
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        spacing: 3,
+                                        children: [
+                                          DetailText(
+                                            slot.timeLabel,
+                                            size: 13,
+                                            bold: true,
+                                          ),
+                                          DetailText(
+                                            slot.available
+                                                ? '${arabicNumber(slot.price)} ر.س'
+                                                : 'محجوز',
+                                            size: 10,
+                                            color: AppColors.muted,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (feed.loading)
+                    const Center(child: CircularProgressIndicator()),
+                  if (feed.failed)
+                    DetailFeedback('تعذر تحميل الفترات', retry: feed.more),
+                  if (!feed.loading && !feed.failed && feed.items.isEmpty)
+                    const DetailFeedback(
+                      'لا توجد فترات متاحة لهذا اليوم. اختر يومًا آخر.',
+                    ),
+                  if (!feed.loading && !feed.failed && feed.nextPage != null)
+                    TextButton(
+                      onPressed: feed.more,
+                      child: const Text('عرض المزيد من الفترات'),
+                    ),
+                ],
+              );
+            },
+          ),
+        DetailAction(
+          _selected == null ? 'اختر التاريخ والوقت' : 'متابعة الحجز',
+          primary: true,
+          onTap: _selected == null
+              ? null
+              : () => showBookingHandoff(
+                  context,
+                  widget.place,
+                  slot: _selected,
+                  resource: _resource,
+                ),
+        ),
+      ],
+    );
+  }
+}
