@@ -1,0 +1,83 @@
+# Mudmar customer app
+
+Fresh Flutter application, separate from `growth_world_app`. Implements Figma section **01 — الاكتشاف والبحث · 01–08**.
+
+Design: https://www.figma.com/design/wJ4KBeALN4oejeI5DDuM0d/?node-id=85-3106
+
+## Run
+
+Requires Flutter stable with Dart 3.12 or later.
+
+```sh
+cd mudmar_app
+flutter pub get
+flutter run
+# Or: flutter run -d chrome
+```
+
+## Implemented screens
+
+| Route | Design node | Screen |
+| --- | --- | --- |
+| `/` | 4:2 | Discovery home, RTL category strip and venue carousels |
+| `/search` | 4:43 | Search, filters, results and progressive display |
+| `/nearby` | 7:837 | Nearby venues, radius and open-now controls |
+| `/categories` | 7:903 | Browse categories |
+| `/sort` | 6:491 | Apply or discard a sort choice |
+| `/search?state=empty` | 6:432 | Empty-state preview |
+| `/search?state=loading` | 6:573 | Loading-state preview |
+| `/search?state=error` | 6:454 | Error-state preview with retry |
+
+Search also renders loading, empty and failure states from its repository results. Preview routes make the Figma states directly reviewable.
+
+## Structure and conventions
+
+- `lib/app`: application configuration, Arabic locale and GoRouter routes.
+- `lib/core/design`: semantic Figma color tokens, typography, theme and SVG loader.
+- `lib/features/discovery/domain`: immutable venue/query models and repository interface.
+- `lib/features/discovery/data`: HTTP repository for Laravel `/api/v1`; the provider owns and disposes its client. Test fixtures exist only in `test/support`.
+- `lib/features/discovery/presentation`: Riverpod Notifier controllers, asynchronous result providers, screens and shared widgets.
+- `API_BASE_URL` is configured with `--dart-define`; local default is `http://127.0.0.1:8000/api/v1`. No credentials are embedded.
+- Prices are integer Saudi riyals. Arabic numerals and RTL layouts are explicit.
+- Platform safe areas and scrollable layouts replace Figma's simulated status bar, home indicator and fixed screen heights.
+- Interactive controls expose Arabic labels/tooltips. Search input is debounced and resources are disposed with their owner.
+
+## Current boundaries
+
+Categories, venue names, cover images, package prices, amenities and opening hours now come from the local Laravel API. That database currently contains seeded sample records; the client no longer falls back to bundled demo venues. API errors render retry states.
+
+The list endpoint does not include prices/amenities, so the repository fetches detail records in batches of four with a 30-second detail cache. Pagination is followed before client-side price/open-now filtering. Opening status uses Asia/Riyadh. Missing prices and photos show unavailable states; ratings and distances are not invented. GPS/radius filtering, aggregate rating sorting, popularity ranking and server-side favorites remain unavailable. Favorites are session-local; the location picker changes the displayed neighborhood only.
+
+The map, assistant, venue details, comparison, bookings and account flows belong to subsequent design sections. Their entry points show an Arabic availability message. Filters and location pickers are minimal functional supporting UI because this section does not specify their full designs.
+
+## Verification
+
+```sh
+flutter analyze
+flutter test
+flutter test --dart-define=CAPTURE_SCREENS=true
+flutter build web
+```
+
+The capture flag writes review images to `artifacts/screenshots/`. Tests cover all eight screens, RTL direction, a narrow phone, Arabic search, empty-state recovery, sorting, API pagination, response mapping, failures/recovery and favorite toggles.
+
+Figma images and icons are bundled in `assets/design/`, with original SVG content retained. Names preserve the source node and exported layer identifier. Existing exact-match Thmanyah font assets were copied from the legacy app. Native release signing, final launcher artwork and production API configuration remain release work.
+
+## Local API on a USB Android device
+
+Start Laravel separately on port 8000, then:
+
+```sh
+adb reverse tcp:8000 tcp:8000
+flutter run -d R5CY147RNYK --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+```
+
+Port forwarding must be restored after reconnecting USB. Android debug builds allow HTTP only for localhost/emulator loopback hosts; release builds retain platform HTTPS defaults. Hosted environments should pass their HTTPS API URL. Relative API image paths resolve against the API origin's `/storage/` directory.
+
+Run the optional local API smoke test with `flutter test --dart-define=LIVE_API_TEST=true` while Laravel is available.
+
+## Refresh and motion
+
+Pull down on discovery, search results, nearby venues or categories to reload the API. Short, empty and error lists remain draggable. Refresh clears category/detail caches, preserves search/filter state and shows animated shimmer placeholders. Failures finish the refresh indicator and expose the retry UI.
+
+The home assistant card has gently floating/pulsing sparkles and no small assistant label. Both sparkles and shimmer stop under system reduced-motion settings and when their route's tickers are disabled.

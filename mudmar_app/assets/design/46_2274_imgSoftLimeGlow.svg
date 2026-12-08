@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="190" height="190" viewBox="0 0 190 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle id="Soft lime glow" cx="95" cy="95" r="95" fill="url(#paint0_radial_0_27)"/>
+<defs>
+<radialGradient id="paint0_radial_0_27" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(95 95) scale(95)">
+<stop stop-color="#D6F279" stop-opacity="0.2"/>
+<stop offset="1" stop-color="#D6F279" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>

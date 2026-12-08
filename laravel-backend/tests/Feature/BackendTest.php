@@ -1,0 +1,254 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\PackageResource\Pages\ManagePackage;
+use App\Models\Booking;
+use App\Models\Category;
+use App\Models\Organization;
+use App\Models\Package;
+use App\Models\Place;
+use App\Models\Resource;
+use App\Models\User;
+use App\Services\AvailabilityService;
+use App\Services\BookingService;
+use Carbon\CarbonImmutable;
+use Database\Seeders\FigmaDemoSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class BackendTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function catalog(): array
+    {
+        $org = Organization::create(['name' => 'Owner', 'slug' => (string) Str::uuid()]);
+        $category = Category::create(['name' => 'Padel', 'slug' => (string) Str::uuid()]);
+        $place = Place::create(['organization_id' => $org->id, 'category_id' => $category->id, 'name' => 'Court venue', 'slug' => (string) Str::uuid(), 'address' => 'Riyadh', 'booking_type' => 'both', 'status' => 'published']);
+        $resource = Resource::create(['place_id' => $place->id, 'name' => 'Court 1']);
+        foreach (range(0, 6) as $day) {
+            $place->openingHours()->create(['weekday' => $day, 'opens_at' => '08:00', 'closes_at' => '23:00']);
+            $resource->availabilityRules()->create(['weekday' => $day, 'starts_at' => '08:00', 'ends_at' => '23:00']);
+            $resource->priceRules()->create(['weekday' => $day, 'starts_at' => '08:00', 'ends_at' => '23:00', 'duration_minutes' => 60, 'price_riyal' => 120]);
+        }
+        $resource->bookingOptions()->create(['duration_minutes' => 60]);
+        $package = Package::create(['place_id' => $place->id, 'name' => 'Four sessions', 'price_riyal' => 420, 'benefit_type' => 'session_credits', 'validity_days' => 30, 'session_count' => 4, 'session_duration_minutes' => 60]);
+
+        return [$place, $resource, $package];
+    }
+
+    private function start(): string
+    {
+        return CarbonImmutable::now('Asia/Riyadh')->addDay()->setTime(18, 0)->toIso8601String();
+    }
+
+    public function test_riyal_amounts_are_integers_and_fractional_input_is_rejected(): void
+    {
+        [,, $package] = $this->catalog();
+        $this->assertSame(420, $package->fresh()->price_riyal);
+        foreach ([120.5, '120.5', -1] as $value) {
+            try {
+                $package->price_riyal = $value;
+                $this->fail('Fractional or negative amount accepted');
+            } catch (\InvalidArgumentException) {
+                $this->assertTrue(true);
+            }
+        }
+        $this->assertSame('Asia/Riyadh', config('app.timezone'));
+        $this->assertSame('Asia/Riyadh', DB::selectOne('SHOW timezone')->TimeZone);
+    }
+
+    public function test_slot_booking_confirms_and_cancels_without_duplicate_payments(): void
+    {
+        [$place,$resource] = $this->catalog();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $payload = ['type' => 'slot', 'resource_id' => $resource->id, 'starts_at' => $this->start(), 'duration_minutes' => 60, 'idempotency_key' => 'slot-key-123'];
+        $booking = $this->postJson('/api/v1/bookings', $payload)->assertCreated()->assertJsonPath('total_riyal', 120)->json('id');
+        $this->postJson('/api/v1/bookings', $payload)->assertCreated()->assertJsonPath('id', $booking);
+        $this->postJson("/api/v1/bookings/$booking/confirm")->assertOk()->assertJsonPath('status', 'confirmed');
+        $this->postJson("/api/v1/bookings/$booking/confirm")->assertOk();
+        $this->assertDatabaseCount('payments', 1);
+        $this->postJson("/api/v1/bookings/$booking/cancel")->assertOk()->assertJsonPath('status', 'cancelled');
+        $this->assertFalse(Booking::find($booking)->slotBooking->blocks_availability);
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    }
+
+    public function test_overlaps_are_rejected_and_adjacent_bookings_are_allowed(): void
+    {
+        [,$resource] = $this->catalog();
+        $user = User::factory()->create();
+        $service = app(BookingService::class);
+        $service->reserveSlot($user, $resource->id, $this->start(), 60, 'first-key');
+        try {
+            $service->reserveSlot($user, $resource->id, $this->start(), 60, 'second-key');
+            $this->fail('Overlap accepted');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('bookings', 1);
+        }
+        $service->reserveSlot($user, $resource->id, CarbonImmutable::parse($this->start())->addHour()->toIso8601String(), 60, 'third-key');
+        $this->assertDatabaseCount('slot_bookings', 2);
+    }
+
+    public function test_expired_holds_are_released_before_a_new_reservation(): void
+    {
+        [,$resource] = $this->catalog();
+        $user = User::factory()->create();
+        $service = app(BookingService::class);
+        $old = $service->reserveSlot($user, $resource->id, $this->start(), 60, 'old-hold');
+        $old->slotBooking->update(['hold_expires_at' => now()->subMinute()]);
+        $service->reserveSlot($user, $resource->id, $this->start(), 60, 'new-hold');
+        $this->assertSame('expired', $old->fresh()->status);
+    }
+
+    public function test_package_purchase_snapshots_price_and_activates_once(): void
+    {
+        [,, $package] = $this->catalog();
+        $user = User::factory()->create();
+        $service = app(BookingService::class);
+        $booking = $service->purchasePackage($user, $package->id, 'package-key');
+        $package->update(['price_riyal' => 500, 'name' => 'New name']);
+        $service->confirm($booking, $user);
+        $service->confirm($booking, $user);
+        $this->assertSame(420, $booking->fresh()->total_riyal);
+        $this->assertSame('Four sessions', $booking->packageBooking->name_snapshot);
+        $this->assertDatabaseCount('customer_packages', 1);
+        $this->assertDatabaseHas('customer_packages', ['remaining_sessions' => 4]);
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    }
+
+    public function test_customer_cannot_read_or_confirm_another_customers_booking(): void
+    {
+        [,$resource] = $this->catalog();
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $booking = app(BookingService::class)->reserveSlot($owner, $resource->id, $this->start(), 60, 'owner-key');
+        Sanctum::actingAs($other);
+        $this->getJson('/api/v1/bookings/'.$booking->id)->assertForbidden();
+        $this->postJson('/api/v1/bookings/'.$booking->id.'/confirm')->assertForbidden();
+        $this->getJson('/api/v1/bookings')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_availability_uses_riyadh_time_and_holiday_closures(): void
+    {
+        [,$resource] = $this->catalog();
+        $date = CarbonImmutable::parse($this->start())->toDateString();
+        $slots = app(AvailabilityService::class)->slots($resource, $date, 60);
+        $this->assertNotEmpty($slots);
+        $this->assertStringEndsWith('+03:00', $slots[0]['starts_at']);
+        $resource->availabilityExceptions()->create(['date' => $date, 'is_closed' => true]);
+        $this->assertSame([], app(AvailabilityService::class)->slots($resource, $date, 60));
+    }
+
+    public function test_registration_cannot_grant_admin_access(): void
+    {
+        $this->postJson('/api/v1/register', ['name' => 'Customer', 'email' => 'customer@example.test', 'password' => 'ValidPassword123!', 'password_confirmation' => 'ValidPassword123!', 'is_admin' => true])->assertCreated();
+        $this->assertFalse(User::where('email', 'customer@example.test')->first()->is_admin);
+    }
+
+    public function test_admin_panel_rejects_customers_and_renders_every_resource_for_admin(): void
+    {
+        $customer = User::factory()->create();
+        $this->actingAs($customer)->get('/admin')->assertForbidden();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->get('/admin')->assertOk();
+        foreach (Filament::getPanel('admin')->getResources() as $resource) {
+            $this->get($resource::getUrl('index'))->assertOk();
+        }
+    }
+
+    public function test_database_rejects_booking_without_matching_detail(): void
+    {
+        [$place] = $this->catalog();
+        $user = User::factory()->create();
+        try {
+            DB::transaction(function () use ($place, $user) {
+                Booking::create(['reference' => (string) Str::uuid(), 'user_id' => $user->id, 'place_id' => $place->id, 'type' => 'slot', 'subtotal_riyal' => 120, 'total_riyal' => 120, 'idempotency_key' => 'invalid-key']);
+                DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+            });
+            $this->fail('Missing detail accepted');
+        } catch (QueryException $e) {
+            $this->assertSame('23514', $e->getCode());
+        }
+    }
+
+    public function test_admin_can_create_a_package_and_cannot_submit_halalas(): void
+    {
+        [$place] = $this->catalog();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $data = ['place_id' => $place->id, 'name' => 'Monthly access', 'price_riyal' => 299,
+            'benefit_type' => 'period_access', 'validity_days' => 30, 'is_active' => true];
+        Livewire::test(ManagePackage::class)
+            ->callAction('create', data: $data)->assertHasNoActionErrors();
+        $this->assertDatabaseHas('packages', ['name' => 'Monthly access', 'price_riyal' => 299]);
+        $data['name'] = 'Invalid fractional price';
+        $data['price_riyal'] = '299.50';
+        Livewire::test(ManagePackage::class)
+            ->callAction('create', data: $data)->assertHasActionErrors(['price_riyal']);
+        $this->assertDatabaseMissing('packages', ['name' => 'Invalid fractional price']);
+    }
+
+    public function test_published_catalog_hides_drafts_and_exposes_same_detail_relations(): void
+    {
+        [$place] = $this->catalog();
+        $this->getJson('/api/v1/places/'.$place->id)->assertOk()
+            ->assertJsonStructure(['category', 'images', 'amenities', 'opening_hours', 'packages', 'resources', 'reviews'])
+            ->assertJsonPath('timezone', 'Asia/Riyadh');
+        $place->update(['status' => 'draft']);
+        $this->getJson('/api/v1/places/'.$place->id)->assertNotFound();
+        $this->getJson('/api/v1/places')->assertJsonCount(0, 'data');
+    }
+
+    public function test_figma_samples_cover_all_categories_and_seed_without_duplicates(): void
+    {
+        $this->seed(FigmaDemoSeeder::class);
+        $counts = [Place::count(), Package::count(), Resource::count(), Booking::count()];
+        $this->seed(FigmaDemoSeeder::class);
+        $this->assertSame($counts, [Place::count(), Package::count(), Resource::count(), Booking::count()]);
+        $this->assertSame(15, Place::count());
+        $this->assertSame(6, Place::distinct()->count('category_id'));
+        $gym = Place::where('slug', 'figma-fitness-time-yasmin')->firstOrFail();
+        $this->assertSame([299, 799, 2499], $gym->packages()->orderBy('price_riyal')->pluck('price_riyal')->all());
+        $padel = Place::where('slug', 'demo-padel-yasmin')->firstOrFail();
+        $this->assertSame([420, 780], $padel->packages()->orderBy('price_riyal')->pluck('price_riyal')->all());
+        $resource = $padel->resources()->where('name', 'الملعب ٢')->firstOrFail();
+        $slots = app(AvailabilityService::class)->slots($resource, now('Asia/Riyadh')->addDay()->toDateString(), 60);
+        $selected = collect($slots)->first(fn ($s) => str_contains($s['starts_at'], 'T18:00:00'));
+        $this->assertFalse($selected['available']);
+        $this->assertSame(120, $selected['price_riyal']);
+        $evening = collect($slots)->first(fn ($s) => str_contains($s['starts_at'], 'T19:00:00'));
+        $this->assertSame(150, $evening['price_riyal']);
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    }
+
+    public function test_arabic_is_default_and_admin_renders_rtl_with_localized_resources(): void
+    {
+        $this->assertSame('ar', config('app.locale'));
+        $this->get('/admin/login')->assertOk()->assertSee('dir="rtl"', false)->assertSee('lang="ar"', false)->assertSee('تسجيل الدخول');
+        $this->get('/admin/login?lang=en')->assertOk()->assertSee('dir="ltr"', false)->assertSee('lang="en"', false);
+        $this->get('/admin/login?lang=ar')->assertOk()->assertSee('dir="rtl"', false);
+        $this->seed(FigmaDemoSeeder::class);
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->get('/admin/places')->assertOk()->assertSee('الأماكن الرياضية');
+        $this->get('/admin/packages')->assertOk()->assertSee('السعر بالريال');
+        $this->get('/admin/bookings')->assertOk()->assertSee('مؤكد');
+        $this->get('/admin/place-images')->assertOk();
+    }
+}

@@ -1,0 +1,8 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="12.25" height="20.75" viewBox="0 0 12.25 20.75" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="racket">
+<path id="Vector" d="M11.375 6.875C11.375 10.1887 9.02449 12.875 6.125 12.875C3.22551 12.875 0.875 10.1887 0.875 6.875C0.875 3.56129 3.22551 0.875 6.125 0.875C9.02449 0.875 11.375 3.56129 11.375 6.875Z" stroke-width="1.75" stroke="#165D4B"/>
+<path id="Vector_2" d="M6.125 0.875V12.875M1.175 4.875H11.075M1.175 8.875H11.075" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke="#165D4B"/>
+<path id="Vector_3" d="M6.125 12.875V14.875" stroke-width="1.75" stroke-linecap="round" stroke="#165D4B"/>
+<path id="Vector_4" d="M5.675 14.875H6.575C6.93398 14.875 7.225 15.166 7.225 15.525V19.225C7.225 19.584 6.93398 19.875 6.575 19.875H5.675C5.31601 19.875 5.025 19.584 5.025 19.225V15.525C5.025 15.166 5.31601 14.875 5.675 14.875Z" stroke-width="1.75" stroke-linejoin="round" stroke="#165D4B"/>
+</g>
+</svg>

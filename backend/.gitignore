@@ -50,7 +50,7 @@ coverage/
 .prisma/
 
 # Application specific
-uploads/
+/uploads/
 uploads-test/
 *.pid
 *.seed

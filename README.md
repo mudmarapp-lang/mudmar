@@ -2,6 +2,9 @@
 
 ## Quick Links
 
+- **[Laravel Backend & Filament Admin](laravel-backend/README.md)** - PostgreSQL, Redis, whole-riyal pricing, Asia/Riyadh timezone
+
+- **🎨 [New Figma design reference — مضمار، تجربة العميل](https://www.figma.com/design/wJ4KBeALN4oejeI5DDuM0d/?node-id=0-1&p=f&m=dev)** - Current reference for mobile and desktop customer experience designs (confirmed December 8, 2026)
 - **📖 [Complete Setup Guide](SETUP.md)** - Detailed instructions for all environments
 - **🔗 [Backend Setup](backend/README.md)** - Node.js/Express configuration
 - **📱 [Flutter App Setup](growth_world_app/README.md)** - Mobile app setup

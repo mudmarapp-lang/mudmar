@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use App\Casts\WholeRiyal;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Payment extends DomainModel
+{
+    protected $table = 'payments';
+
+    protected function casts(): array
+    {
+        return [
+            'amount_riyal' => WholeRiyal::class,
+            'paid_at' => 'datetime',
+        ];
+    }
+
+    public function booking(): BelongsTo
+    {
+        return $this->belongsTo(Booking::class);
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    public function webhookEvents(): HasMany
+    {
+        return $this->hasMany(PaymentWebhookEvent::class);
+    }
+}

@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\Booking;
+use App\Models\Organization;
+use App\Models\OrganizationUser;
+use App\Models\Package;
+use App\Models\Place;
+use App\Models\Resource;
+use App\Models\ResourceAvailabilityException;
+use App\Models\ResourceAvailabilityRule;
+use App\Models\ResourceBookingOption;
+use App\Models\ResourcePriceRule;
+use App\Models\User;
+use App\Observers\AuditObserver;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void {}
+
+    public function boot(): void
+    {
+        date_default_timezone_set('Asia/Riyadh');
+        foreach ([User::class, Organization::class, OrganizationUser::class, Place::class, Package::class, Resource::class, ResourceAvailabilityRule::class, ResourceAvailabilityException::class, ResourceBookingOption::class, ResourcePriceRule::class, Booking::class] as $model) {
+            $model::observe(AuditObserver::class);
+        }
+        RateLimiter::for('api', fn (Request $r) => Limit::perMinute(120)->by($r->user()?->id ?? $r->ip()));
+        RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(5)->by($r->ip().'|'.strtolower((string) $r->input('email'))));
+    }
+}

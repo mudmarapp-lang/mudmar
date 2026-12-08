@@ -1,0 +1,44 @@
+<?php
+
+use App\Jobs\ExpireReservationHolds;
+use App\Models\User;
+use App\Services\BookingService;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+
+Artisan::command('mudmar:create-admin {email} {--name=Administrator}', function () {
+    $email = $this->argument('email');
+    $password = $this->secret('Password (at least 12 characters)');
+    Validator::make(['email' => $email, 'password' => $password], ['email' => 'required|email|unique:users,email', 'password' => 'required|string|min:12'])->validate();
+    $user = User::create(['name' => $this->option('name'), 'email' => $email, 'password' => $password]);
+    $user->forceFill(['is_admin' => true, 'is_active' => true, 'email_verified_at' => now()])->save();
+    $this->info('Administrator created. Sign in at /admin.');
+})->purpose('Create an administrator without hard-coded or seeded credentials');
+
+Artisan::command('mudmar:expire-holds', function (BookingService $service) {
+    $this->info('Expired '.$service->expireHolds().' reservations.');
+});
+
+Schedule::command('mudmar:expire-holds')->everyMinute()->withoutOverlapping()->onOneServer();
+
+Artisan::command('mudmar:check-redis', function () {
+    $key = 'mudmar:probe:'.Str::uuid();
+    $cache = Cache::store('redis');
+    $cache->put($key, ['price_riyal' => 120], 30);
+    if ($cache->pull($key) !== ['price_riyal' => 120]) {
+        throw new RuntimeException('Redis cache round trip failed.');
+    }
+    $queueName = 'probe-'.Str::uuid();
+    $queue = Queue::connection('redis');
+    $queue->push(new ExpireReservationHolds, '', $queueName);
+    $job = $queue->pop($queueName);
+    if (! $job) {
+        throw new RuntimeException('Redis queue round trip failed.');
+    }
+    $job->delete();
+    $this->info('Redis cache and queue round trips passed; probe job was removed without execution.');
+});

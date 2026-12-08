@@ -1,0 +1,26 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\PlaceController;
+use App\Http\Middleware\EnsureActiveUser;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->middleware('throttle:api')->group(function () {
+    Route::post('register', [AuthController::class, 'register'])->middleware('throttle:auth');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth');
+    Route::get('categories', [PlaceController::class, 'categories']);
+    Route::get('places', [PlaceController::class, 'index']);
+    Route::get('places/{place}', [PlaceController::class, 'show']);
+    Route::get('resources/{resource}/availability', [PlaceController::class, 'availability']);
+    Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
+        Route::post('logout', [AuthController::class, 'logout']);
+        Route::get('me', fn (Request $request) => $request->user());
+        Route::get('bookings', [BookingController::class, 'index']);
+        Route::get('bookings/{booking}', [BookingController::class, 'show']);
+        Route::post('bookings', [BookingController::class, 'store']);
+        Route::post('bookings/{booking}/confirm', [BookingController::class, 'confirm']);
+        Route::post('bookings/{booking}/cancel', [BookingController::class, 'cancel']);
+    });
+});

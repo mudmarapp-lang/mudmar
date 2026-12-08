@@ -3,6 +3,25 @@ import request from 'supertest';
 import app from '../app';
 
 describe('API foundation', () => {
+  it('allows Flutter CDN assets and WebAssembly without enabling JavaScript eval', async () => {
+    const res = await request(app).get('/').expect(200);
+    const policy = res.headers['content-security-policy'];
+    const directives = Object.fromEntries(policy.split(';').map((directive: string) => {
+      const [name, ...sources] = directive.trim().split(/\s+/);
+      return [name, sources];
+    }));
+    expect(directives['script-src']).toEqual([
+      "'self'", "'wasm-unsafe-eval'", 'https://www.gstatic.com/flutter-canvaskit/',
+    ]);
+    expect(directives['connect-src']).toEqual([
+      "'self'", 'https://www.gstatic.com/flutter-canvaskit/', 'https://fonts.gstatic.com',
+    ]);
+    expect(directives['font-src']).toContain('https://fonts.gstatic.com');
+    expect(directives['default-src']).toEqual(["'self'"]);
+    expect(directives['object-src']).toEqual(["'none'"]);
+    expect(directives['upgrade-insecure-requests']).toBeUndefined();
+  });
+
   it('GET /api/health returns ok', async () => {
     const res = await request(app).get('/api/health').expect(200);
     expect(res.body).toEqual({ status: 'ok' });

@@ -3,8 +3,8 @@ import 'package:flutter/foundation.dart' show kIsWeb, kDebugMode;
 
 class ApiEndpoints {
   static String get baseUrl {
+    if (kIsWeb) return '${Uri.base.origin}/api';
     if (kDebugMode) {
-      if (kIsWeb) return 'http://127.0.0.1:4000/api';
       if (Platform.isAndroid) return 'http://10.0.2.2:4000/api';
       if (Platform.isIOS) return 'http://127.0.0.1:4000/api';
       if (Platform.isWindows) return 'http://127.0.0.1:4000/api';
@@ -13,8 +13,8 @@ class ApiEndpoints {
   }
 
   static String get socketUrl {
+    if (kIsWeb) return Uri.base.origin;
     if (kDebugMode) {
-      if (kIsWeb) return 'http://127.0.0.1:4000';
       if (Platform.isAndroid) return 'http://10.0.2.2:4000';
       if (Platform.isIOS) return 'http://127.0.0.1:4000';
       if (Platform.isWindows) return 'http://127.0.0.1:4000';

@@ -36,6 +36,17 @@ const app = express();
 
 app.use(
   helmet({
+    contentSecurityPolicy: {
+      directives: {
+        // Flutter loads CanvasKit from Google's CDN and compiles its Wasm module.
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'", 'https://www.gstatic.com/flutter-canvaskit/'],
+        connectSrc: ["'self'", 'https://www.gstatic.com/flutter-canvaskit/', 'https://fonts.gstatic.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        workerSrc: ["'self'", 'blob:'],
+        // Local development is served over HTTP.
+        upgradeInsecureRequests: env.NODE_ENV === 'production' ? [] : null,
+      },
+    },
     // Public listing images are loaded from the API origin in dev (5173 → 4000).
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     // OSM requires a valid Referer header; do not block it

@@ -1,0 +1,46 @@
+name: mudmar_app
+description: Mudmar customer app — discover your next place to play.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_svg: ^2.5.1
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.0
+  intl: ^0.20.2
+  cupertino_icons: ^2.0.0
+  http: ^1.6.0
+  geolocator: ^14.2.0
+  google_maps_flutter: ^2.18.1
+  geocoding: ^5.1.0
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/design/
+  fonts:
+    - family: ThmanyahSans
+      fonts:
+        - asset: assets/fonts/thmanyahsans-Regular.otf
+        - asset: assets/fonts/thmanyahsans-Medium.otf
+          weight: 500
+        - asset: assets/fonts/thmanyahsans-Bold.otf
+          weight: 700
+    - family: ThmanyahSerifDisplay
+      fonts:
+        - asset: assets/fonts/thmanyahserifdisplay-Regular.otf
+        - asset: assets/fonts/thmanyahserifdisplay-Bold.otf
+          weight: 700
