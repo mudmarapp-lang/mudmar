@@ -151,7 +151,9 @@ class DiscoveryNavigation extends StatelessWidget {
               'حسابي',
               '4_37_imgIconUserRound',
               () => requireAuth(context, () => context.go('/profile')),
-              active: GoRouterState.of(context).uri.path.startsWith('/profile') && GoRouterState.of(context).uri.path != '/profile/bookings',
+              active:
+                  GoRouterState.of(context).uri.path.startsWith('/profile') &&
+                  GoRouterState.of(context).uri.path != '/profile/bookings',
             ),
           ],
         ),
