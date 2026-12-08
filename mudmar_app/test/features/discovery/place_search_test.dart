@@ -40,13 +40,36 @@ void main() {
       });
       final results = await service.search(' برج المملكة ');
       expect(results.single.title, 'برج المملكة');
-      expect(calls.single.arguments, {'query': 'برج المملكة'});
+      expect(calls.single.arguments, {
+        'query': 'برج المملكة',
+        'language': 'ar',
+      });
       final result = await service.resolve(results.single);
       expect(result.point.latitude, 24.711);
-      expect(result.address.label, 'برج المملكة، الرياض، العليا');
-      expect(calls.last.arguments, {'id': 'tower'});
+      expect(result.address.label, 'برج المملكة · الرياض · العليا');
+      expect(calls.last.arguments, {'id': 'tower', 'language': 'ar'});
       await service.endSession();
       expect(calls.last.method, 'endSession');
+    },
+  );
+
+  test(
+    'English locale is sent to native search and place resolution',
+    () async {
+      final englishService = NativePlaceSearchService(languageCode: 'en');
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return call.method == 'search'
+            ? <dynamic>[]
+            : {'latitude': 24.711, 'longitude': 46.674, 'countryCode': 'SA'};
+      });
+      await englishService.search('Kingdom Tower');
+      await englishService.resolve(suggestion);
+      expect(
+        calls.map((call) => (call.arguments as Map)['language']),
+        everyElement('en'),
+      );
     },
   );
 

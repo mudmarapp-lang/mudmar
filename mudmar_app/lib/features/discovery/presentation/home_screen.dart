@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +22,7 @@ class HomeScreen extends ConsumerWidget {
     final venues = ref.watch(discoveryFeedProvider);
     final categoryState = ref.watch(categoriesProvider);
     final categories = [
-      const VenueCategory(id: '', name: 'الكل', slug: 'all'),
+      VenueCategory(id: '', name: context.l10n.all, slug: 'all'),
       ...?categoryState.asData?.value,
     ];
     return DiscoveryShell(
@@ -53,8 +54,8 @@ class HomeScreen extends ConsumerWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'مضمار',
+                    Text(
+                      context.l10n.mudmar,
                       style: TextStyle(
                         fontFamily: 'ThmanyahSerifDisplay',
                         fontSize: 44,
@@ -76,15 +77,17 @@ class HomeScreen extends ConsumerWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'موقعك الحالي',
+                                  Text(
+                                    context.l10n.yourCurrentLocation,
                                     style: TextStyle(
                                       fontSize: 10,
                                       color: AppColors.muted,
                                     ),
                                   ),
                                   Text(
-                                    ref.watch(locationProvider).label,
+                                    ref
+                                        .watch(locationProvider)
+                                        .label(context.l10n),
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
@@ -117,11 +120,14 @@ class HomeScreen extends ConsumerWidget {
                 },
               ),
               const SizedBox(height: 20),
-              Text('اختر فئتك', style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                context.l10n.chooseYourCategory,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               if (categoryState.hasError)
                 TextButton(
                   onPressed: () => ref.invalidate(categoriesProvider),
-                  child: const Text('إعادة تحميل الفئات'),
+                  child: Text(context.l10n.reloadCategories),
                 ),
               const SizedBox(height: 16),
               SizedBox(
@@ -145,7 +151,9 @@ class HomeScreen extends ConsumerWidget {
                           ref
                               .read(queryProvider.notifier)
                               .update(
-                                VenueQuery(category: index == 0 ? null : label),
+                                VenueQuery(
+                                  category: index == 0 ? null : category.slug,
+                                ),
                               );
                           context.push('/search');
                         },
@@ -191,13 +199,11 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              _AssistantBanner(
-                onTap: () => context.push('/ai'),
-              ),
+              _AssistantBanner(onTap: () => context.push('/ai')),
               const SizedBox(height: 20),
               if (items.items.isNotEmpty)
                 _VenueSection(
-                  title: 'أماكن تستحق التجربة',
+                  title: context.l10n.placesWorthTrying,
                   feed: items,
                   onLoadMore: ref.read(discoveryFeedProvider.notifier).loadMore,
                   onAll: () {
@@ -213,7 +219,7 @@ class HomeScreen extends ConsumerWidget {
                   },
                 ),
               const SizedBox(height: 20),
-              _MapBanner(onTap: () => showUpcomingSection(context, 'الخريطة')),
+              _MapBanner(onTap: () => context.go('/map')),
               const SizedBox(height: 20),
               const _NearbySection(),
               const SizedBox(height: 20),
@@ -221,7 +227,7 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               TextButton(
                 onPressed: () => context.push('/categories'),
-                child: const Text('تصفح جميع الفئات'),
+                child: Text(context.l10n.browseAllCategories),
               ),
             ],
           ),
@@ -252,8 +258,8 @@ class _VenueSection extends StatelessWidget {
           ),
           TextButton(
             onPressed: onAll,
-            child: const Text(
-              'عرض الكل',
+            child: Text(
+              context.l10n.viewAll,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
@@ -292,7 +298,7 @@ class _VenueSection extends StatelessWidget {
                   child: feed.loadMoreError != null
                       ? TextButton(
                           onPressed: onLoadMore,
-                          child: const Text('إعادة المحاولة'),
+                          child: Text(context.l10n.tryAgain),
                         )
                       : feed.loadingMore
                       ? const CircularProgressIndicator()
@@ -316,12 +322,12 @@ class _MostVisitedSection extends ConsumerWidget {
         loading: () => const SizedBox(height: 292, child: SearchLoading()),
         error: (error, stack) => TextButton(
           onPressed: () => ref.invalidate(mostVisitedFeedProvider),
-          child: const Text('إعادة تحميل الأماكن الأكثر زيارة'),
+          child: Text(context.l10n.reloadMostVisitedPlaces),
         ),
         data: (items) => items.items.isEmpty
             ? const SizedBox.shrink()
             : _VenueSection(
-                title: 'الأكثر زيارة في مضمار',
+                title: context.l10n.mostVisitedOnMudmar,
                 feed: items,
                 onLoadMore: ref.read(mostVisitedFeedProvider.notifier).loadMore,
                 onAll: () {
@@ -349,18 +355,14 @@ class _AssistantBanner extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      child: SizedBox(
-        height: 140,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 140),
         child: Stack(
           children: [
-            const Positioned(
-              left: -42,
-              top: -31,
-              child: AiGlow(),
-            ),
-            const Positioned(left: 14, top: 30, child: AiSparkles()),
-            const Positioned(
-              left: 25,
+            const PositionedDirectional(end: -42, top: -31, child: AiGlow()),
+            const PositionedDirectional(end: 14, top: 30, child: AiSparkles()),
+            const PositionedDirectional(
+              end: 25,
               bottom: 13,
               child: CircleAvatar(
                 radius: 12,
@@ -368,15 +370,14 @@ class _AssistantBanner extends StatelessWidget {
                 child: DesignAsset('46_2274_imgIconChevronLeft', size: 14),
               ),
             ),
-            const Positioned(
-              right: 20,
-              top: 34,
-              left: 100,
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 28, 100, 28),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'وين ودّك تلعب اليوم؟',
+                    context.l10n.aiBannerTitle,
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -385,7 +386,7 @@ class _AssistantBanner extends StatelessWidget {
                   ),
                   SizedBox(height: 7),
                   Text(
-                    'خلي مساعد مضمار الذكي يساعدك',
+                    context.l10n.aiBannerSubtitle,
                     style: TextStyle(fontSize: 13, color: Colors.white),
                   ),
                 ],
@@ -408,12 +409,12 @@ class _MapBanner extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      child: SizedBox(
-        height: 154,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 154),
         child: Stack(
           children: [
-            Positioned(
-              left: -82,
+            PositionedDirectional(
+              end: -82,
               top: -41,
               child: Transform.rotate(
                 angle: .244346,
@@ -449,6 +450,8 @@ class _MapBanner extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerEnd,
+                    end: AlignmentDirectional.centerStart,
                     colors: [
                       Color(0x08D6F279),
                       Color(0x1FD6F279),
@@ -460,15 +463,14 @@ class _MapBanner extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(
-              right: 20,
-              top: 20,
-              left: 90,
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 90, 20),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'مكانك أقرب مما تتخيّل',
+                  Text(
+                    context.l10n.yourNextPlaceIsCloserThanYou,
                     style: TextStyle(
                       fontSize: 21,
                       color: AppColors.brand,
@@ -476,15 +478,15 @@ class _MapBanner extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'اكتشف الأماكن حولك، واختر\nالمكان اللي يناسب يومك.',
+                  Text(
+                    context.l10n.discoverPlacesAroundYouAndChooseNthe,
                     style: TextStyle(fontSize: 13, color: AppColors.brand),
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      const Text(
-                        'افتح الخريطة',
+                      Text(
+                        context.l10n.openMap,
                         style: TextStyle(
                           fontSize: 14,
                           color: AppColors.brand,
@@ -518,8 +520,8 @@ class _NearbySection extends ConsumerWidget {
 
     if (ref.watch(locationPointProvider) == null) {
       return InformationRow(
-        title: 'اكتشف الأماكن القريبة منك',
-        detail: 'اضغط لتحديد موقعك الحالي',
+        title: context.l10n.discoverPlacesNearYou,
+        detail: context.l10n.tapToSetYourCurrentLocation,
         onTap: () => openLocationMap(context, ref),
       );
     }
@@ -530,16 +532,16 @@ class _NearbySection extends ConsumerWidget {
           loading: () => const SizedBox(height: 292, child: SearchLoading()),
           error: (error, stack) => TextButton(
             onPressed: () => ref.invalidate(homeNearbyFeedProvider),
-            child: const Text('إعادة تحميل الأماكن القريبة'),
+            child: Text(context.l10n.reloadNearbyPlaces),
           ),
           data: (items) => items.items.isEmpty
               ? InformationRow(
-                  title: 'لا توجد أماكن ضمن النطاق',
-                  detail: 'غيّر نطاق البحث لعرض أماكن أبعد',
+                  title: context.l10n.noPlacesWithinThisRadius,
+                  detail: context.l10n.increaseYourSearchRadiusToSeeMore,
                   onTap: openNearby,
                 )
               : _VenueSection(
-                  title: 'أماكن قريبة منك',
+                  title: context.l10n.placesNearYou,
                   feed: items,
                   onLoadMore: ref
                       .read(homeNearbyFeedProvider.notifier)

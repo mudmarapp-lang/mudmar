@@ -1,3 +1,4 @@
+import '../../../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/design/app_theme.dart';
@@ -81,12 +82,12 @@ class _PagedVenueListState extends State<PagedVenueList> {
               return TextButton.icon(
                 onPressed: widget.onLoadMore,
                 icon: const Icon(Icons.refresh),
-                label: const Text('تعذّر تحميل المزيد · إعادة المحاولة'),
+                label: Text(context.l10n.unableToLoadMoreTryAgain),
               );
             }
             if (!widget.feed.loadingMore) return const SizedBox(height: 32);
             return Semantics(
-              label: 'جاري تحميل المزيد من الأماكن',
+              label: context.l10n.loadingMorePlaces,
               liveRegion: true,
               child: Shimmer(
                 child: Container(

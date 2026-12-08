@@ -1,3 +1,4 @@
+import 'package:mudmar_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,9 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               child: MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                locale: const Locale('ar'),
                 home: Scaffold(
                   body: Directionality(
                     textDirection: TextDirection.rtl,

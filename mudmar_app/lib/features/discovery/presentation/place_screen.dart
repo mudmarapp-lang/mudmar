@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import '../../favorites/favorite_controller.dart';
 import '../../compare/compare_controller.dart';
 import '../../auth/auth_sheet.dart';
@@ -30,7 +31,7 @@ Future<void> openPlaceLink(BuildContext context, Uri uri) async {
   }
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تعذر فتح الرابط. حاول مرة أخرى.')),
+      SnackBar(content: Text(context.l10n.unableToOpenTheLinkPleaseTry)),
     );
   }
 }
@@ -94,7 +95,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
           navigation: false,
           child: Column(
             children: [
-              const PageHeading('تفاصيل المكان'),
+              PageHeading(context.l10n.venueDetails),
               Expanded(
                 child: SearchMessage(
                   error: true,
@@ -178,8 +179,15 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   1000
             : null);
     final location =
-        [p.district, p.city].where((part) => part.isNotEmpty).join('، ') +
-        (distance == null ? '' : ' · ${arabicNumber(distance)} كم من موقعك');
+        [
+          p.district,
+          p.city,
+        ].where((part) => part.isNotEmpty).join(context.l10n.formattedValue) +
+        (distance == null
+            ? ''
+            : context.l10n.kmFromYou(
+                (formatNumber(distance, context.l10n.localeName)).toString(),
+              ));
     final photos = p.photos.isEmpty ? [PlacePhoto(p.image, '')] : p.photos;
     final timed = p.bookingType == 'slots';
     return Scaffold(
@@ -216,28 +224,30 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ),
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   top: MediaQuery.paddingOf(context).top + 16,
-                  left: 22,
-                  right: 22,
+                  end: 22,
+                  start: 22,
                   child: Row(
                     children: [
                       _round(
-                        'رجوع',
+                        context.l10n.back,
                         'IconArrowRight',
                         () =>
                             context.canPop() ? context.pop() : context.go('/'),
                       ),
-                      const Expanded(
+                      Expanded(
                         child: DetailText(
-                          'تفاصيل المكان',
+                          context.l10n.venueDetails,
                           bold: true,
                           color: Colors.white,
                           align: TextAlign.center,
                         ),
                       ),
                       _round(
-                        favorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة',
+                        favorite
+                            ? context.l10n.removeFromFavourites
+                            : context.l10n.addToFavourites,
                         'IconHeart',
                         () => togglePlaceFavorite(context, ref, p.id),
                         active: favorite,
@@ -245,9 +255,9 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ],
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   top: 164,
-                  right: 24,
+                  start: 24,
                   child: Material(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(15),
@@ -265,8 +275,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             const SizedBox(width: 5),
                             DetailText(
                               p.rating == null
-                                  ? 'جديد'
-                                  : '${arabicNumber(p.rating!)} · ${arabicNumber(p.reviewCount)}',
+                                  ? context.l10n.newLabel
+                                  : '${formatNumber(p.rating!, context.l10n.localeName)} · ${formatNumber(p.reviewCount, context.l10n.localeName)}',
                               size: 12,
                               bold: true,
                               color: AppColors.brand,
@@ -277,10 +287,10 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ),
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   top: 212,
-                  left: 24,
-                  right: 24,
+                  end: 24,
+                  start: 24,
                   child: DetailText(
                     p.name,
                     size: 25,
@@ -288,19 +298,19 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     color: Colors.white,
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   top: 258,
-                  left: 24,
-                  right: 24,
+                  end: 24,
+                  start: 24,
                   child: DetailText(
                     location,
                     size: 13,
                     color: Colors.white.withValues(alpha: .8),
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   bottom: 13,
-                  left: 24,
+                  end: 24,
                   child: Semantics(
                     button: true,
                     child: InkWell(
@@ -319,7 +329,13 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             const PlaceIcon('IconImage', size: 14),
                             const SizedBox(width: 5),
                             DetailText(
-                              '${arabicNumber(p.imageCount)} صورة',
+                              context.l10n.photos(
+                                (formatNumber(
+                                  p.imageCount,
+                                  context.l10n.localeName,
+                                )).toString(),
+                                p.imageCount,
+                              ),
                               size: 11,
                               bold: true,
                               color: Colors.white,
@@ -330,14 +346,14 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ),
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   bottom: 10,
-                  right: 24,
+                  start: 24,
                   child: Row(
                     children: [
                       for (var i = 0; i < photos.length; i++)
                         Semantics(
-                          label: 'صورة ${i + 1}',
+                          label: context.l10n.photo((i + 1).toString()),
                           button: true,
                           selected: i == _photo,
                           child: InkWell(
@@ -390,7 +406,9 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             const SizedBox(width: 6),
                             Flexible(
                               child: DetailText(
-                                openNow ? 'مفتوح الآن' : 'مغلق الآن',
+                                openNow
+                                    ? context.l10n.openNow
+                                    : context.l10n.closedNow,
                                 size: 12,
                                 color: AppColors.brand,
                               ),
@@ -401,7 +419,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ),
                     Expanded(
                       child: DetailAction(
-                        'الفروع',
+                        context.l10n.branches2,
                         icon: 'IconMapPin',
                         onTap: () => _navigate('branches'),
                       ),
@@ -415,9 +433,9 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                           Flexible(
                             child: DetailText(
                               switch (p.section) {
-                                'men' => 'للرجال',
-                                'women' => 'للنساء',
-                                _ => 'للجميع',
+                                'men' => context.l10n.forMen,
+                                'women' => context.l10n.forWomen,
+                                _ => context.l10n.forEveryone,
                               },
                               size: 12,
                               color: AppColors.muted,
@@ -434,10 +452,10 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     Expanded(
                       child: DetailAction(
                         comparison.length == 2
-                            ? 'عرض المقارنة'
+                            ? context.l10n.viewComparison
                             : comparison.any((place) => place.id == p.id)
-                            ? 'متابعة المقارنة'
-                            : 'إضافة للمقارنة',
+                            ? context.l10n.continueComparison
+                            : context.l10n.addToComparison,
                         icon: 'IconGitCompareArrows',
                         onTap: () {
                           ref.read(comparisonProvider.notifier).select(p);
@@ -447,7 +465,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ),
                     Expanded(
                       child: DetailAction(
-                        'تواصل مع المكان',
+                        context.l10n.contactTheVenue,
                         icon: 'IconMessageCircle',
                         onTap: () => _scroll(_contactKey),
                       ),
@@ -459,14 +477,14 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 5,
                     children: [
-                      const DetailText(
-                        'مساحتك لنشاطك المفضّل',
+                      DetailText(
+                        context.l10n.yourSpaceForYourFavouriteActivity,
                         size: 18,
                         bold: true,
                       ),
                       DetailText(
                         p.description.isEmpty
-                            ? 'لم يضف المكان وصفًا بعد.'
+                            ? context.l10n.thisVenueHasnTAddedADescription
                             : p.description,
                         size: 13,
                         color: AppColors.muted,
@@ -481,17 +499,17 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     children: [
                       DetailText(
                         '${p.category} · ${timed
-                            ? 'حجز موعد'
+                            ? context.l10n.timedBooking2
                             : p.bookingType == 'both'
-                            ? 'باقات وحجز موعد'
-                            : 'باقات'}',
+                            ? context.l10n.packagesAndTimedBooking
+                            : context.l10n.packages}',
                         bold: true,
                         size: 16,
                       ),
                       DetailText(
                         timed
-                            ? 'اختر اليوم والفترة المناسبة لك'
-                            : 'اختر الباقة المناسبة لك',
+                            ? context.l10n.chooseYourPreferredDayAndTime
+                            : context.l10n.chooseTheRightPackageForYou,
                       ),
                     ],
                   ),
@@ -507,13 +525,13 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   )
                 else ...[
                   DetailSection(
-                    'الباقات والأسعار',
+                    context.l10n.packagesAndPrices,
                     key: _bookingKey,
-                    action: 'كل الباقات',
+                    action: context.l10n.allPackages,
                     onTap: () => _navigate('packages'),
                   ),
                   if (p.packages.isEmpty)
-                    const DetailFeedback('لا توجد باقات متاحة حاليًا')
+                    DetailFeedback(context.l10n.noPackagesAvailable)
                   else ...[
                     DetailCard(
                       color: AppColors.lime,
@@ -530,8 +548,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                                   bold: true,
                                 ),
                               ),
-                              const DetailText(
-                                'الأكثر اختيارًا',
+                              DetailText(
+                                context.l10n.popularChoice,
                                 size: 11,
                                 bold: true,
                                 color: AppColors.brand,
@@ -539,7 +557,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             ],
                           ),
                           DetailText(
-                            p.packages.first.priceLabel,
+                            p.packages.first.priceLabel(context.l10n),
                             size: 28,
                             bold: true,
                             color: AppColors.brand,
@@ -551,7 +569,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                               color: AppColors.muted,
                             ),
                           DetailAction(
-                            'اختيار هذه الباقة',
+                            context.l10n.chooseThisPackage,
                             primary: true,
                             onTap: () => _navigate('packages'),
                           ),
@@ -579,7 +597,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                                       color: AppColors.muted,
                                     ),
                                     DetailText(
-                                      pack.priceLabel,
+                                      pack.priceLabel(context.l10n),
                                       size: 17,
                                       bold: true,
                                       color: AppColors.brand,
@@ -594,12 +612,12 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   if (p.bookingType == 'both') PlaceTimeBooking(place: p),
                 ],
                 DetailSection(
-                  'كل ما تحتاجه',
-                  action: 'كل المرافق',
+                  context.l10n.everythingYouNeed,
+                  action: context.l10n.allFacilities,
                   onTap: () => _navigate('facilities'),
                 ),
                 if (p.amenities.isEmpty)
-                  const DetailFeedback('لم تُضف مرافق بعد')
+                  DetailFeedback(context.l10n.noFacilitiesAddedYet)
                 else
                   Row(
                     spacing: 8,
@@ -628,8 +646,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ],
                   ),
                 DetailSection(
-                  'الموقع والفروع',
-                  action: 'عرض الخريطة',
+                  context.l10n.locationAndBranches,
+                  action: context.l10n.viewMap,
                   onTap: () => openPlaceLink(context, directionsLink(p)),
                 ),
                 ClipRRect(
@@ -642,8 +660,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                         height: 120,
                         child: Stack(
                           children: [
-                            Positioned(
-                              left: -97.58,
+                            PositionedDirectional(
+                              end: -97.58,
                               top: -55,
                               width: 242,
                               height: 277,
@@ -672,8 +690,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                                       Color(0x00EAF1E7),
                                     ],
                                     stops: [0, .5, 1],
-                                    begin: Alignment.centerRight,
-                                    end: Alignment.centerLeft,
+                                    begin: AlignmentDirectional.centerStart,
+                                    end: AlignmentDirectional.centerEnd,
                                   ),
                                 ),
                               ),
@@ -685,21 +703,25 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                                 spacing: 5,
                                 children: [
                                   DetailText(
-                                    [
-                                      p.district,
-                                      p.city,
-                                    ].where((v) => v.isNotEmpty).join('، '),
+                                    [p.district, p.city]
+                                        .where((v) => v.isNotEmpty)
+                                        .join(context.l10n.formattedValue),
                                     size: 18,
                                     bold: true,
                                   ),
                                   if (distance != null)
                                     DetailText(
-                                      '${arabicNumber(distance)} كم من موقعك',
+                                      context.l10n.kmFromYou2(
+                                        (formatNumber(
+                                          distance,
+                                          context.l10n.localeName,
+                                        )).toString(),
+                                      ),
                                       size: 12,
                                       color: AppColors.muted,
                                     ),
-                                  const DetailText(
-                                    'الاتجاهات إلى المكان',
+                                  DetailText(
+                                    context.l10n.directionsToTheVenue,
                                     size: 13,
                                     bold: true,
                                     color: AppColors.brand,
@@ -718,10 +740,13 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     children: [
                       InkWell(
                         onTap: () => _navigate('branches'),
-                        child: const Row(
+                        child: Row(
                           children: [
                             Expanded(
-                              child: DetailText('فروع المكان', bold: true),
+                              child: DetailText(
+                                context.l10n.venueBranches,
+                                bold: true,
+                              ),
                             ),
                             PlaceIcon('IconChevronLeft', size: 16),
                           ],
@@ -733,9 +758,9 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   ),
                 ),
                 DetailSection(
-                  'تقييمات الزوار',
+                  context.l10n.visitorReviews,
                   key: _reviewsKey,
-                  action: 'عرض الكل',
+                  action: context.l10n.viewAll,
                   onTap: () => context.push('/places/${p.id}/reviews'),
                 ),
                 DetailCard(
@@ -749,13 +774,18 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const DetailText(
-                                  'تجارب تصنع الفرق',
+                                DetailText(
+                                  context.l10n.experiencesThatMakeADifference,
                                   size: 16,
                                   bold: true,
                                 ),
                                 DetailText(
-                                  'بناءً على ${arabicNumber(p.reviewCount)} تقييمًا',
+                                  context.l10n.basedOnReviews(
+                                    (formatNumber(
+                                      p.reviewCount,
+                                      context.l10n.localeName,
+                                    )).toString(),
+                                  ),
                                   size: 12,
                                   color: AppColors.muted,
                                 ),
@@ -763,7 +793,12 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             ),
                           ),
                           DetailText(
-                            p.rating == null ? '—' : arabicNumber(p.rating!),
+                            p.rating == null
+                                ? '—'
+                                : formatNumber(
+                                    p.rating!,
+                                    context.l10n.localeName,
+                                  ),
                             size: 32,
                             bold: true,
                             color: AppColors.brand,
@@ -777,8 +812,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                           color: AppColors.muted,
                         ),
                       if (p.reviewCount == 0)
-                        const DetailText(
-                          'كن أول من يشارك تجربته',
+                        DetailText(
+                          context.l10n.beTheFirstToShareYourExperience,
                           size: 13,
                           color: AppColors.muted,
                         ),
@@ -788,8 +823,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             child: InkWell(
                               onTap: () =>
                                   context.push('/places/${p.id}/reviews'),
-                              child: const DetailText(
-                                'عرض كل التقييمات',
+                              child: DetailText(
+                                context.l10n.viewAllReviews,
                                 size: 13,
                                 bold: true,
                                 color: AppColors.brand,
@@ -809,8 +844,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                                 extra: p.name,
                               ),
                             ),
-                            child: const DetailText(
-                              'اكتب تجربتك',
+                            child: DetailText(
+                              context.l10n.writeAReview,
                               size: 13,
                               bold: true,
                               color: AppColors.brand,
@@ -827,7 +862,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   children: [
                     Expanded(
                       child: DetailAction(
-                        'واتساب',
+                        context.l10n.whatsapp,
                         icon: 'IconMessageCircle1',
                         onTap: p.whatsapp.isEmpty
                             ? null
@@ -842,7 +877,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ),
                     Expanded(
                       child: DetailAction(
-                        'اتصل بالمكان',
+                        context.l10n.callTheVenue,
                         icon: 'IconPhone',
                         onTap: p.phone.isEmpty
                             ? null
@@ -875,17 +910,22 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const DetailText(
-                      'يبدأ من',
+                    DetailText(
+                      context.l10n.from,
                       size: 11,
                       color: AppColors.muted,
                     ),
                     DetailText(
                       timed
                           ? (_slot == null
-                                ? 'اختر وقتك'
-                                : '${arabicNumber(_slot!.price)} ر.س')
-                          : p.priceLabel,
+                                ? context.l10n.chooseYourTime
+                                : context.l10n.sar2(
+                                    (formatNumber(
+                                      _slot!.price,
+                                      context.l10n.localeName,
+                                    )).toString(),
+                                  ))
+                          : p.priceLabel(context.l10n),
                       size: 18,
                       bold: true,
                       color: AppColors.brand,
@@ -895,7 +935,9 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
               ),
               Expanded(
                 child: DetailAction(
-                  timed ? 'متابعة الحجز' : 'اختر باقتك',
+                  timed
+                      ? context.l10n.continueBooking
+                      : context.l10n.chooseYourPackage,
                   primary: true,
                   onTap: timed
                       ? (_slot == null
@@ -939,11 +981,12 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
   );
 }
 
-String amenityIcon(String name) =>
-    name.contains('مسبح') || name.contains('ساونا')
-    ? 'IconWaves'
-    : name.contains('ساعة')
-    ? 'IconClock1'
-    : name.contains('مدرب')
-    ? 'IconUserRound1'
-    : 'IconDumbbell';
+String amenityIcon(String name) {
+  final value = name.toLowerCase();
+  if (['مسبح', 'ساونا', 'pool', 'sauna'].any(value.contains)) {
+    return 'IconWaves';
+  }
+  if (['ساعة', 'hour'].any(value.contains)) return 'IconClock1';
+  if (['مدرب', 'trainer'].any(value.contains)) return 'IconUserRound1';
+  return 'IconDumbbell';
+}

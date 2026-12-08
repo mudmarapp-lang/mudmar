@@ -12,6 +12,7 @@ import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRe
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+    private var placesLanguage: String? = null
     private var placesSession: AutocompleteSessionToken? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -39,8 +40,11 @@ class MainActivity : FlutterActivity() {
                     result.error("places_unavailable", "Place search is not configured", null)
                     return@setMethodCallHandler
                 }
-                if (!Places.isInitialized()) {
-                    Places.initializeWithNewPlacesApiEnabled(applicationContext, key, Locale("ar"))
+                val language = if (call.argument<String>("language") == "en") "en" else "ar"
+                if (!Places.isInitialized() || placesLanguage != language) {
+                    Places.initializeWithNewPlacesApiEnabled(applicationContext, key, Locale(language))
+                    placesLanguage = language
+                    placesSession = null
                 }
                 val client = Places.createClient(this)
                 when (call.method) {

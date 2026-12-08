@@ -1,3 +1,4 @@
+import '../../../../l10n/localization.dart';
 import '../../../favorites/favorite_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,8 +25,17 @@ class VenueCard extends ConsumerWidget {
         ? 292.0
         : 244.0;
     return Semantics(
-      label:
-          '${venue.name}، ${venue.priceLabel}، ${venue.rating == null ? venue.ratingLabel : '${venue.ratingLabel} من ٥، ${arabicNumber(venue.reviewCount)} تقييم'}',
+      label: context.l10n.formattedValue8(
+        (venue.name).toString(),
+        (venue.priceLabel(context.l10n)).toString(),
+        (venue.rating == null
+                ? venue.ratingLabel(context.l10n)
+                : context.l10n.outOfReviews(
+                    venue.ratingLabel(context.l10n),
+                    formatNumber(venue.reviewCount, context.l10n.localeName),
+                  ))
+            .toString(),
+      ),
       child: Material(
         color: nearby ? Colors.white : AppColors.ink,
         borderRadius: BorderRadius.circular(22),
@@ -39,17 +49,17 @@ class VenueCard extends ConsumerWidget {
               fit: StackFit.expand,
               children: [
                 if (nearby) ...[
-                  Positioned(
+                  PositionedDirectional(
                     top: 0,
-                    left: 0,
-                    right: 0,
+                    end: 0,
+                    start: 0,
                     height: 164,
                     child: _photo(),
                   ),
-                  Positioned(
+                  PositionedDirectional(
                     top: 178,
-                    right: 16,
-                    left: 16,
+                    start: 16,
+                    end: 16,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -62,13 +72,19 @@ class VenueCard extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          venue.location,
+                          venue.locationLabel(context.l10n),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         Text(
                           venue.rating == null
-                              ? venue.ratingLabel
-                              : '${venue.ratingLabel} من ٥ · ${arabicNumber(venue.reviewCount)} تقييم',
+                              ? venue.ratingLabel(context.l10n)
+                              : context.l10n.outOfReviews(
+                                  (venue.ratingLabel(context.l10n)).toString(),
+                                  (formatNumber(
+                                    venue.reviewCount,
+                                    context.l10n.localeName,
+                                  )).toString(),
+                                ),
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.brand,
@@ -76,7 +92,7 @@ class VenueCard extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          venue.priceLabel,
+                          venue.priceLabel(context.l10n),
                           style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
@@ -107,10 +123,10 @@ class VenueCard extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  Positioned(
+                  PositionedDirectional(
                     bottom: 59,
-                    left: 16,
-                    right: 16,
+                    end: 16,
+                    start: 16,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -126,7 +142,7 @@ class VenueCard extends ConsumerWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          venue.location,
+                          venue.locationLabel(context.l10n),
                           style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xC2FFFFFF),
@@ -135,26 +151,28 @@ class VenueCard extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Positioned(
-                    left: 16,
-                    right: 16,
+                  PositionedDirectional(
+                    end: 16,
+                    start: 16,
                     bottom: 47,
                     child: Container(
                       height: 1,
                       color: Colors.white.withValues(alpha: .15),
                     ),
                   ),
-                  Positioned(
+                  PositionedDirectional(
                     bottom: 9,
-                    left: 16,
-                    right: 16,
+                    end: 16,
+                    start: 16,
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
                             venue.price == null
-                                ? venue.priceLabel
-                                : 'يبدأ من ${venue.priceLabel}',
+                                ? venue.priceLabel(context.l10n)
+                                : context.l10n.from2(
+                                    (venue.priceLabel(context.l10n)).toString(),
+                                  ),
                             style: TextStyle(
                               fontSize: compact ? 14 : 16,
                               fontWeight: FontWeight.w700,
@@ -180,9 +198,9 @@ class VenueCard extends ConsumerWidget {
                     ),
                   ),
                   if (venue.rating != null)
-                    Positioned(
+                    PositionedDirectional(
                       top: 14,
-                      right: 12,
+                      start: 12,
                       child: Container(
                         width: 72,
                         height: 28,
@@ -204,7 +222,7 @@ class VenueCard extends ConsumerWidget {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  venue.ratingLabel,
+                                  venue.ratingLabel(context.l10n),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: Colors.white,
@@ -218,13 +236,13 @@ class VenueCard extends ConsumerWidget {
                       ),
                     ),
                 ],
-                Positioned(
+                PositionedDirectional(
                   top: 3,
-                  left: 3,
+                  end: 3,
                   child: IconButton(
                     tooltip: favorite
-                        ? 'إزالة من المفضلة'
-                        : 'إضافة إلى المفضلة',
+                        ? context.l10n.removeFromFavourites
+                        : context.l10n.addToFavourites2,
                     onPressed: () {
                       togglePlaceFavorite(context, ref, venue.id);
                     },

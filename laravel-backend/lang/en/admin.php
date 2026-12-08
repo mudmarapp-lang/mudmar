@@ -129,6 +129,8 @@ return [
         ],
     ],
     'fields' => [
+        'name_en' => 'English name',
+        'description_en' => 'English description',
         'section' => 'Section',
         'is_recommended' => 'Worth trying',
         'visit_count' => 'Visits',

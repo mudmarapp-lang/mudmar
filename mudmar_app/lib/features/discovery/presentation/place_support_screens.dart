@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import '../../auth/auth_sheet.dart';
 import 'package:flutter/material.dart';
 import '../../memberships/checkout_screen.dart';
@@ -56,12 +57,12 @@ class DetailFeedList<T> extends StatelessWidget {
     required this.itemBuilder,
     this.header,
     this.footer,
-    this.empty = 'لا توجد بيانات متاحة حاليًا',
+    this.empty,
   });
   final DetailFeed<T> feed;
   final Widget Function(T item) itemBuilder;
   final Widget? header, footer;
-  final String empty;
+  final String? empty;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: feed,
@@ -89,13 +90,18 @@ class DetailFeedList<T> extends StatelessWidget {
               );
             }
             if (feed.failed) {
-              return DetailFeedback('تعذر تحميل البيانات', retry: feed.more);
+              return DetailFeedback(
+                context.l10n.unableToLoadData,
+                retry: feed.more,
+              );
             }
-            if (feed.items.isEmpty) return DetailFeedback(empty);
+            if (feed.items.isEmpty) {
+              return DetailFeedback(empty ?? context.l10n.noDataAvailable);
+            }
             if (feed.nextPage != null) {
               return TextButton(
                 onPressed: feed.more,
-                child: const Text('عرض المزيد'),
+                child: Text(context.l10n.showMore),
               );
             }
             return const SizedBox.shrink();
@@ -150,13 +156,19 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
     body: SafeArea(
       child: Column(
         children: [
-          PageHeading('اختر باقتك', subtitle: widget.place.name),
+          PageHeading(
+            context.l10n.chooseYourPackage,
+            subtitle: widget.place.name,
+          ),
           Expanded(
             child: DetailFeedList(
               feed: _feed,
-              header: const Padding(
+              header: Padding(
                 padding: EdgeInsets.only(bottom: 12),
-                child: DetailText('اختر الباقة المناسبة لك', bold: true),
+                child: DetailText(
+                  context.l10n.chooseTheRightPackageForYou,
+                  bold: true,
+                ),
               ),
               itemBuilder: (pack) => Semantics(
                 selected: _selected?.id == pack.id,
@@ -190,7 +202,7 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
                         children: [
                           Expanded(
                             child: DetailText(
-                              pack.priceLabel,
+                              pack.priceLabel(context.l10n),
                               size: 20,
                               bold: true,
                               color: AppColors.brand,
@@ -198,7 +210,7 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
                           ),
                           Expanded(
                             child: DetailText(
-                              pack.equivalent,
+                              pack.equivalent(context.l10n),
                               size: 11,
                               color: AppColors.muted,
                             ),
@@ -214,7 +226,7 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
                 spacing: 12,
                 children: [
                   if (_selected?.description.isNotEmpty ?? false) ...[
-                    const DetailText('تشمل الباقة', bold: true),
+                    DetailText(context.l10n.packageIncludes, bold: true),
                     for (final benefit
                         in _selected!.description
                             .split(RegExp(r' · |\n'))
@@ -234,8 +246,8 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
                         ],
                       ),
                   ],
-                  const DetailText(
-                    'الأسعار قابلة للتحديث. يؤكد المكان السعر النهائي وتفاصيل الباقة قبل التفعيل.',
+                  DetailText(
+                    context.l10n.pricesMayChangeTheVenueConfirmsThe,
                     size: 11,
                     color: AppColors.muted,
                   ),
@@ -263,14 +275,14 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
                 Expanded(
                   child: DetailText(
                     _selected == null
-                        ? 'اختر باقة للمتابعة'
-                        : 'الإجمالي لـ ${_selected!.name}',
+                        ? context.l10n.chooseAPackageToContinue
+                        : context.l10n.totalFor((_selected!.name).toString()),
                     size: 12,
                     color: AppColors.muted,
                   ),
                 ),
                 DetailText(
-                  _selected?.priceLabel ?? '—',
+                  _selected?.priceLabel(context.l10n) ?? '—',
                   size: 20,
                   bold: true,
                   color: AppColors.brand,
@@ -280,7 +292,9 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
             SizedBox(
               width: double.infinity,
               child: DetailAction(
-                _selected == null ? 'متابعة' : 'متابعة · ${_selected!.name}',
+                _selected == null
+                    ? context.l10n.continueLabel
+                    : context.l10n.continue2((_selected!.name).toString()),
                 primary: true,
                 onTap: _selected == null
                     ? null
@@ -367,7 +381,7 @@ class _PlaceGalleryScreenState extends ConsumerState<PlaceGalleryScreen> {
     navigation: false,
     child: Column(
       children: [
-        const PageHeading('صور المكان'),
+        PageHeading(context.l10n.venuePhotos),
         Expanded(
           child: ListenableBuilder(
             listenable: _feed,
@@ -377,8 +391,8 @@ class _PlaceGalleryScreenState extends ConsumerState<PlaceGalleryScreen> {
                     ? const Center(child: CircularProgressIndicator())
                     : DetailFeedback(
                         _feed.failed
-                            ? 'تعذر تحميل الصور'
-                            : 'لم يضف المكان صورًا بعد',
+                            ? context.l10n.unableToLoadPhotos
+                            : context.l10n.thisVenueHasnTAddedPhotosYet,
                         retry: _feed.failed ? _feed.more : null,
                       );
               }
@@ -410,7 +424,20 @@ class _PlaceGalleryScreenState extends ConsumerState<PlaceGalleryScreen> {
                   ),
                   const SizedBox(height: 16),
                   DetailText(
-                    '${arabicNumber(_index + 1)} من ${arabicNumber(_feed.total)}${_feed.items[_index].caption.isEmpty ? '' : ' · ${_feed.items[_index].caption}'}',
+                    context.l10n.photoPosition(
+                      (formatNumber(
+                        _index + 1,
+                        context.l10n.localeName,
+                      )).toString(),
+                      (formatNumber(
+                        _feed.total,
+                        context.l10n.localeName,
+                      )).toString(),
+                      (_feed.items[_index].caption.isEmpty
+                              ? ''
+                              : ' · ${_feed.items[_index].caption}')
+                          .toString(),
+                    ),
                     bold: true,
                   ),
                   const SizedBox(height: 16),
@@ -421,7 +448,7 @@ class _PlaceGalleryScreenState extends ConsumerState<PlaceGalleryScreen> {
                       itemCount: _feed.items.length,
                       separatorBuilder: (_, _) => const SizedBox(width: 8),
                       itemBuilder: (_, i) => Semantics(
-                        label: 'صورة ${i + 1}',
+                        label: context.l10n.photo((i + 1).toString()),
                         button: true,
                         selected: i == _index,
                         child: GestureDetector(
@@ -442,14 +469,14 @@ class _PlaceGalleryScreenState extends ConsumerState<PlaceGalleryScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const DetailText(
-                    'مرّر لاستعراض الصور',
+                  DetailText(
+                    context.l10n.swipeToBrowsePhotos,
                     size: 12,
                     color: AppColors.muted,
                   ),
                   if (_feed.failed)
                     DetailFeedback(
-                      'تعذر تحميل المزيد من الصور',
+                      context.l10n.unableToLoadMorePhotos,
                       retry: _feed.more,
                     ),
                   if (_feed.loading)
@@ -459,7 +486,7 @@ class _PlaceGalleryScreenState extends ConsumerState<PlaceGalleryScreen> {
                       !_feed.loading)
                     TextButton(
                       onPressed: _feed.more,
-                      child: const Text('عرض المزيد من الصور'),
+                      child: Text(context.l10n.showMorePhotos),
                     ),
                 ],
               );
@@ -511,9 +538,14 @@ class _PlaceBranchesScreenState extends ConsumerState<PlaceBranchesScreen> {
         ListenableBuilder(
           listenable: _feed,
           builder: (_, _) => PageHeading(
-            'فروع المكان',
-            subtitle:
-                '${arabicNumber(_feed.total)} فروع${ref.read(locationPointProvider) == null ? '' : ' · مرتبة حسب المسافة'}',
+            context.l10n.venueBranches,
+            subtitle: context.l10n.branches(
+              (formatNumber(_feed.total, context.l10n.localeName)).toString(),
+              (ref.read(locationPointProvider) == null
+                      ? ''
+                      : context.l10n.sortedByDistanceSuffix)
+                  .toString(),
+            ),
           ),
         ),
         Expanded(
@@ -522,7 +554,7 @@ class _PlaceBranchesScreenState extends ConsumerState<PlaceBranchesScreen> {
             header: Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: DetailAction(
-                'شاهد الفروع على الخريطة',
+                context.l10n.viewBranchesOnTheMap,
                 soft: true,
                 icon: 'IconMapPin',
                 onTap: () => _branchMap(context, widget.place.id),
@@ -549,7 +581,12 @@ class _PlaceBranchesScreenState extends ConsumerState<PlaceBranchesScreen> {
                       ),
                       if (branch.distance != null)
                         DetailText(
-                          '${arabicNumber(branch.distance!)} كم',
+                          context.l10n.km2(
+                            (formatNumber(
+                              branch.distance!,
+                              context.l10n.localeName,
+                            )).toString(),
+                          ),
                           size: 12,
                           bold: true,
                           color: AppColors.brand,
@@ -559,7 +596,7 @@ class _PlaceBranchesScreenState extends ConsumerState<PlaceBranchesScreen> {
                   DetailText(branch.address, size: 12, color: AppColors.muted),
                   TodayWorkingHours(place: branch),
                   DetailAction(
-                    'الاتجاهات',
+                    context.l10n.directions,
                     icon: 'IconNavigation',
                     soft: true,
                     onTap: () => openPlaceLink(context, directionsLink(branch)),
@@ -585,30 +622,89 @@ class PlaceFacilitiesScreen extends StatelessWidget {
   const PlaceFacilitiesScreen({super.key, required this.place});
   final Venue place;
   static const _groups = <String, List<String>>{
-    'التدريب والعافية': ['مدرب', 'تغذ', 'حصص', 'تدريب', 'لياقة', 'مقاومة'],
-    'الاسترخاء': ['مسبح', 'ساونا', 'بخار', 'جاكوزي'],
-    'راحتك في المكان': ['خزائن', 'دش', 'مناشف', 'تكييف'],
-    'الخدمات': ['واي', 'مواقف', 'مقهى', 'مصعد', 'ساعة'],
-    'مساحات للجميع': ['رجال', 'نساء', 'عائلي'],
-    'إمكانية الوصول': ['إعاقة', 'صلاة', 'وصول'],
+    'training': [
+      'مدرب',
+      'تغذ',
+      'حصص',
+      'تدريب',
+      'لياقة',
+      'مقاومة',
+      'trainer',
+      'nutrition',
+      'class',
+      'training',
+      'fitness',
+      'resistance',
+    ],
+    'relaxation': [
+      'مسبح',
+      'ساونا',
+      'بخار',
+      'جاكوزي',
+      'pool',
+      'sauna',
+      'steam',
+      'jacuzzi',
+    ],
+    'comfort': [
+      'خزائن',
+      'دش',
+      'مناشف',
+      'تكييف',
+      'locker',
+      'shower',
+      'towel',
+      'air conditioning',
+    ],
+    'services': [
+      'واي',
+      'مواقف',
+      'مقهى',
+      'مصعد',
+      'ساعة',
+      'wi-fi',
+      'parking',
+      'café',
+      'cafe',
+      'lift',
+      'hour',
+    ],
+    'everyone': ['رجال', 'نساء', 'عائلي', 'men', 'women', 'family'],
+    'accessibility': [
+      'إعاقة',
+      'صلاة',
+      'وصول',
+      'disability',
+      'prayer',
+      'access',
+    ],
   };
   @override
   Widget build(BuildContext context) {
+    final labels = {
+      'training': context.l10n.trainingAndWellness,
+      'relaxation': context.l10n.relaxation,
+      'comfort': context.l10n.comfortAtTheVenue,
+      'services': context.l10n.services,
+      'everyone': context.l10n.spacesForEveryone,
+      'accessibility': context.l10n.accessibility,
+      'other': context.l10n.otherFacilities,
+    };
     final groups = <String, List<String>>{};
     for (final amenity in place.amenities) {
       final group =
           _groups.entries
-              .where((e) => e.value.any(amenity.contains))
+              .where((e) => e.value.any(amenity.toLowerCase().contains))
               .firstOrNull
               ?.key ??
-          'مرافق أخرى';
+          'other';
       groups.putIfAbsent(group, () => []).add(amenity);
     }
     return DiscoveryShell(
       navigation: false,
       child: Column(
         children: [
-          const PageHeading('مرافق تدعم تمرينك'),
+          PageHeading(context.l10n.facilitiesForYourWorkout),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -616,7 +712,7 @@ class PlaceFacilitiesScreen extends StatelessWidget {
                 DetailText(place.name, size: 16, bold: true),
                 const SizedBox(height: 16),
                 for (final group
-                    in [..._groups.keys, 'مرافق أخرى']
+                    in [..._groups.keys, 'other']
                         .where(groups.containsKey)
                         .map((key) => MapEntry(key, groups[key]!)))
                   Padding(
@@ -630,7 +726,7 @@ class PlaceFacilitiesScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 4,
                         children: [
-                          DetailText(group.key, size: 15, bold: true),
+                          DetailText(labels[group.key]!, size: 15, bold: true),
                           DetailText(
                             group.value.join(' · '),
                             size: 12,
@@ -641,9 +737,9 @@ class PlaceFacilitiesScreen extends StatelessWidget {
                     ),
                   ),
                 if (groups.isEmpty)
-                  const DetailFeedback('لم يضف المكان مرافق بعد'),
-                const DetailText(
-                  'تُعرض المرافق المتوفرة في هذا المكان فقط.',
+                  DetailFeedback(context.l10n.thisVenueHasnTAddedFacilitiesYet),
+                DetailText(
+                  context.l10n.onlyFacilitiesAvailableAtThisVenueAre,
                   size: 12,
                   color: AppColors.muted,
                 ),

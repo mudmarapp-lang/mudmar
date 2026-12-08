@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,16 +13,9 @@ import '../discovery/presentation/widgets/discovery_shell.dart';
 import '../discovery/presentation/widgets/place_widgets.dart';
 import 'review_repository.dart';
 
-String reviewDate(String? value) {
+String reviewDate(String? value, AppLocalizations l10n) {
   final date = DateTime.tryParse(value ?? '');
-  return date == null
-      ? ''
-      : DateFormat('d MMMM y', 'ar')
-            .format(date)
-            .replaceAllMapped(
-              RegExp(r'[0-9]'),
-              (match) => '٠١٢٣٤٥٦٧٨٩'[int.parse(match[0]!)],
-            );
+  return date == null ? '' : formatDate(date, l10n.localeName, 'd MMMM y');
 }
 
 void reviewMessage(BuildContext context, Object message) =>
@@ -87,10 +81,10 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
       child: Column(
         children: [
           PageHeading(
-            'تقييمات المكان',
+            context.l10n.venueReviews,
             subtitle: _summary != null && _feed.total > 0
                 ? _summary!['name'] as String
-                : 'كل تجربة تصنع فرقًا',
+                : context.l10n.everyExperienceMakesADifference,
           ),
           Expanded(
             child: NotificationListener<ScrollNotification>(
@@ -111,17 +105,21 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _write,
-                      child: const Text('اكتب أول تقييم'),
+                      child: Text(context.l10n.writeTheFirstReview),
                     ),
                   ] else if (_summary != null) ...[
                     _RatingSummary(_summary!),
                     const SizedBox(height: 14),
                     FilledButton(
                       onPressed: _write,
-                      child: const Text('اكتب تجربتك'),
+                      child: Text(context.l10n.writeAReview),
                     ),
                     const SizedBox(height: 14),
-                    const DetailText('تجارب المتدربين', size: 17, bold: true),
+                    DetailText(
+                      context.l10n.membersExperiences,
+                      size: 17,
+                      bold: true,
+                    ),
                     const SizedBox(height: 14),
                     for (final review in _feed.items)
                       Padding(
@@ -135,11 +133,14 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     ),
                   if (_feed.failed)
-                    DetailFeedback('تعذر تحميل التقييمات', retry: _feed.more),
+                    DetailFeedback(
+                      context.l10n.unableToLoadReviews,
+                      retry: _feed.more,
+                    ),
                   if (!_feed.loading && !_feed.failed && _feed.nextPage != null)
                     TextButton(
                       onPressed: _feed.more,
-                      child: const Text('عرض المزيد'),
+                      child: Text(context.l10n.showMore),
                     ),
                 ],
               ),
@@ -178,22 +179,29 @@ class _RatingSummary extends StatelessWidget {
                 Text(
                   data['rating'] == null
                       ? '—'
-                      : arabicNumber(
+                      : formatNumber(
                           (data['rating'] as num).toDouble(),
-                        ).replaceAll('.', '٫'),
+                          context.l10n.localeName,
+                        ),
                   style: const TextStyle(
                     fontSize: 44,
                     fontWeight: FontWeight.bold,
                     color: AppColors.brand,
                   ),
                 ),
-                const Text(
-                  'من ٥',
+                Text(
+                  context.l10n.outOf2,
                   style: TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
                 const Spacer(),
                 Text(
-                  '${arabicNumber(data['count'] as num)} تقييمًا',
+                  context.l10n.reviews(
+                    (formatNumber(
+                      data['count'] as num,
+                      context.l10n.localeName,
+                    )).toString(),
+                    data['count'] as num,
+                  ),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -215,7 +223,10 @@ class _RatingSummary extends StatelessWidget {
                       SizedBox(
                         width: 26,
                         child: Text(
-                          arabicNumber((counts['$score'] as num?) ?? 0),
+                          formatNumber(
+                            (counts['$score'] as num?) ?? 0,
+                            context.l10n.localeName,
+                          ),
                           style: const TextStyle(
                             fontSize: 10,
                             color: AppColors.muted,
@@ -242,7 +253,7 @@ class _RatingSummary extends StatelessWidget {
                       SizedBox(
                         width: 20,
                         child: Text(
-                          arabicNumber(score),
+                          formatNumber(score, context.l10n.localeName),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 11,
@@ -293,8 +304,8 @@ class _ReviewCard extends StatelessWidget {
                   builder: (_) => ReportReviewSheet(id: '${review['id']}'),
                 ),
               ),
-              child: const DetailText(
-                'إبلاغ',
+              child: DetailText(
+                context.l10n.report,
                 size: 11,
                 color: AppColors.muted,
               ),
@@ -305,13 +316,18 @@ class _ReviewCard extends StatelessWidget {
           children: [
             Expanded(
               child: DetailText(
-                '${reviewDate(review['visit_date'] as String? ?? review['created_at'] as String?)}${review['visit_type'] == null ? '' : ' · زيارة ${visitLabels[review['visit_type']]}'}',
+                '${reviewDate(review['visit_date'] as String? ?? review['created_at'] as String?, context.l10n)}${review['visit_type'] == null ? '' : context.l10n.visitTypeSuffix(visitLabels(context.l10n)[review['visit_type']] ?? '')}',
                 size: 11,
                 color: AppColors.muted,
               ),
             ),
             DetailText(
-              '${arabicNumber(review['rating'] as num)} من ٥',
+              context.l10n.outOf(
+                (formatNumber(
+                  review['rating'] as num,
+                  context.l10n.localeName,
+                )).toString(),
+              ),
               bold: true,
               size: 12,
               color: AppColors.brand,
@@ -333,8 +349,8 @@ class _ReviewCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 8,
               children: [
-                const DetailText(
-                  'رد المكان',
+                DetailText(
+                  context.l10n.venueResponse,
                   bold: true,
                   size: 12,
                   color: AppColors.brand,
@@ -352,17 +368,17 @@ class _ReviewCard extends StatelessWidget {
   );
 }
 
-const visitLabels = {
-  'individual': 'فردية',
-  'group': 'جماعية',
-  'family': 'عائلية',
+Map<String, String> visitLabels(AppLocalizations l10n) => {
+  'individual': l10n.solo,
+  'group': l10n.group,
+  'family': l10n.family2,
 };
-const ratingLabels = {
-  'overall': 'التجربة العامة',
-  'staff': 'الطاقم',
-  'cleanliness': 'النظافة',
-  'facilities': 'المرافق',
-  'value': 'القيمة مقابل السعر',
+Map<String, String> ratingLabels(AppLocalizations l10n) => {
+  'overall': l10n.overallExperience,
+  'staff': l10n.staff,
+  'cleanliness': l10n.cleanliness,
+  'facilities': l10n.facilities,
+  'value': l10n.valueForMoney,
 };
 
 class WriteReviewScreen extends ConsumerStatefulWidget {
@@ -378,7 +394,16 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
   Map<String, dynamic>? _booking;
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController(), _comment = TextEditingController();
-  final _ratings = {for (final key in ratingLabels.keys) key: 0};
+  final _ratings = {
+    for (final key in const [
+      'overall',
+      'staff',
+      'cleanliness',
+      'facilities',
+      'value',
+    ])
+      key: 0,
+  };
   String _visitType = 'individual';
   DateTime? _visitDate;
   bool _saving = false, _success = false;
@@ -403,11 +428,11 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
   Future<void> _submit() async {
     if (_saving || !_form.currentState!.validate()) return;
     if (_ratings.values.any((score) => score == 0)) {
-      reviewMessage(context, 'اختر تقييمًا لكل فئة.');
+      reviewMessage(context, context.l10n.chooseARatingForEveryCategory);
       return;
     }
     if (_visitDate == null) {
-      reviewMessage(context, 'اختر تاريخ الزيارة.');
+      reviewMessage(context, context.l10n.chooseYourVisitDate);
       return;
     }
     setState(() => _saving = true);
@@ -448,9 +473,9 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
         navigation: false,
         child: Column(
           children: [
-            const PageHeading(
-              'وصلنا تقييمك',
-              subtitle: 'شكرًا لمشاركتك التجربة',
+            PageHeading(
+              context.l10n.weVeReceivedYourReview,
+              subtitle: context.l10n.thanksForSharingYourExperience,
             ),
             Expanded(
               child: ListView(
@@ -461,7 +486,7 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                   FilledButton(
                     onPressed: () =>
                         context.go('/places/${widget.placeId}/reviews'),
-                    child: const Text('العودة للتقييمات'),
+                    child: Text(context.l10n.backToReviews),
                   ),
                 ],
               ),
@@ -474,9 +499,9 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const PageHeading(
-              'شارك تجربتك',
-              subtitle: 'رأيك يساعد غيرك على الاختيار',
+            PageHeading(
+              context.l10n.shareYourExperience,
+              subtitle: context.l10n.yourOpinionHelpsOthersChoose,
             ),
             Expanded(
               child: _booking == null
@@ -484,12 +509,13 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                       listenable: _bookings,
                       builder: (context, _) => DetailFeedList(
                         feed: _bookings,
-                        empty:
-                            'لا توجد حجوزات مكتملة متاحة للتقييم. يمكنك إضافة تقييم واحد لكل حجز.',
-                        header: const Padding(
+                        empty: context
+                            .l10n
+                            .noCompletedBookingsAvailableToReviewYou,
+                        header: Padding(
                           padding: EdgeInsets.only(bottom: 14),
                           child: DetailText(
-                            'اختر الحجز الذي تريد تقييمه',
+                            context.l10n.chooseTheBookingYouDLikeTo,
                             bold: true,
                           ),
                         ),
@@ -512,7 +538,18 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                                 : DateTime(now.year, now.month, now.day);
                           }),
                           child: DetailText(
-                            'حجز #${arabicNumber(booking['id'] as num)} · ${reviewDate(booking['slot_booking']?['starts_at'] as String? ?? booking['created_at'] as String?)}',
+                            context.l10n.booking2(
+                              (formatNumber(
+                                booking['id'] as num,
+                                context.l10n.localeName,
+                              )).toString(),
+                              (reviewDate(
+                                booking['slot_booking']?['starts_at']
+                                        as String? ??
+                                    booking['created_at'] as String?,
+                                context.l10n,
+                              )).toString(),
+                            ),
                             bold: true,
                           ),
                         ),
@@ -525,13 +562,20 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                         children: [
                           DetailText(
                             widget.placeName ??
-                                'تقييم الحجز #${arabicNumber(_booking!['id'] as num)}',
+                                context.l10n.reviewBooking(
+                                  (formatNumber(
+                                    _booking!['id'] as num,
+                                    context.l10n.localeName,
+                                  )).toString(),
+                                ),
                             bold: true,
                             color: AppColors.brand,
                             size: 15,
                           ),
                           const SizedBox(height: 14),
-                          for (final entry in ratingLabels.entries)
+                          for (final entry in ratingLabels(
+                            context.l10n,
+                          ).entries)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
                               child: _RatingRow(
@@ -545,10 +589,10 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                           _ReviewField(
                             controller: _title,
                             maxLength: 120,
-                            label: 'عنوان التقييم',
-                            hint: 'تجربة تستحق التكرار',
+                            label: context.l10n.reviewTitle,
+                            hint: context.l10n.anExperienceWorthRepeating,
                             validator: (value) => (value ?? '').trim().isEmpty
-                                ? 'أضف عنوانًا للتقييم'
+                                ? context.l10n.addATitleForYourReview
                                 : null,
                           ),
                           const SizedBox(height: 14),
@@ -556,10 +600,10 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                             controller: _comment,
                             maxLines: 2,
                             maxLength: 2000,
-                            label: 'تفاصيل تجربتك',
-                            hint: 'وش أعجبك؟ ووش ممكن يتحسّن؟',
+                            label: context.l10n.yourExperience,
+                            hint: context.l10n.whatDidYouLikeWhatCouldBe,
                             validator: (value) => (value ?? '').trim().isEmpty
-                                ? 'اكتب تفاصيل تجربتك'
+                                ? context.l10n.describeYourExperience
                                 : null,
                           ),
                           const SizedBox(height: 14),
@@ -578,16 +622,17 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const DetailText(
-                                        'تاريخ الزيارة',
+                                      DetailText(
+                                        context.l10n.visitDate,
                                         size: 11,
                                         color: AppColors.muted,
                                       ),
                                       DetailText(
                                         _visitDate == null
-                                            ? 'اختر التاريخ'
+                                            ? context.l10n.chooseDate
                                             : reviewDate(
                                                 _visitDate!.toIso8601String(),
+                                                context.l10n,
                                               ),
                                         bold: true,
                                       ),
@@ -598,12 +643,14 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          const DetailText('نوع الزيارة', bold: true),
+                          DetailText(context.l10n.visitType, bold: true),
                           const SizedBox(height: 10),
                           Row(
                             spacing: 12,
                             children: [
-                              for (final entry in visitLabels.entries)
+                              for (final entry in visitLabels(
+                                context.l10n,
+                              ).entries)
                                 Expanded(
                                   child: ChoiceChip(
                                     label: SizedBox(
@@ -648,7 +695,9 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                 top: false,
                 child: FilledButton(
                   onPressed: _saving ? null : _submit,
-                  child: Text(_saving ? 'جارٍ الإرسال…' : 'إرسال التقييم'),
+                  child: Text(
+                    _saving ? context.l10n.sending : context.l10n.submitReview,
+                  ),
                 ),
               ),
             ),
@@ -681,7 +730,9 @@ class _RatingRow extends StatelessWidget {
             children: [
               DetailText(label, bold: true),
               DetailText(
-                '${arabicNumber(score)} من ٥',
+                context.l10n.outOf(
+                  (formatNumber(score, context.l10n.localeName)).toString(),
+                ),
                 size: 11,
                 color: AppColors.muted,
               ),
@@ -695,7 +746,10 @@ class _RatingRow extends StatelessWidget {
               Semantics(
                 button: true,
                 selected: score == value,
-                label: '$label: $value من 5',
+                label: context.l10n.outOf3(
+                  (label).toString(),
+                  (value).toString(),
+                ),
                 child: InkWell(
                   onTap: () => onChanged(value),
                   child: SizedBox(
@@ -744,7 +798,9 @@ class ReviewMessageCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          success ? 'تجربتك تساعد الآخرين' : 'كن أول من يشارك تجربته',
+          success
+              ? context.l10n.yourExperienceHelpsOthers
+              : context.l10n.beTheFirstToShareYourExperience,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 24,
@@ -755,8 +811,8 @@ class ReviewMessageCard extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           success
-              ? 'شكرًا لوقتك ومشاركتك.\nتقييمك قيد المراجعة وسيظهر بعد اعتماده.'
-              : 'ما فيه تقييمات لهذا المكان بعد.\nرأيك يساعد غيرك يختار بثقة.',
+              ? context.l10n.thankYouForYourTimeNyourReview
+              : context.l10n.noReviewsForThisVenueYetNyour,
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 14,
@@ -793,7 +849,7 @@ class _ReportReviewSheetState extends ConsumerState<ReportReviewSheet> {
           .read(reviewRepositoryProvider)
           .report(widget.id, _reason, _details.text.trim());
       if (mounted) {
-        reviewMessage(context, 'تم إرسال البلاغ. شكرًا لك.');
+        reviewMessage(context, context.l10n.reportSentThankYou);
         Navigator.pop(context);
       }
     } catch (error) {
@@ -826,11 +882,15 @@ class _ReportReviewSheetState extends ConsumerState<ReportReviewSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Expanded(
-                  child: DetailText('الإبلاغ عن تقييم', bold: true, size: 22),
+                Expanded(
+                  child: DetailText(
+                    context.l10n.reportAReview,
+                    bold: true,
+                    size: 22,
+                  ),
                 ),
                 IconButton(
-                  tooltip: 'إغلاق',
+                  tooltip: context.l10n.close,
                   style: IconButton.styleFrom(backgroundColor: Colors.white),
                   onPressed: _saving ? null : () => Navigator.pop(context),
                   icon: const DesignAsset('review_close', size: 16),
@@ -838,18 +898,18 @@ class _ReportReviewSheetState extends ConsumerState<ReportReviewSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            for (final entry in const {
+            for (final entry in {
               'inappropriate': [
-                'محتوى غير لائق',
-                'لغة مسيئة أو محتوى لا يناسب المجتمع',
+                context.l10n.inappropriateContent,
+                context.l10n.offensiveLanguageOrContentThatDoesnT,
               ],
               'misleading': [
-                'معلومات مضللة',
-                'معلومات خاطئة أو تجربة غير حقيقية',
+                context.l10n.misleadingInformation,
+                context.l10n.incorrectInformationOrAnExperienceThatIsn,
               ],
               'spam': [
-                'إعلان أو محتوى متكرر',
-                'محتوى ترويجي أو غير متعلق بالمكان',
+                context.l10n.advertisingOrRepeatedContent,
+                context.l10n.promotionalContentOrContentUnrelatedToThe,
               ],
             }.entries)
               Padding(
@@ -902,19 +962,21 @@ class _ReportReviewSheetState extends ConsumerState<ReportReviewSheet> {
             _ReviewField(
               controller: _details,
               maxLength: 2000,
-              label: 'تفاصيل إضافية · اختياري',
-              hint: 'أخبرنا المزيد',
+              label: context.l10n.additionalDetailsOptional,
+              hint: context.l10n.tellUsMore,
             ),
             const SizedBox(height: 28),
-            const DetailText(
-              'البلاغ سري، ولن تظهر هويتك لصاحب التقييم.',
+            DetailText(
+              context.l10n.yourReportIsConfidentialYourIdentityWon,
               size: 12,
               color: AppColors.muted,
             ),
             const SizedBox(height: 32),
             FilledButton(
               onPressed: _saving ? null : _submit,
-              child: Text(_saving ? 'جارٍ الإرسال…' : 'إرسال البلاغ'),
+              child: Text(
+                _saving ? context.l10n.sending : context.l10n.submitReport,
+              ),
             ),
           ],
         ),

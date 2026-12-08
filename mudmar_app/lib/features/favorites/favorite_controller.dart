@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,12 +67,15 @@ class FavoriteController extends AsyncNotifier<bool> {
           Uri.parse('${ApiConfig.baseUrl}/places/$placeId'),
           headers: {
             'Accept': 'application/json',
+            'Accept-Language': ref.read(localeProvider).languageCode,
             'Authorization': 'Bearer $token',
           },
         )
         .timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
-      throw const AuthFailure('تعذر تحميل المفضلة. حاول مرة أخرى.');
+      throw AuthFailure(
+        ref.read(appLocalizationsProvider).unableToLoadFavouritesPleaseTryAgain,
+      );
     }
     return (jsonDecode(utf8.decode(response.bodyBytes))
             as Map<String, dynamic>)['favorited'] ==
@@ -83,7 +87,11 @@ class FavoriteController extends AsyncNotifier<bool> {
     _saving = true;
     try {
       final session = await ref.read(authProvider.future);
-      if (session == null) throw const AuthFailure('سجل الدخول لحفظ المفضلة.');
+      if (session == null) {
+        throw AuthFailure(
+          ref.read(appLocalizationsProvider).signInToSaveFavourites,
+        );
+      }
       final token = session.token;
       await future;
       // A guest may sign in after this card was loaded. Only that first tap
@@ -94,6 +102,7 @@ class FavoriteController extends AsyncNotifier<bool> {
       final uri = Uri.parse('${ApiConfig.baseUrl}/favorites/$placeId');
       final headers = {
         'Accept': 'application/json',
+        'Accept-Language': ref.read(localeProvider).languageCode,
         'Authorization': 'Bearer $token',
       };
       final response =
@@ -102,7 +111,11 @@ class FavoriteController extends AsyncNotifier<bool> {
                   : client.put(uri, headers: headers))
               .timeout(const Duration(seconds: 20));
       if (response.statusCode != (current ? 204 : 200)) {
-        throw const AuthFailure('تعذر حفظ المفضلة. حاول مرة أخرى.');
+        throw AuthFailure(
+          ref
+              .read(appLocalizationsProvider)
+              .unableToSaveFavouritesPleaseTryAgain,
+        );
       }
       if (ref.mounted && ref.read(authProvider).value?.token == token) {
         ref.read(catalogFavoritesProvider.notifier).merge(token, {
@@ -128,7 +141,13 @@ void togglePlaceFavorite(BuildContext context, WidgetRef ref, String id) {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذر حفظ المفضلة. حاول مرة أخرى.')),
+          SnackBar(
+            content: Text(
+              ref
+                  .read(appLocalizationsProvider)
+                  .unableToSaveFavouritesPleaseTryAgain,
+            ),
+          ),
         );
       }
     }

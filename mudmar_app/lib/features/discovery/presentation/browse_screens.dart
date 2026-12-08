@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +19,10 @@ class CategoriesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => DiscoveryShell(
     child: Column(
       children: [
-        const PageHeading('اختر طريقتك للتمرين', subtitle: 'تصفح حسب الفئة'),
+        PageHeading(
+          context.l10n.chooseHowYouTrain,
+          subtitle: context.l10n.browseByCategory,
+        ),
         Expanded(
           child: CatalogRefresh(
             onRefresh: () => refreshCatalog(ref, () async {
@@ -50,7 +54,7 @@ class CategoriesScreen extends ConsumerWidget {
                                 .update(const VenueQuery());
                             context.push('/search');
                           },
-                          child: const Text('استعرض الأماكن'),
+                          child: Text(context.l10n.browsePlaces),
                         );
                       }
                       final category = categories[index];
@@ -60,7 +64,7 @@ class CategoriesScreen extends ConsumerWidget {
                         onTap: () {
                           ref
                               .read(queryProvider.notifier)
-                              .update(VenueQuery(category: category.name));
+                              .update(VenueQuery(category: category.slug));
                           context.push('/search');
                         },
                       );
@@ -82,14 +86,17 @@ class NearbyScreen extends ConsumerWidget {
     return DiscoveryShell(
       child: Column(
         children: [
-          const PageHeading('الأقرب إليك', subtitle: 'أماكن رياضية حول موقعك'),
+          PageHeading(
+            context.l10n.nearestToYou,
+            subtitle: context.l10n.sportsVenuesAroundYourLocation,
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
                 Expanded(
                   child: _control(
-                    'بالقرب مني',
+                    context.l10n.nearMe,
                     '7_837_imgIconMapPin',
                     () => openLocationMap(context, ref),
                     selected: true,
@@ -98,7 +105,12 @@ class NearbyScreen extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _control(
-                    '${arabicNumber(query.radius)} كم',
+                    context.l10n.km2(
+                      (formatNumber(
+                        query.radius,
+                        context.l10n.localeName,
+                      )).toString(),
+                    ),
                     '7_837_imgIconMapPin',
                     () async {
                       final radius = await showRadiusPicker(
@@ -116,7 +128,7 @@ class NearbyScreen extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _control(
-                    'مفتوح الآن',
+                    context.l10n.openNow,
                     '7_837_imgIconClock',
                     () => ref
                         .read(nearbyQueryProvider.notifier)
@@ -150,8 +162,11 @@ class NearbyScreen extends ConsumerWidget {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(24),
                           child: InformationRow(
-                            title: 'حدد موقعك لعرض الأماكن القريبة',
-                            detail: ref.watch(locationProvider).label,
+                            title:
+                                context.l10n.setYourLocationToSeeNearbyPlaces,
+                            detail: ref
+                                .watch(locationProvider)
+                                .label(context.l10n),
                             onTap: () => openLocationMap(context, ref),
                           ),
                         );
@@ -240,9 +255,9 @@ class _SortScreenState extends ConsumerState<SortScreen> {
     navigation: false,
     child: Column(
       children: [
-        const PageHeading(
-          'ترتيب النتائج',
-          subtitle: 'اختر كيف تحب أن تظهر الأماكن',
+        PageHeading(
+          context.l10n.sortResults,
+          subtitle: context.l10n.chooseHowPlacesAreOrdered,
         ),
         Expanded(
           child: ListView.separated(
@@ -286,7 +301,7 @@ class _SortScreenState extends ConsumerState<SortScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  sort.label,
+                                  sort.label(context.l10n),
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -294,7 +309,7 @@ class _SortScreenState extends ConsumerState<SortScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  sort.description,
+                                  sort.description(context.l10n),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     color: AppColors.muted,
@@ -332,9 +347,12 @@ class _SortScreenState extends ConsumerState<SortScreen> {
                         : () => ref.read(locationProvider.notifier).locate(),
                     child: Text(
                       ref.watch(locationProvider).loading
-                          ? 'جاري تحديد موقعك…'
-                          : ref.watch(locationProvider).failure?.message ??
-                                'حدد موقعك لترتيب الأماكن حسب القرب',
+                          ? context.l10n.findingYourLocation
+                          : ref
+                                    .watch(locationProvider)
+                                    .failure
+                                    ?.message(context.l10n) ??
+                                context.l10n.setYourLocationToSortByDistance,
                     ),
                   ),
                 FilledButton(
@@ -363,7 +381,7 @@ class _SortScreenState extends ConsumerState<SortScreen> {
                             context.go('/search');
                           }
                         },
-                  child: const Text('تطبيق الترتيب'),
+                  child: Text(context.l10n.applySorting),
                 ),
               ],
             ),

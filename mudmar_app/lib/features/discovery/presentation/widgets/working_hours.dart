@@ -1,3 +1,4 @@
+import '../../../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,7 +47,7 @@ class TodayWorkingHours extends ConsumerWidget {
     final schedule = place.schedule;
     return Semantics(
       button: true,
-      label: 'عرض ساعات العمل الأسبوعية',
+      label: context.l10n.viewWeeklyOpeningHours,
       child: InkWell(
         onTap: () => showWorkingHours(context, place),
         borderRadius: BorderRadius.circular(12),
@@ -63,12 +64,14 @@ class TodayWorkingHours extends ConsumerWidget {
                     spacing: 3,
                     children: [
                       DetailText(
-                        'ساعات اليوم · ${WeeklyHours.days[day]}',
+                        context.l10n.todaySHours(
+                          (WeeklyHours.days(context.l10n)[day]).toString(),
+                        ),
                         size: 13,
                         bold: true,
                       ),
                       DetailText(
-                        schedule.labelFor(day),
+                        schedule.labelFor(day, context.l10n),
                         size: 12,
                         color: AppColors.muted,
                       ),
@@ -128,15 +131,19 @@ class WorkingHoursSheet extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 2,
                     children: [
-                      const DetailText('ساعات العمل', size: 22, bold: true),
+                      DetailText(
+                        context.l10n.openingHours,
+                        size: 22,
+                        bold: true,
+                      ),
                       DetailText(place.name, size: 12, color: AppColors.muted),
                     ],
                   ),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const DetailText(
-                    'إغلاق',
+                  child: DetailText(
+                    context.l10n.close,
                     size: 12,
                     color: AppColors.brand,
                     bold: true,
@@ -168,7 +175,7 @@ class WorkingHoursSheet extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: DetailText(
-                      schedule.statusAt(now),
+                      schedule.statusAt(now, context.l10n),
                       size: 13,
                       bold: true,
                       color: schedule.isOpenAt(now)
@@ -185,8 +192,10 @@ class WorkingHoursSheet extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Semantics(
                   label: day == today
-                      ? 'اليوم، ${WeeklyHours.days[day]}'
-                      : WeeklyHours.days[day],
+                      ? context.l10n.today(
+                          (WeeklyHours.days(context.l10n)[day]).toString(),
+                        )
+                      : WeeklyHours.days(context.l10n)[day],
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -209,7 +218,7 @@ class WorkingHoursSheet extends ConsumerWidget {
                             spacing: 5,
                             children: [
                               DetailText(
-                                WeeklyHours.days[day],
+                                WeeklyHours.days(context.l10n)[day],
                                 size: 14,
                                 bold: day == today,
                               ),
@@ -223,8 +232,8 @@ class WorkingHoursSheet extends ConsumerWidget {
                                     color: AppColors.lime,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: const DetailText(
-                                    'اليوم',
+                                  child: DetailText(
+                                    context.l10n.today2,
                                     size: 10,
                                     bold: true,
                                     color: AppColors.brand,
@@ -237,7 +246,7 @@ class WorkingHoursSheet extends ConsumerWidget {
                         Expanded(
                           flex: 7,
                           child: DetailText(
-                            schedule.labelFor(day),
+                            schedule.labelFor(day, context.l10n),
                             size: 12,
                             bold: day == today,
                             color: day == today
@@ -252,8 +261,8 @@ class WorkingHoursSheet extends ConsumerWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            const DetailText(
-              'جميع الأوقات بتوقيت الرياض',
+            DetailText(
+              context.l10n.allTimesAreInRiyadhTime,
               size: 11,
               color: AppColors.muted,
               align: TextAlign.center,

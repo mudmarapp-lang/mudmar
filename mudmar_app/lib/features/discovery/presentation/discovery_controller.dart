@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import '../../auth/auth_controller.dart';
 import '../../favorites/favorite_controller.dart';
 import 'dart:async';
@@ -19,6 +20,7 @@ final venueRepositoryProvider = Provider<VenueRepository>((ref) {
   return ApiVenueRepository(
     client: client,
     baseUrl: ApiConfig.baseUrl,
+    localizations: ref.watch(appLocalizationsProvider),
     getToken: () async => (await ref.read(authProvider.future))?.token,
     onFavorites: (token, values) {
       if (ref.mounted) {
@@ -90,10 +92,12 @@ final nearbyVenuesProvider = FutureProvider<List<Venue>>((ref) {
       );
 }, retry: (count, error) => null);
 final addressServiceProvider = Provider<AddressService>(
-  (ref) => NativeAddressService(),
+  (ref) => NativeAddressService(locale: ref.watch(localeProvider)),
 );
 final placeSearchServiceProvider = Provider<PlaceSearchService>(
-  (ref) => NativePlaceSearchService(),
+  (ref) => NativePlaceSearchService(
+    languageCode: ref.watch(localeProvider).languageCode,
+  ),
 );
 final locationServiceProvider = Provider<LocationService>(
   (ref) => GpsLocationService(),
@@ -117,13 +121,13 @@ class LocationState {
   final GeoPoint? point;
   final bool loading;
   final LocationFailure? failure;
-  String get label => loading && point == null
-      ? 'جاري تحديد موقعك…'
+  String label(AppLocalizations l10n) => loading && point == null
+      ? l10n.findingYourLocation
       : point == null
-      ? 'حدد موقعك الحالي'
+      ? l10n.setYourCurrentLocation
       : address?.areaLabel.isNotEmpty == true
       ? address!.areaLabel
-      : 'اسم المنطقة غير متاح';
+      : l10n.areaNameUnavailable;
 }
 
 class VenueQueryController extends Notifier<VenueQuery> {

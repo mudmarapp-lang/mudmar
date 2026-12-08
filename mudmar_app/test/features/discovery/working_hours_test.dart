@@ -1,9 +1,9 @@
+import 'package:intl/date_symbol_data_local.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudmar_app/core/design/app_theme.dart';
@@ -11,6 +11,9 @@ import 'package:mudmar_app/features/discovery/domain/opening_hours.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
 import 'package:mudmar_app/features/discovery/presentation/widgets/place_widgets.dart';
 import 'package:mudmar_app/features/discovery/presentation/widgets/working_hours.dart';
+import 'package:mudmar_app/l10n/localization.dart';
+
+final testL10n = lookupAppLocalizations(const Locale('ar'));
 
 const periods = [
   OpeningPeriod(weekday: 0, opensAt: 0, closesAt: 1439),
@@ -34,6 +37,7 @@ Venue place(List<OpeningPeriod> hours) => Venue(
 void main() {
   const schedule = WeeklyHours(periods);
   setUpAll(() async {
+    await initializeDateFormatting();
     final loader = FontLoader('ThmanyahSans')
       ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
       ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Bold.otf'));
@@ -45,26 +49,32 @@ void main() {
     expect(WeeklyHours.today(DateTime.utc(2026, 12, 12, 21)), 0);
   });
   test('split shifts sort and check exact opening and closing boundaries', () {
-    expect(schedule.labelFor(2), '٨:٠٠ ص – ١٢:٠٠ م\n٤:٠٠ م – ١١:٠٠ م');
+    expect(
+      schedule.labelFor(2, testL10n),
+      '٨:٠٠ ص – ١٢:٠٠ م\n٤:٠٠ م – ١١:٠٠ م',
+    );
     expect(schedule.isOpenAt(DateTime.utc(2026, 12, 8, 5)), isTrue);
     expect(schedule.isOpenAt(DateTime.utc(2026, 12, 8, 9)), isFalse);
     expect(
-      schedule.statusAt(DateTime.utc(2026, 12, 8, 10)),
+      schedule.statusAt(DateTime.utc(2026, 12, 8, 10), testL10n),
       'مغلق الآن · يفتح ٤:٠٠ م',
     );
     expect(
-      schedule.statusAt(DateTime.utc(2026, 12, 8, 14)),
+      schedule.statusAt(DateTime.utc(2026, 12, 8, 14), testL10n),
       'مفتوح الآن · يغلق ١١:٠٠ م',
     );
     expect(schedule.isOpenAt(DateTime.utc(2026, 12, 8, 20)), isFalse);
   });
   test('closed days, unknown schedules and all-day hours stay distinct', () {
-    expect(schedule.labelFor(5), 'مغلق');
-    expect(const WeeklyHours([]).labelFor(5), 'ساعات العمل غير متاحة');
-    expect(schedule.labelFor(0), 'مفتوح ٢٤ ساعة');
+    expect(schedule.labelFor(5, testL10n), 'مغلق');
+    expect(
+      const WeeklyHours([]).labelFor(5, testL10n),
+      'ساعات العمل غير متاحة',
+    );
+    expect(schedule.labelFor(0, testL10n), 'مفتوح ٢٤ ساعة');
     expect(schedule.isOpenAt(DateTime.utc(2026, 12, 6, 20, 59)), isTrue);
-    expect(formatOpeningTime(0), '١٢:٠٠ ص');
-    expect(formatOpeningTime(720), '١٢:٠٠ م');
+    expect(formatOpeningTime(0, testL10n), '١٢:٠٠ ص');
+    expect(formatOpeningTime(720, testL10n), '١٢:٠٠ م');
   });
   test('API hours retain day and minute values', () {
     final period = OpeningPeriod.fromJson({
@@ -103,7 +113,7 @@ void main() {
             theme: AppTheme.light,
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: Scaffold(
               body: Center(
                 child: Padding(
@@ -131,7 +141,7 @@ void main() {
     expect(find.text('ساعات العمل'), findsOneWidget);
     expect(find.text('اليوم'), findsOneWidget);
     expect(find.text('مفتوح الآن · يغلق ١٢:٠٠ م'), findsOneWidget);
-    for (final day in WeeklyHours.days) {
+    for (final day in WeeklyHours.days(testL10n)) {
       expect(find.text(day), findsOneWidget);
     }
     if (const bool.fromEnvironment('CAPTURE_HOURS')) {

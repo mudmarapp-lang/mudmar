@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'map_filters.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -79,16 +80,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: Column(
         children: [
           PageHeading(
-            'نتائج البحث',
+            context.l10n.searchResults,
             subtitle: preview == 'loading'
-                ? 'نبحث لك عن أفضل الخيارات'
+                ? context.l10n.findingTheBestOptionsForYou
                 : showEmpty
-                ? 'لنبحث عن خيارات تناسبك'
+                ? context.l10n.letSFindOptionsThatSuitYou
                 : showError
                 ? null
                 : ref.watch(locationPointProvider) == null
-                ? 'الأماكن المتاحة'
-                : '${area?.isNotEmpty == true ? area : 'موقعك الحالي'} · ضمن ${arabicNumber(ref.watch(queryProvider).radius)} كم',
+                ? context.l10n.availablePlaces
+                : context.l10n.withinKm(
+                    (area?.isNotEmpty == true
+                            ? area
+                            : context.l10n.yourCurrentLocation)
+                        .toString(),
+                    (formatNumber(
+                      ref.watch(queryProvider).radius,
+                      context.l10n.localeName,
+                    )).toString(),
+                  ),
           ),
           if (preview == 'loading')
             const Expanded(child: SearchLoading())
@@ -125,8 +135,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   Expanded(
                     child: Text(
                       venues.hasValue
-                          ? '${arabicNumber(venues.requireValue.total)} مكانًا يناسبك'
-                          : 'نبحث عن الأماكن…',
+                          ? context.l10n.placesForYou(
+                              (formatNumber(
+                                venues.requireValue.total,
+                                context.l10n.localeName,
+                              )).toString(),
+                            )
+                          : context.l10n.searchingForPlaces,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -148,8 +163,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'ترتيب حسب',
+                            Text(
+                              context.l10n.sortBy,
                               style: TextStyle(
                                 fontSize: 10,
                                 color: AppColors.muted,
@@ -158,8 +173,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             Text(
                               ref.watch(queryProvider).collection ==
                                       VenueCollection.mostVisited
-                                  ? 'الأكثر زيارة'
-                                  : ref.watch(queryProvider).sort.label,
+                                  ? context.l10n.mostVisited
+                                  : ref
+                                        .watch(queryProvider)
+                                        .sort
+                                        .label(context.l10n),
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -219,7 +237,7 @@ class SearchLoading extends StatelessWidget {
   const SearchLoading({super.key});
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'جاري تحميل الأماكن',
+    label: context.l10n.loadingPlaces,
     liveRegion: true,
     child: Shimmer(
       child: ExcludeSemantics(
@@ -243,8 +261,8 @@ class SearchLoading extends StatelessWidget {
             const SizedBox(height: 16),
             _block(164),
             const SizedBox(height: 16),
-            const Text(
-              'نحمّل الخيارات الأقرب إليك…',
+            Text(
+              context.l10n.loadingOptionsNearYou,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: AppColors.muted),
             ),
@@ -309,8 +327,8 @@ class SearchMessage extends StatelessWidget {
                       size: 44,
                     ),
                     if (error)
-                      Positioned(
-                        right: 18,
+                      PositionedDirectional(
+                        start: 18,
                         bottom: 6,
                         child: Container(
                           width: 26,
@@ -331,7 +349,9 @@ class SearchMessage extends StatelessWidget {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  error ? 'تعذّر تحميل الأماكن' : 'نوسّع الدائرة؟',
+                  error
+                      ? context.l10n.unableToLoadPlaces
+                      : context.l10n.widenYourSearch,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 25,
@@ -344,8 +364,8 @@ class SearchMessage extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 error
-                    ? 'تأكد من اتصالك بالإنترنت،\nثم حاول مرة أخرى.'
-                    : 'لم نجد أماكن رياضية تطابق خياراتك.\nجرّب تخفيف التصفية أو تغيير الموقع.',
+                    ? context.l10n.checkYourInternetConnectionNthenTryAgain
+                    : context.l10n.noSportsVenuesMatchYourChoicesNtry,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 15,
@@ -359,14 +379,18 @@ class SearchMessage extends StatelessWidget {
         const SizedBox(height: 16),
         FilledButton(
           onPressed: onPrimary,
-          child: Text(error ? 'إعادة المحاولة' : 'تعديل التصفية'),
+          child: Text(
+            error ? context.l10n.tryAgain : context.l10n.adjustFilters,
+          ),
         ),
         const SizedBox(height: 16),
         InformationRow(
-          title: error ? 'العودة للاكتشاف' : 'تغيير الموقع',
+          title: error
+              ? context.l10n.backToDiscover
+              : context.l10n.changeLocation,
           detail: error
-              ? 'تصفح الأماكن من الصفحة الرئيسية'
-              : 'ابحث في حي أو مدينة أخرى',
+              ? context.l10n.browsePlacesFromTheHomeScreen
+              : context.l10n.searchAnotherNeighbourhoodOrCity,
           onTap: onSecondary,
           center: true,
         ),

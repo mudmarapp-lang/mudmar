@@ -14,7 +14,7 @@ void main() {
             street: 'شارع خاص',
           ),
         ).label,
-        'الرياض، الياسمين',
+        'الرياض · الياسمين',
       );
       expect(
         const AreaAddress(city: 'الرياض', neighborhood: 'الرياض').label,

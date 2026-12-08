@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,8 +102,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             if (preferences['use_location'] == true && origin == null) {
               messages.add((
                 user: false,
-                text:
-                    'حدد موقعك من «أبغى أغيّر الموقع» عشان أبحث حولك، أو اكتب المدينة والحي.',
+                text: context.l10n.setYourLocationUsingChangeLocationSo,
               ));
             } else {
               query = reply.query(origin);
@@ -148,7 +148,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       if (mounted && generation == request) {
         setState(() {
           paging = false;
-          pageError = 'تعذر تحميل الأماكن';
+          pageError = context.l10n.unableToLoadPlaces2;
         });
       }
     }
@@ -168,15 +168,13 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       if (!mounted) return;
       if (ref.read(locationPointProvider) == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تعذر تحديد موقعك. اكتب المدينة أو الحي.'),
-          ),
+          SnackBar(content: Text(context.l10n.unableToFindYourLocationEnterA)),
         );
         return;
       }
-      await send('غيّر الموقع إلى موقعي الحالي، وامسح اسم الحي السابق');
+      await send(context.l10n.changeTheLocationToMyCurrentLocation);
     } else {
-      await send('غيّر موقع البحث إلى $value');
+      await send(context.l10n.changeTheSearchLocationTo((value).toString()));
     }
   }
 
@@ -200,11 +198,13 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             spacing: 16,
             children: [
               Text(venue.name, style: Theme.of(context).textTheme.titleLarge),
-              const Text(
-                'اختر التاريخ والوقت. السعر والتوفر حسب الفترة المختارة.',
-              ),
+              Text(context.l10n.chooseADateAndTimePriceAnd),
               if (preferences['time'] != null)
-                Text('الوقت المطلوب: ${preferences['time']} · بتوقيت الرياض'),
+                Text(
+                  context.l10n.requestedTimeRiyadhTime(
+                    (preferences['time']).toString(),
+                  ),
+                ),
               PlaceTimeBooking(
                 place: venue,
                 initialDate: DateTime.tryParse('${preferences['date']}'),
@@ -234,12 +234,12 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           spacing: 8,
           children: [
             if (!user)
-              const Row(
+              Row(
                 children: [
                   DesignAsset('ai_imgSparkles', size: 18),
                   SizedBox(width: 8),
                   Text(
-                    'مساعد مضمار',
+                    context.l10n.mudmarAssistant,
                     style: TextStyle(
                       fontSize: 11,
                       color: AppColors.brand,
@@ -281,14 +281,14 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: PageHeading(
-                  'مساعد مضمار',
-                  subtitle: 'قلّي وش يهمك، وأنا أبحث لك.',
+                  context.l10n.mudmarAssistant,
+                  subtitle: context.l10n.tellMeWhatMattersToYouAnd,
                 ),
               ),
               IconButton(
-                tooltip: 'محادثة جديدة',
+                tooltip: context.l10n.newConversation,
                 onPressed: busy || paging
                     ? null
                     : () {
@@ -315,31 +315,28 @@ class _AiScreenState extends ConsumerState<AiScreen> {
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
               children: [
                 if (messages.isEmpty) ...[
-                  const Text(
-                    'خلّنا نلقى مكانك المناسب',
+                  Text(
+                    context.l10n.letSFindYourIdealPlace,
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 14),
-                  bubble(
-                    false,
-                    'أهلًا! قلّي عن المكان اللي في بالك. ابدأ بميزانيتك، موقعك، أو أهم المرافق اللي تحتاجها، وأسألك عن اللي ناقص.',
-                  ),
+                  bubble(false, context.l10n.hiTellMeAboutThePlaceYou),
                   const SizedBox(height: 14),
-                  const Text(
-                    'تقدر تبدأ مثلًا بـ',
+                  Text(
+                    context.l10n.youCouldStartWith,
                     style: TextStyle(color: AppColors.muted),
                   ),
                   const SizedBox(height: 14),
                   for (final starter in [
-                    'نادي بالياسمين بحدود ٣٠٠ ريال شهريًا',
-                    'أهم شيء عندي مسبح وساونا',
-                    'أبغى أحجز ملعب بتاريخ ووقت محدد',
+                    context.l10n.aGymInAlYasminForAround,
+                    context.l10n.aPoolAndSaunaAreMyTop,
+                    context.l10n.iDLikeToBookACourt,
                   ]) ...[
                     reply(starter, () => send(starter)),
                     const SizedBox(height: 14),
                   ],
-                  const Text(
-                    'أو اكتب طلبك بطريقتك، ونكمّل سوا.',
+                  Text(
+                    context.l10n.orDescribeWhatYouReLookingFor,
                     style: TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
                 ],
@@ -348,7 +345,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                   const SizedBox(height: 14),
                 ],
                 if (busy || paging)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(16),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -359,19 +356,24 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                         SizedBox(width: 12),
-                        Text('أبحث وأراجع الخيارات…'),
+                        Text(context.l10n.searchingAndCheckingOptions),
                       ],
                     ),
                   ),
                 if (error != null) ...[
-                  Text(error!, semanticsLabel: 'تعذر إرسال الطلب: $error'),
+                  Text(
+                    error!,
+                    semanticsLabel: context.l10n.unableToSendRequest(
+                      (error).toString(),
+                    ),
+                  ),
                   reply(
-                    'إعادة المحاولة',
+                    context.l10n.tryAgain,
                     () => send(retryMessage!, retry: true),
                   ),
                   TextButton(
                     onPressed: () => context.push('/search'),
-                    child: const Text('البحث المباشر'),
+                    child: Text(context.l10n.directSearch),
                   ),
                 ],
                 if (query != null &&
@@ -380,18 +382,19 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                     venues.isEmpty) ...[
                   bubble(
                     false,
-                    'ما لقيت تطابقًا ضمن الشروط الحالية. تقدر تعدّل الميزانية أو الموقع أو المرافق.',
+                    context.l10n.noMatchesForYourCurrentRequirementsTry,
                   ),
                   const SizedBox(height: 14),
                   reply(
-                    'كل الأماكن',
-                    () =>
-                        send('امسح كل الشروط واعرض كل الأماكن بدون نطاق مسافة'),
+                    context.l10n.allPlaces,
+                    () => send(context.l10n.clearAllFiltersAndShowEveryPlace),
                   ),
                 ],
                 if (query != null) ...[
-                  const Text(
-                    'النتائج حسب شروطك · التوفر والأسعار النهائية عند اختيار الحجز',
+                  Text(
+                    context
+                        .l10n
+                        .resultsMatchYourPreferencesFinalAvailabilityAnd,
                     style: TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
                   const SizedBox(height: 14),
@@ -400,8 +403,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                     const SizedBox(height: 8),
                     reply(
                       venue.bookingType == 'packages'
-                          ? 'عرض الباقات'
-                          : 'اختيار التاريخ والوقت',
+                          ? context.l10n.viewPackages
+                          : context.l10n.chooseDateAndTime2,
                       () => book(venue),
                     ),
                     const SizedBox(height: 14),
@@ -409,12 +412,15 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                 ],
                 if (pageError != null) ...[
                   Text(pageError!),
-                  reply('إعادة تحميل الأماكن', more),
+                  reply(context.l10n.reloadPlaces, more),
                 ],
                 if (nextPage != null && !paging && pageError == null)
-                  const Text('مرّر لعرض المزيد', textAlign: TextAlign.center),
+                  Text(
+                    context.l10n.scrollToSeeMore,
+                    textAlign: TextAlign.center,
+                  ),
                 if (venues.length >= 2)
-                  reply('قارنهم لي', () {
+                  reply(context.l10n.compareThemForMe, () {
                     ref
                         .read(comparisonProvider.notifier)
                         .replace(venues.take(2).toList());
@@ -423,12 +429,11 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                 if (messages.isNotEmpty && !busy) ...[
                   const SizedBox(height: 10),
                   reply(
-                    'أرخص شوي',
-                    () =>
-                        send('أبغى خيارات أرخص مع الحفاظ على المرافق المطلوبة'),
+                    context.l10n.aLittleCheaper,
+                    () => send(context.l10n.iDLikeCheaperOptionsWhileKeeping),
                   ),
                   const SizedBox(height: 10),
-                  reply('أبغى أغيّر الموقع', location),
+                  reply(context.l10n.changeLocation2, location),
                 ],
               ],
             ),
@@ -452,8 +457,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                       maxLength: 2000,
                       textInputAction: TextInputAction.send,
                       onSubmitted: send,
-                      decoration: const InputDecoration(
-                        hintText: 'اكتب اللي في بالك…',
+                      decoration: InputDecoration(
+                        hintText: context.l10n.describeWhatYouHaveInMind,
                         counterText: '',
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -463,7 +468,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                     ),
                   ),
                   IconButton.filled(
-                    tooltip: 'إرسال الرسالة',
+                    tooltip: context.l10n.sendMessage,
                     onPressed: busy ? null : () => send(input.text),
                     icon: const DesignAsset('ai_imgChatSend', size: 20),
                   ),
@@ -506,14 +511,14 @@ class _LocationSheetState extends State<_LocationSheet> {
         spacing: 16,
         children: [
           Text(
-            'وين تفضّل تتمرّن؟',
+            context.l10n.whereDoYouPreferToTrain,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           TextField(
             controller: text,
             maxLength: 100,
-            decoration: const InputDecoration(
-              hintText: 'ابحث عن مدينة أو حي',
+            decoration: InputDecoration(
+              hintText: context.l10n.searchForACityOrNeighbourhood,
               prefixIcon: Icon(Icons.search),
             ),
             onSubmitted: (v) {
@@ -526,16 +531,16 @@ class _LocationSheetState extends State<_LocationSheet> {
                 Navigator.pop(context, text.text.trim());
               }
             },
-            child: const Text('البحث في هذا الموقع'),
+            child: Text(context.l10n.searchThisLocation),
           ),
           InformationRow(
-            title: 'استخدم موقعي الحالي',
-            detail: 'أماكن رياضية حولك، حسب المسافة اللي تختارها',
+            title: context.l10n.useMyCurrentLocation,
+            detail: context.l10n.sportsVenuesNearYouWithinYourChosen,
             onTap: () => Navigator.pop(context, '__current'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
+            child: Text(context.l10n.cancel),
           ),
         ],
       ),

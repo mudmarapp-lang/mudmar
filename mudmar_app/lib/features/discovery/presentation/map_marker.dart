@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../domain/venue.dart';
 
 final mapMarkerProvider = FutureProvider.autoDispose
     .family<BitmapDescriptor, (Venue, bool)>((ref, input) async {
+      final l10n = ref.watch(appLocalizationsProvider);
       final (venue, selected) = input;
       ui.Image? photo;
       if (venue.image.isNotEmpty) {
@@ -72,9 +74,13 @@ final mapMarkerProvider = FutureProvider.autoDispose
         Paint()..color = selected ? AppColors.brand : Colors.white,
       );
       final label = TextPainter(
-        textDirection: TextDirection.rtl,
+        textDirection: l10n.localeName == 'ar'
+            ? TextDirection.rtl
+            : TextDirection.ltr,
         text: TextSpan(
-          text: venue.rating == null ? '—' : arabicNumber(venue.rating!),
+          text: venue.rating == null
+              ? '—'
+              : formatNumber(venue.rating!, l10n.localeName),
           style: TextStyle(
             fontFamily: 'ThmanyahSans',
             fontSize: 12,

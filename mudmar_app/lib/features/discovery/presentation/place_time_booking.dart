@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -96,15 +97,18 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
         if (_resources.loading && _resources.items.isEmpty)
           const Center(child: CircularProgressIndicator()),
         if (_resources.failed)
-          DetailFeedback('تعذر تحميل خيارات الحجز', retry: _resources.more),
+          DetailFeedback(
+            context.l10n.unableToLoadBookingOptions,
+            retry: _resources.more,
+          ),
         if (!_resources.loading &&
             !_resources.failed &&
             _resources.items.isEmpty)
-          const DetailFeedback('لا توجد موارد متاحة للحجز'),
+          DetailFeedback(context.l10n.noResourcesAvailableToBook),
         if (_resources.items.length > 1)
           DropdownButtonFormField<String>(
             initialValue: _resource?.id,
-            decoration: const InputDecoration(labelText: 'الملعب أو المساحة'),
+            decoration: InputDecoration(labelText: context.l10n.courtOrSpace),
             items: [
               for (final resource in _resources.items)
                 DropdownMenuItem(
@@ -121,7 +125,7 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
         if (_resources.nextPage != null && !_resources.loading)
           TextButton(
             onPressed: _resources.more,
-            child: const Text('عرض المزيد من المساحات'),
+            child: Text(context.l10n.showMoreSpaces),
           ),
         if ((_resource?.durations.length ?? 0) > 1)
           Wrap(
@@ -129,7 +133,15 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
             children: [
               for (final duration in _resource!.durations)
                 ChoiceChip(
-                  label: Text('${arabicNumber(duration)} دقيقة'),
+                  label: Text(
+                    context.l10n.minutes(
+                      (formatNumber(
+                        duration,
+                        context.l10n.localeName,
+                      )).toString(),
+                      duration,
+                    ),
+                  ),
                   selected: _duration == duration,
                   onSelected: (_) => setState(() {
                     _duration = duration;
@@ -142,13 +154,13 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
           children: [
             Expanded(
               child: DetailText(
-                '${DateFormat('MMMM', 'ar').format(_date)} ${arabicNumber(_date.year)}',
+                '${DateFormat('MMMM', 'ar').format(_date)} ${formatNumber(_date.year, context.l10n.localeName)}',
                 size: 20,
                 bold: true,
               ),
             ),
             IconButton(
-              tooltip: 'اختيار التاريخ',
+              tooltip: context.l10n.selectDate,
               onPressed: () async {
                 final value = await showDatePicker(
                   context: context,
@@ -163,8 +175,8 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
                   });
                 }
               },
-              icon: const Text(
-                'تغيير',
+              icon: Text(
+                context.l10n.change,
                 style: TextStyle(fontSize: 12, color: AppColors.brand),
               ),
             ),
@@ -202,7 +214,7 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
                             size: 9,
                           ),
                           DetailText(
-                            arabicNumber(day.day),
+                            formatNumber(day.day, context.l10n.localeName),
                             bold: true,
                             size: 14,
                           ),
@@ -215,9 +227,9 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
             },
           ),
         ),
-        const DetailText('الفترات المتاحة', size: 20, bold: true),
+        DetailText(context.l10n.availableTimes, size: 20, bold: true),
         if (_resource != null && _duration == null)
-          const DetailFeedback('لا توجد مدد حجز متاحة لهذه المساحة'),
+          DetailFeedback(context.l10n.noBookingDurationsAvailableForThisSpace),
         if (_slots != null)
           ListenableBuilder(
             listenable: _slots!,
@@ -265,14 +277,19 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
                                         spacing: 3,
                                         children: [
                                           DetailText(
-                                            slot.timeLabel,
+                                            slot.timeLabel(context.l10n),
                                             size: 13,
                                             bold: true,
                                           ),
                                           DetailText(
                                             slot.available
-                                                ? '${arabicNumber(slot.price)} ر.س'
-                                                : 'محجوز',
+                                                ? context.l10n.sar2(
+                                                    (formatNumber(
+                                                      slot.price,
+                                                      context.l10n.localeName,
+                                                    )).toString(),
+                                                  )
+                                                : context.l10n.booked,
                                             size: 10,
                                             color: AppColors.muted,
                                           ),
@@ -289,22 +306,27 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
                   if (feed.loading)
                     const Center(child: CircularProgressIndicator()),
                   if (feed.failed)
-                    DetailFeedback('تعذر تحميل الفترات', retry: feed.more),
+                    DetailFeedback(
+                      context.l10n.unableToLoadAvailableTimes,
+                      retry: feed.more,
+                    ),
                   if (!feed.loading && !feed.failed && feed.items.isEmpty)
-                    const DetailFeedback(
-                      'لا توجد فترات متاحة لهذا اليوم. اختر يومًا آخر.',
+                    DetailFeedback(
+                      context.l10n.noTimesAvailableOnThisDayChoose,
                     ),
                   if (!feed.loading && !feed.failed && feed.nextPage != null)
                     TextButton(
                       onPressed: feed.more,
-                      child: const Text('عرض المزيد من الفترات'),
+                      child: Text(context.l10n.showMoreTimes),
                     ),
                 ],
               );
             },
           ),
         DetailAction(
-          _selected == null ? 'اختر التاريخ والوقت' : 'متابعة الحجز',
+          _selected == null
+              ? context.l10n.chooseDateAndTime
+              : context.l10n.continueBooking,
           primary: true,
           onTap: _selected == null
               ? null

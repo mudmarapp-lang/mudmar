@@ -10,6 +10,7 @@ import 'package:mudmar_app/features/discovery/presentation/discovery_controller.
 import 'package:mudmar_app/features/discovery/presentation/widgets/ai_sparkles.dart';
 import 'package:mudmar_app/features/discovery/presentation/widgets/catalog_refresh.dart';
 import '../../support/demo_venue_repository.dart';
+import 'package:mudmar_app/l10n/localization.dart';
 
 class RefreshRepository extends DemoVenueRepository {
   int clears = 0;
@@ -105,6 +106,9 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: Locale('ar'),
           home: Center(
             child: Stack(
               alignment: Alignment.center,
@@ -137,7 +141,12 @@ void main() {
   );
   testWidgets('shimmer respects reduced motion', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Shimmer(child: SizedBox(width: 100, height: 50))),
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('ar'),
+        home: Shimmer(child: SizedBox(width: 100, height: 50)),
+      ),
     );
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(ShaderMask), findsOneWidget);

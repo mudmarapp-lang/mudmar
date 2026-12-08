@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +17,7 @@ class LocationPermissionScreen extends ConsumerWidget {
       navigation: false,
       child: Column(
         children: [
-          const PageHeading('الأماكن القريبة منك'),
+          PageHeading(context.l10n.placesNearYou2),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 60, 24, 24),
@@ -43,8 +44,8 @@ class LocationPermissionScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        const Text(
-                          'اعثر على أماكن رياضية حولك',
+                        Text(
+                          context.l10n.findSportsVenuesAroundYou,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 24,
@@ -53,8 +54,10 @@ class LocationPermissionScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'اسمح باستخدام موقعك أثناء البحث،\nأو اختر المدينة والحي يدويًا.',
+                        Text(
+                          context
+                              .l10n
+                              .allowLocationAccessWhileSearchingNorChoose,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 15,
@@ -80,15 +83,15 @@ class LocationPermissionScreen extends ConsumerWidget {
                           },
                     child: Text(
                       location.loading
-                          ? 'جاري تحديد موقعك…'
-                          : 'السماح باستخدام الموقع',
+                          ? context.l10n.findingYourLocation
+                          : context.l10n.allowLocationAccess,
                     ),
                   ),
                   if (location.failure != null) ...[
                     Padding(
                       padding: const EdgeInsets.all(12),
                       child: Text(
-                        location.failure!.message,
+                        location.failure!.message(context.l10n),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -103,13 +106,13 @@ class LocationPermissionScreen extends ConsumerWidget {
                                   location.failure!.problem ==
                                   LocationProblem.deniedForever,
                             ),
-                        child: const Text('فتح الإعدادات'),
+                        child: Text(context.l10n.openSettings),
                       ),
                   ],
                   const SizedBox(height: 16),
                   InformationRow(
-                    title: 'البحث على الخريطة',
-                    detail: 'ابحث بالمدينة أو الحي',
+                    title: context.l10n.searchOnTheMap,
+                    detail: context.l10n.searchByCityOrNeighbourhood,
                     center: true,
                     onTap: () => context.pushReplacement('/map'),
                   ),

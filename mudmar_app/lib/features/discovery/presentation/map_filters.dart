@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -156,7 +157,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
     final result = await showDialog<(int, int?)>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('نطاق السعر'),
+        title: Text(context.l10n.priceRange),
         content: Form(
           key: form,
           child: Column(
@@ -165,25 +166,25 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
               TextFormField(
                 controller: minimum,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'من · ر.س'),
+                decoration: InputDecoration(labelText: context.l10n.fromSar),
                 validator: (value) =>
                     number(value ?? '') == null ||
                         number(value!)! < 0 ||
                         number(value)! > 1000000
-                    ? 'أدخل سعرًا صحيحًا'
+                    ? context.l10n.enterAValidPrice
                     : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: maximum,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'إلى · بلا حد'),
+                decoration: InputDecoration(labelText: context.l10n.toNoLimit),
                 validator: (value) => value!.trim().isEmpty
                     ? null
                     : number(value) == null ||
                           number(value)! < (number(minimum.text) ?? 0) ||
                           number(value)! > 1000000
-                    ? 'أدخل حدًا أعلى صحيحًا'
+                    ? context.l10n.enterAValidMaximumPrice
                     : null,
               ),
             ],
@@ -192,7 +193,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -203,7 +204,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                 ));
               }
             },
-            child: const Text('تأكيد'),
+            child: Text(context.l10n.confirm),
           ),
         ],
       ),
@@ -228,15 +229,15 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
   }
 
   List<Widget> fullPageOptions() => [
-    heading('التصفية'),
-    heading('مدة الاشتراك'),
+    heading(context.l10n.filters),
+    heading(context.l10n.membershipDuration),
     choices([
       for (final entry in {
-        30: 'شهر',
-        90: '٣ أشهر',
-        365: 'سنة',
-        7: 'أسبوع',
-        1: 'يوم',
+        30: context.l10n.month,
+        90: context.l10n.months,
+        365: context.l10n.year,
+        7: context.l10n.week,
+        1: context.l10n.day,
       }.entries)
         (
           entry.value,
@@ -249,20 +250,28 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
           ),
         ),
     ]),
-    heading('السعر الشهري'),
+    heading(context.l10n.monthlyPrice),
     InformationRow(
-      title:
-          '${arabicNumber(filters.minPrice ?? 0)} — ${filters.maxPrice == null ? 'بلا حد' : arabicNumber(filters.maxPrice!)} ر.س',
-      detail: 'الحد الأدنى — الحد الأعلى',
+      title: context.l10n.sar3(
+        (formatNumber(
+          filters.minPrice ?? 0,
+          context.l10n.localeName,
+        )).toString(),
+        (filters.maxPrice == null
+                ? context.l10n.noLimit
+                : formatNumber(filters.maxPrice!, context.l10n.localeName))
+            .toString(),
+      ),
+      detail: context.l10n.minimumMaximum,
       onTap: editPrice,
     ),
-    heading('القسم'),
+    heading(context.l10n.section),
     choices([
       for (final entry in <String?, String>{
-        null: 'الكل',
-        'men': 'للرجال فقط',
-        'women': 'للنساء فقط',
-        'both': 'للرجال والنساء',
+        null: context.l10n.all,
+        'men': context.l10n.menOnly,
+        'women': context.l10n.womenOnly,
+        'both': context.l10n.menAndWomen,
       }.entries)
         (
           entry.value,
@@ -275,11 +284,15 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
           ),
         ),
     ], columns: 2),
-    heading('التقييم'),
+    heading(context.l10n.rating),
     choices([
       for (final value in <double?>[null, 4, 4.5])
         (
-          value == null ? 'الكل' : '${arabicNumber(value)} وأكثر',
+          value == null
+              ? context.l10n.all
+              : context.l10n.andAbove(
+                  (formatNumber(value, context.l10n.localeName)).toString(),
+                ),
           filters.minRating == value,
           () => change(
             filters.copyWith(minRating: value, clearRating: value == null),
@@ -287,17 +300,19 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
         ),
     ]),
     toggle(
-      'مفتوح ٢٤ ساعة',
+      context.l10n.openHours,
       filters.open24Hours,
       (value) => change(filters.copyWith(open24Hours: value)),
     ),
     const SizedBox(height: 16),
     if (widget.fixedRadius)
-      const Text('نطاق البحث · ٧ كم')
+      Text(context.l10n.searchRadiusKm)
     else
       InformationRow(
-        title: 'نطاق البحث',
-        detail: '${arabicNumber(draft.radius)} كم من موقعك المحدد',
+        title: context.l10n.searchRadius,
+        detail: context.l10n.kmFromYourSelectedLocation(
+          (formatNumber(draft.radius, context.l10n.localeName)).toString(),
+        ),
         onTap: () async {
           final value = await showRadiusPicker(context, draft.radius);
           if (mounted && value != null) {
@@ -326,18 +341,20 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
           children: [
             Expanded(
               child: Text(
-                widget.fullPage ? 'خصّص بحثك' : 'تصفية',
+                widget.fullPage
+                    ? context.l10n.refineYourSearch
+                    : context.l10n.filter,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
             TextButton(
               onPressed: () =>
                   setState(() => draft = const VenueQuery(radius: 10)),
-              child: const Text('مسح الكل'),
+              child: Text(context.l10n.clearAll),
             ),
             if (!widget.fullPage)
               IconButton(
-                tooltip: 'عرض التصفية بصفحة كاملة',
+                tooltip: context.l10n.showFiltersInFullScreen,
                 icon: const Icon(Icons.open_in_full, size: 18),
                 onPressed: () async {
                   final result = await Navigator.of(context).push<VenueQuery>(
@@ -359,7 +376,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                 },
               ),
             IconButton(
-              tooltip: 'إغلاق التصفية',
+              tooltip: context.l10n.closeFilters,
               onPressed: () =>
                   context.canPop() ? context.pop() : context.go('/map'),
               icon: const Icon(Icons.close),
@@ -373,7 +390,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
           children: widget.fullPage
               ? fullPageOptions()
               : [
-                  heading('الميزات والخدمات'),
+                  heading(context.l10n.amenitiesAndServices),
                   ref
                       .watch(amenitiesProvider)
                       .when(
@@ -382,16 +399,16 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                         error: (_, _) => Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('تعذّر تحميل الميزات والخدمات'),
+                            Text(context.l10n.unableToLoadAmenitiesAndServices),
                             TextButton(
                               onPressed: () =>
                                   ref.invalidate(amenitiesProvider),
-                              child: const Text('إعادة المحاولة'),
+                              child: Text(context.l10n.tryAgain),
                             ),
                           ],
                         ),
                         data: (amenities) => amenities.isEmpty
-                            ? const Text('لا توجد ميزات وخدمات متاحة حاليًا')
+                            ? Text(context.l10n.noAmenitiesOrServicesAvailable)
                             : choices([
                                 for (final amenity in amenities)
                                   (
@@ -409,13 +426,13 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                                   ),
                               ]),
                       ),
-                  heading('جميع الأقسام'),
+                  heading(context.l10n.allSections),
                   choices([
                     for (final entry in <String?, String>{
-                      null: 'جميع الأقسام',
-                      'men': 'للرجال فقط',
-                      'women': 'للنساء فقط',
-                      'both': 'للرجال والنساء',
+                      null: context.l10n.allSections,
+                      'men': context.l10n.menOnly,
+                      'women': context.l10n.womenOnly,
+                      'both': context.l10n.menAndWomen,
                     }.entries)
                       (
                         entry.value,
@@ -429,16 +446,18 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                       ),
                   ], columns: 2),
                   toggle(
-                    'مفتوح الآن',
+                    context.l10n.openNow,
                     draft.openNow,
                     (value) =>
                         setState(() => draft = draft.copyWith(openNow: value)),
                   ),
-                  heading('التقييم'),
+                  heading(context.l10n.rating),
                   choices([
                     for (final rating in <double?>[null, 3, 4, 4.5, 5])
                       (
-                        rating == null ? 'الكل' : '${arabicNumber(rating)}+ ☆',
+                        rating == null
+                            ? context.l10n.all
+                            : '${formatNumber(rating, context.l10n.localeName)}+ ☆',
                         filters.minRating == rating,
                         () => change(
                           filters.copyWith(
@@ -448,7 +467,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                         ),
                       ),
                   ], columns: 5),
-                  heading('نطاق السعر'),
+                  heading(context.l10n.priceRange),
                   RangeSlider(
                     values: RangeValues(
                       (filters.minPrice ?? 0).clamp(0, 5000).toDouble(),
@@ -458,10 +477,16 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                     max: 5000,
                     divisions: 100,
                     labels: RangeLabels(
-                      arabicNumber(filters.minPrice ?? 0),
+                      formatNumber(
+                        filters.minPrice ?? 0,
+                        context.l10n.localeName,
+                      ),
                       filters.maxPrice == null
-                          ? 'بلا حد'
-                          : arabicNumber(filters.maxPrice!),
+                          ? context.l10n.noLimit
+                          : formatNumber(
+                              filters.maxPrice!,
+                              context.l10n.localeName,
+                            ),
                     ),
                     onChanged: (value) => change(
                       VenueFilters(
@@ -481,25 +506,40 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                       children: [
                         Expanded(
                           child: Text(
-                            'من · ${arabicNumber(filters.minPrice ?? 0)} ر.س',
+                            context.l10n.fromSar2(
+                              (formatNumber(
+                                filters.minPrice ?? 0,
+                                context.l10n.localeName,
+                              )).toString(),
+                            ),
                           ),
                         ),
                         Expanded(
                           child: Text(
-                            'إلى · ${filters.maxPrice == null ? 'بلا حد' : '${arabicNumber(filters.maxPrice!)} ر.س'}',
+                            context.l10n.to(
+                              (filters.maxPrice == null
+                                      ? context.l10n.noLimit
+                                      : context.l10n.sar2(
+                                          (formatNumber(
+                                            filters.maxPrice!,
+                                            context.l10n.localeName,
+                                          )).toString(),
+                                        ))
+                                  .toString(),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  heading('مدة الاشتراك'),
+                  heading(context.l10n.membershipDuration),
                   choices([
                     for (final entry in {
-                      1: 'يوم',
-                      7: 'أسبوع',
-                      30: 'شهر',
-                      90: '٣ أشهر',
-                      365: 'سنة',
+                      1: context.l10n.day,
+                      7: context.l10n.week,
+                      30: context.l10n.month,
+                      90: context.l10n.months,
+                      365: context.l10n.year,
                     }.entries)
                       (
                         entry.value,
@@ -512,9 +552,9 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                         ),
                       ),
                   ], columns: 5),
-                  heading('نطاق البحث'),
+                  heading(context.l10n.searchRadius),
                   if (widget.fixedRadius)
-                    const Text('٧ كم')
+                    Text(context.l10n.km3)
                   else
                     RadiusSlider(
                       value: draft.radius.clamp(1, 30).toDouble(),
@@ -522,7 +562,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                           setState(() => draft = draft.copyWith(radius: value)),
                     ),
                   toggle(
-                    'مفتوح ٢٤ ساعة',
+                    context.l10n.openHours,
                     filters.open24Hours,
                     (value) => change(filters.copyWith(open24Hours: value)),
                   ),
@@ -540,7 +580,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
               }
               context.canPop() ? context.pop(draft) : context.go('/map');
             },
-            child: const Text('عرض النتائج'),
+            child: Text(context.l10n.showResults),
           ),
         ),
       ),
@@ -552,7 +592,7 @@ class AmenityShimmer extends StatelessWidget {
   const AmenityShimmer({super.key});
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'جاري تحميل الميزات والخدمات',
+    label: context.l10n.loadingAmenitiesAndServices,
     child: Shimmer(
       child: LayoutBuilder(
         builder: (_, constraints) => Wrap(

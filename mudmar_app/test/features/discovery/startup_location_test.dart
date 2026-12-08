@@ -8,6 +8,9 @@ import 'package:mudmar_app/core/location/address_service.dart';
 import 'package:mudmar_app/core/location/location_service.dart';
 import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
 import '../../support/demo_venue_repository.dart';
+import 'package:mudmar_app/l10n/localization.dart';
+
+final testL10n = lookupAppLocalizations(const Locale('ar'));
 
 class StartupGps implements LocationService {
   int calls = 0;
@@ -61,8 +64,11 @@ void main() {
       final container = await launch(tester, gps);
       await tester.pump(const Duration(milliseconds: 100));
       expect(gps.calls, 1);
-      expect(container.read(locationProvider).label, 'الرياض، الياسمين');
-      expect(find.text('الرياض، الياسمين'), findsOneWidget);
+      expect(
+        container.read(locationProvider).label(testL10n),
+        'الرياض · الياسمين',
+      );
+      expect(find.text('الرياض · الياسمين'), findsOneWidget);
       expect(find.text('حدد موقعك'), findsNothing);
       container.read(routerProvider).push('/search');
       await tester.pump(const Duration(milliseconds: 400));
@@ -124,7 +130,7 @@ void main() {
         );
     gps.pending!.complete(const GeoPoint(24.8, 46.6));
     await tester.pump();
-    expect(container.read(locationProvider).label, 'الدمام');
+    expect(container.read(locationProvider).label(testL10n), 'الدمام');
     expect(container.read(locationPointProvider)?.latitude, 26.4);
   });
 }

@@ -129,6 +129,8 @@ return [
         ],
     ],
     'fields' => [
+        'name_en' => 'الاسم بالإنجليزية',
+        'description_en' => 'الوصف بالإنجليزية',
         'section' => 'القسم',
         'is_recommended' => 'يستحق التجربة',
         'visit_count' => 'عدد الزيارات',

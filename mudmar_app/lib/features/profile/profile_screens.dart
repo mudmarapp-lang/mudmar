@@ -1,3 +1,5 @@
+import '../discovery/domain/venue.dart';
+import '../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,16 +27,16 @@ class ProfileScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('سجّل الدخول للوصول إلى حسابك'),
+              Text(context.l10n.signInToAccessYourAccount),
               TextButton(
                 onPressed: () =>
                     requireAuth(context, () => ref.invalidate(profileProvider)),
-                child: const Text('تسجيل الدخول'),
+                child: Text(context.l10n.signIn),
               ),
               if (auth.hasError)
                 TextButton(
                   onPressed: () => ref.invalidate(authProvider),
-                  child: const Text('إعادة المحاولة'),
+                  child: Text(context.l10n.tryAgain),
                 ),
             ],
           ),
@@ -54,7 +56,7 @@ class ProfileScreen extends ConsumerWidget {
               Text('$error'),
               TextButton(
                 onPressed: () => ref.invalidate(profileProvider),
-                child: const Text('إعادة المحاولة'),
+                child: Text(context.l10n.tryAgain),
               ),
             ],
           ),
@@ -129,8 +131,8 @@ class _OverviewState extends ConsumerState<_Overview> {
         )
         .join(' ');
     return ProfilePage(
-      title: 'حسابي',
-      subtitle: 'كل ما يخص رحلتك الرياضية',
+      title: context.l10n.myAccount,
+      subtitle: context.l10n.everythingForYourSportingJourney,
       navigation: true,
       children: [
         Material(
@@ -184,15 +186,15 @@ class _OverviewState extends ConsumerState<_Overview> {
                         Text(
                           user['email'] as String,
                           textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.right,
+                          textAlign: TextAlign.start,
                           style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xBFFFFFFF),
                           ),
                         ),
                         const SizedBox(height: 16),
-                        const Text(
-                          'تعديل الملف الشخصي',
+                        Text(
+                          context.l10n.editProfile,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -212,8 +214,14 @@ class _OverviewState extends ConsumerState<_Overview> {
           children: [
             Expanded(
               child: _Shortcut(
-                'المفضلة',
-                '${widget.data['favorites_count']} مكان محفوظ',
+                context.l10n.favourites,
+                context.l10n.savedPlaces(
+                  formatNumber(
+                    widget.data['favorites_count'] as num? ?? 0,
+                    context.l10n.localeName,
+                  ),
+                  (widget.data['favorites_count'] as num? ?? 0),
+                ),
                 'Heart',
                 () async {
                   await context.push('/profile/favorites');
@@ -224,8 +232,14 @@ class _OverviewState extends ConsumerState<_Overview> {
             const SizedBox(width: 10),
             Expanded(
               child: _Shortcut(
-                'حجوزاتي',
-                '${widget.data['bookings_count']} حجز',
+                context.l10n.myBookings,
+                context.l10n.bookings(
+                  formatNumber(
+                    widget.data['bookings_count'] as num? ?? 0,
+                    context.l10n.localeName,
+                  ),
+                  (widget.data['bookings_count'] as num? ?? 0),
+                ),
                 'Dumbbell',
                 () => context.push('/profile/bookings'),
               ),
@@ -233,20 +247,32 @@ class _OverviewState extends ConsumerState<_Overview> {
           ],
         ),
         const SizedBox(height: 14),
-        const Text(
-          'الإعدادات',
+        Text(
+          context.l10n.settings,
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         for (final item in [
           (
-            'الإشعارات',
-            'البريد الإلكتروني وداخل التطبيق',
+            context.l10n.notifications,
+            context.l10n.emailAndInApp,
             'Bell',
             'notifications',
           ),
-          ('اللغة', 'العربية', 'Globe', 'language'),
-          ('الأمان', 'تغيير كلمة المرور', 'ShieldCheck', 'security'),
+          (
+            context.l10n.language,
+            ref.watch(localeProvider).languageCode == 'en'
+                ? 'English'
+                : 'العربية',
+            'Globe',
+            'language',
+          ),
+          (
+            context.l10n.security,
+            context.l10n.changePassword,
+            'ShieldCheck',
+            'security',
+          ),
         ]) ...[
           ProfileRow(
             title: item.$1,
@@ -258,8 +284,8 @@ class _OverviewState extends ConsumerState<_Overview> {
         ],
         const SizedBox(height: 6),
         ProfileRow(
-          title: busy ? 'جارٍ تسجيل الخروج…' : 'تسجيل الخروج',
-          detail: 'الخروج من حسابك على هذا الجهاز',
+          title: busy ? context.l10n.signingOut : context.l10n.signOut,
+          detail: context.l10n.signOutOfYourAccountOnThis,
           icon: 'LogOut',
           onTap: busy
               ? null
@@ -275,7 +301,7 @@ class _OverviewState extends ConsumerState<_Overview> {
                     if (mounted) {
                       setState(() {
                         busy = false;
-                        error = 'تعذر تسجيل الخروج. حاول مجددًا.';
+                        error = context.l10n.unableToSignOutPleaseTryAgain2;
                       });
                     }
                   }
@@ -427,8 +453,8 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
 
   @override
   Widget build(BuildContext context) => ProfilePage(
-    title: 'معلوماتك الشخصية',
-    subtitle: 'خلّ بياناتك دائمًا محدّثة',
+    title: context.l10n.personalInformation,
+    subtitle: context.l10n.keepYourDetailsUpToDate,
     children: [
       Form(
         key: form,
@@ -441,19 +467,19 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               children: [
                 Expanded(
                   child: _Field(
-                    'الاسم الأول',
+                    context.l10n.firstName,
                     first,
                     validator: (v) => v == null || v.trim().isEmpty
-                        ? 'أدخل الاسم الأول'
+                        ? context.l10n.enterYourFirstName
                         : null,
                   ),
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: _Field('اسم العائلة', last)),
+                Expanded(child: _Field(context.l10n.lastName, last)),
               ],
             ),
             _Field(
-              'رقم الجوال',
+              context.l10n.mobileNumber,
               phone,
               hint: '+966 5X XXX XXXX',
               keyboard: TextInputType.phone,
@@ -461,13 +487,13 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   v != null &&
                       v.trim().isNotEmpty &&
                       !RegExp(r'^\+9665[0-9]{8}$').hasMatch(v.trim())
-                  ? 'أدخل رقمًا بصيغة +9665XXXXXXXX'
+                  ? context.l10n.enterANumberInTheFormatXxxxxxxx
                   : null,
             ),
             ProfileRow(
-              title: 'البريد الإلكتروني',
+              title: context.l10n.emailAddress,
               detail:
-                  '${widget.user['email']}${widget.user['email_verified_at'] != null ? ' · تم التحقق' : ''}',
+                  '${widget.user['email']}${widget.user['email_verified_at'] != null ? context.l10n.verifiedSuffix : ''}',
               icon: 'EmailShield',
               trailing: const SizedBox.shrink(),
             ),
@@ -511,7 +537,9 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                         }
                       }
                     },
-              child: Text(busy ? 'جارٍ الحفظ…' : 'حفظ التغييرات'),
+              child: Text(
+                busy ? context.l10n.saving : context.l10n.saveChanges,
+              ),
             ),
           ],
         ),
@@ -543,8 +571,8 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
 
   @override
   Widget build(BuildContext context) => ProfilePage(
-    title: 'الأمان',
-    subtitle: 'كلمة مرور جديدة لحسابك',
+    title: context.l10n.security,
+    subtitle: context.l10n.aNewPasswordForYourAccount,
     children: [
       Form(
         key: form,
@@ -552,38 +580,39 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
           children: [
-            const _Notice(
-              'اختر كلمة مرور قوية',
-              'بعد التغيير، سجّل دخولك مجددًا بكلمة المرور الجديدة.',
+            _Notice(
+              context.l10n.chooseAStrongPassword,
+              context.l10n.afterChangingYourPasswordSignInAgain,
             ),
             _Field(
-              'كلمة المرور الحالية',
+              context.l10n.currentPassword,
               current,
               secret: true,
-              validator: (v) =>
-                  v == null || v.isEmpty ? 'أدخل كلمة المرور الحالية' : null,
+              validator: (v) => v == null || v.isEmpty
+                  ? context.l10n.enterYourCurrentPassword
+                  : null,
             ),
             _Field(
-              'كلمة المرور الجديدة',
+              context.l10n.newPassword,
               password,
               secret: true,
-              hint: '١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا',
+              hint: context.l10n.charactersWithUppercaseAndLowercaseLettersAnd,
               validator: (v) =>
                   v == null ||
                       v.length < 12 ||
                       !RegExp(r'[a-z]').hasMatch(v) ||
                       !RegExp(r'[A-Z]').hasMatch(v) ||
                       !RegExp(r'[0-9]').hasMatch(v)
-                  ? 'استخدم ١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا'
+                  ? context.l10n.useCharactersWithUppercaseAndLowercaseLetters
                   : null,
             ),
             _Field(
-              'تأكيد كلمة المرور',
+              context.l10n.confirmPassword,
               confirm,
               secret: true,
-              hint: 'أعد إدخال كلمة المرور الجديدة',
+              hint: context.l10n.reEnterTheNewPassword,
               validator: (v) =>
-                  v != password.text ? 'كلمتا المرور غير متطابقتين' : null,
+                  v != password.text ? context.l10n.passwordsDoNotMatch : null,
             ),
             if (error != null) _Error(error!),
             FilledButton(
@@ -612,7 +641,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
                           context.go('/profile');
                           _saved(
                             context,
-                            'تم تغيير كلمة المرور. سجّل الدخول مجددًا.',
+                            context.l10n.passwordChangedPleaseSignInAgain,
                           );
                         }
                       } catch (e) {
@@ -624,7 +653,9 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
                         }
                       }
                     },
-              child: Text(busy ? 'جارٍ الحفظ…' : 'حفظ كلمة المرور'),
+              child: Text(
+                busy ? context.l10n.saving : context.l10n.savePassword,
+              ),
             ),
           ],
         ),
@@ -703,24 +734,27 @@ class _NotificationFormState extends ConsumerState<_NotificationForm> {
   );
   @override
   Widget build(BuildContext context) => ProfilePage(
-    title: 'الإشعارات',
-    subtitle: 'اختر كيف تصلك تحديثاتك',
+    title: context.l10n.notifications,
+    subtitle: context.l10n.chooseHowYouReceiveUpdates,
     children: [
       toggle(
-        'البريد الإلكتروني',
-        'الطلبات والاشتراكات',
+        context.l10n.emailAddress,
+        context.l10n.ordersAndMemberships,
         email,
         (v) => setState(() => email = v),
       ),
       const SizedBox(height: 14),
       toggle(
-        'داخل التطبيق',
-        'كل جديد يخص حسابك',
+        context.l10n.inApp,
+        context.l10n.updatesAboutYourAccount,
         app,
         (v) => setState(() => app = v),
       ),
       const SizedBox(height: 14),
-      const _Notice('أنت المتحكّم', 'يمكنك تعديل هذه الخيارات في أي وقت.'),
+      _Notice(
+        context.l10n.youReInControl,
+        context.l10n.youCanChangeThesePreferencesAtAny,
+      ),
       const SizedBox(height: 14),
       if (error != null) _Error(error!),
       FilledButton(
@@ -756,41 +790,91 @@ class _NotificationFormState extends ConsumerState<_NotificationForm> {
                   }
                 }
               },
-        child: Text(busy ? 'جارٍ الحفظ…' : 'حفظ التفضيلات'),
+        child: Text(busy ? context.l10n.saving : context.l10n.savePreferences),
       ),
     ],
   );
 }
 
-class _LanguageScreen extends StatelessWidget {
+class _LanguageScreen extends ConsumerStatefulWidget {
   const _LanguageScreen();
   @override
-  Widget build(BuildContext context) => ProfilePage(
-    title: 'لغة التطبيق',
-    subtitle: 'اختر اللغة اللي تناسبك',
-    children: [
-      const ProfileRow(
-        title: 'العربية',
-        detail: 'اللغة الحالية',
-        icon: 'Check',
-      ),
-      const SizedBox(height: 14),
-      ProfileRow(
-        title: 'English',
-        detail: 'الإنجليزية · قريبًا',
-        icon: 'LanguageGlobe',
-        onTap: () => _saved(context, 'النسخة الإنجليزية غير متاحة حاليًا.'),
-      ),
-      const SizedBox(height: 14),
-      FilledButton(
-        onPressed: () {
-          context.pop();
-          _saved(context, 'لغة التطبيق هي العربية');
-        },
-        child: const Text('حفظ اللغة'),
-      ),
-    ],
-  );
+  ConsumerState<_LanguageScreen> createState() => _LanguageScreenState();
+}
+
+class _LanguageScreenState extends ConsumerState<_LanguageScreen> {
+  String? _selection;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = ref.watch(localeProvider).languageCode;
+    final selected = _selection ?? current;
+    return ProfilePage(
+      title: context.l10n.appLanguage,
+      subtitle: context.l10n.chooseYourPreferredLanguage,
+      children: [
+        RadioGroup<String>(
+          groupValue: selected,
+          onChanged: (value) {
+            if (!_saving) setState(() => _selection = value);
+          },
+          child: Column(
+            children: [
+              RadioListTile<String>(
+                value: 'ar',
+                title: const Text('العربية'),
+                subtitle: current == 'ar'
+                    ? Text(context.l10n.currentLanguage)
+                    : null,
+              ),
+              RadioListTile<String>(
+                value: 'en',
+                title: const Text('English'),
+                subtitle: current == 'en'
+                    ? Text(context.l10n.currentLanguage)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+        if (_error != null)
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        const SizedBox(height: 14),
+        FilledButton(
+          onPressed: _saving
+              ? null
+              : () async {
+                  setState(() {
+                    _saving = true;
+                    _error = null;
+                  });
+                  try {
+                    await ref
+                        .read(localeProvider.notifier)
+                        .setLanguage(selected);
+                    if (!context.mounted) return;
+                    context.pop();
+                  } catch (_) {
+                    if (mounted) {
+                      setState(() {
+                        _saving = false;
+                        _error = context.l10n.unableToSaveChanges;
+                      });
+                    }
+                  }
+                },
+          child: Text(
+            _saving ? context.l10n.saving : context.l10n.saveLanguage,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _Field extends StatelessWidget {
@@ -831,7 +915,7 @@ class _Field extends StatelessWidget {
             textDirection: keyboard == TextInputType.phone
                 ? TextDirection.ltr
                 : null,
-            textAlign: TextAlign.right,
+            textAlign: TextAlign.start,
             obscureText: secret,
             enableSuggestions: !secret,
             autocorrect: !secret,
@@ -905,5 +989,6 @@ class _Error extends StatelessWidget {
   );
 }
 
-void _saved(BuildContext context, [String text = 'تم حفظ التغييرات']) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+void _saved(BuildContext context, [String? text]) => ScaffoldMessenger.of(
+  context,
+).showSnackBar(SnackBar(content: Text(text ?? context.l10n.changesSaved)));

@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,7 +41,7 @@ Future<void> openMembershipLink(BuildContext context, Uri uri) async {
   } catch (_) {}
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تعذر فتح الرابط. حاول مرة أخرى.')),
+      SnackBar(content: Text(context.l10n.unableToOpenTheLinkPleaseTry)),
     );
   }
 }
@@ -56,13 +57,15 @@ Widget contactMembership(BuildContext context, Membership booking) {
         : () => openMembershipLink(
             context,
             Uri.https('wa.me', '/$phone', {
-              'text': 'مرحبًا، أود متابعة طلب الاشتراك ${booking.reference}',
+              'text': context.l10n.helloIDLikeToFollowUp(
+                (booking.reference).toString(),
+              ),
             }),
           ),
     child: Text(
       phone.isEmpty
-          ? 'واتساب غير متاح لهذا المكان'
-          : 'تواصل مع المكان عبر واتساب',
+          ? context.l10n.whatsappIsUnavailableForThisVenue
+          : context.l10n.contactTheVenueOnWhatsapp,
     ),
   );
 }
@@ -157,10 +160,10 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
       child: Column(
         children: [
           PageHeading(
-            'حجوزاتي',
+            context.l10n.myBookings,
             subtitle: empty
-                ? 'بدايتك الرياضية تستحق اختيارًا مناسبًا'
-                : 'رحلتك الرياضية، في مكان واحد',
+                ? context.l10n.yourFitnessJourneyDeservesTheRightStart
+                : context.l10n.yourFitnessJourneyInOnePlace,
             bottomPadding: 14,
           ),
           Expanded(
@@ -178,10 +181,10 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                         spacing: 8,
                         children: [
                           for (final tab in {
-                            'all': 'الكل',
-                            'active': 'نشط',
-                            'pending': 'بانتظار التأكيد',
-                            'expired': 'منتهي',
+                            'all': context.l10n.all,
+                            'active': context.l10n.active,
+                            'pending': context.l10n.awaitingConfirmation,
+                            'expired': context.l10n.expired,
                           }.entries)
                             Expanded(
                               child: Semantics(
@@ -227,7 +230,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                   if (error != null)
                     TextButton(
                       onPressed: load,
-                      child: Text('$error · إعادة المحاولة'),
+                      child: Text(context.l10n.tryAgain2((error).toString())),
                     ),
                   if (empty) ...[
                     const SizedBox(height: 50),
@@ -248,15 +251,15 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const DetailText(
-                            'اشتراكك الأول ينتظرك',
+                          DetailText(
+                            context.l10n.yourFirstMembershipAwaits,
                             size: 24,
                             bold: true,
                             align: TextAlign.center,
                           ),
                           const SizedBox(height: 12),
-                          const DetailText(
-                            'اختر المكان والباقة المناسبة،\nوستجد تفاصيل اشتراكك هنا.',
+                          DetailText(
+                            context.l10n.chooseTheRightPlaceAndPackageNyour,
                             size: 14,
                             color: AppColors.muted,
                             align: TextAlign.center,
@@ -266,19 +269,19 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                     ),
                     const SizedBox(height: 16),
                     MembershipAction(
-                      'اكتشف الأماكن',
+                      context.l10n.discoverPlaces,
                       onTap: () => context.go('/'),
                     ),
                   ],
                   if (!busy && error == null && rows.isEmpty && !empty)
-                    const MembershipNotice(
-                      'لا توجد اشتراكات بهذه الحالة',
-                      'اختر حالة أخرى لعرض طلباتك.',
+                    MembershipNotice(
+                      context.l10n.noMembershipsWithThisStatus,
+                      context.l10n.chooseAnotherStatusToViewYourRequests,
                     ),
                   if (!busy && error == null && next != null && rows.isNotEmpty)
                     TextButton(
                       onPressed: load,
-                      child: const Text('تحميل المزيد'),
+                      child: Text(context.l10n.loadMore),
                     ),
                 ],
               ),
@@ -322,8 +325,8 @@ class _MembershipCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 16,
+                  PositionedDirectional(
+                    end: 16,
                     top: 12,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -335,19 +338,19 @@ class _MembershipCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: DetailText(
-                        booking.status,
+                        booking.status(context.l10n),
                         size: 11,
                         bold: true,
                         color: AppColors.brand,
                       ),
                     ),
                   ),
-                  Positioned(
-                    right: 16,
-                    left: 16,
+                  PositionedDirectional(
+                    start: 16,
+                    end: 16,
                     bottom: 12,
                     child: DetailText(
-                      booking.name,
+                      booking.name(context.l10n),
                       size: 18,
                       bold: true,
                       color: Colors.white,
@@ -364,19 +367,29 @@ class _MembershipCard extends StatelessWidget {
               children: [
                 if (booking.isSlot) ...[
                   DetailText(
-                    '${booking.status} · حجز موعد',
+                    context.l10n.timedBooking(
+                      (booking.status(context.l10n)).toString(),
+                    ),
                     size: 11,
                     color: AppColors.brand,
                   ),
-                  DetailText(booking.name, bold: true, size: 18),
+                  DetailText(booking.name(context.l10n), bold: true, size: 18),
                 ],
-                DetailText(booking.packageName, size: 13, bold: true),
-                DetailText(booking.dates, size: 11, color: AppColors.muted),
+                DetailText(
+                  booking.packageName(context.l10n),
+                  size: 13,
+                  bold: true,
+                ),
+                DetailText(
+                  booking.dates(context.l10n),
+                  size: 11,
+                  color: AppColors.muted,
+                ),
                 Row(
                   children: [
                     Expanded(
                       child: DetailText(
-                        booking.price,
+                        booking.price(context.l10n),
                         size: 18,
                         bold: true,
                         color: AppColors.brand,
@@ -384,12 +397,12 @@ class _MembershipCard extends StatelessWidget {
                     ),
                     DetailText(
                       booking.isSlot
-                          ? 'عرض تفاصيل الحجز'
+                          ? context.l10n.viewBookingDetails
                           : booking.active
-                          ? 'عرض بطاقة الدخول'
+                          ? context.l10n.viewEntryPass
                           : booking.expired
-                          ? 'استعرض الباقات'
-                          : 'متابعة الطلب',
+                          ? context.l10n.browsePackages
+                          : context.l10n.trackRequest,
                       size: 12,
                       bold: true,
                       color: AppColors.brand,
@@ -425,12 +438,12 @@ class MembershipScreen extends ConsumerWidget {
         child: Center(child: CircularProgressIndicator()),
       ),
       error: (e, _) => MembershipPage(
-        title: access ? 'بطاقة الدخول' : 'تفاصيل الطلب',
-        subtitle: 'تعذر تحميل البيانات',
+        title: access ? context.l10n.entryPass : context.l10n.requestDetails,
+        subtitle: context.l10n.unableToLoadData,
         children: [
           Text('$e'),
           MembershipAction(
-            'إعادة المحاولة',
+            context.l10n.tryAgain,
             onTap: () {
               ref.invalidate(membershipProvider(id));
               ref.invalidate(accessProvider(id));
@@ -449,8 +462,8 @@ class _Submitted extends StatelessWidget {
   final Membership booking;
   @override
   Widget build(BuildContext context) => MembershipPage(
-    title: 'تم إرسال طلبك',
-    subtitle: 'خطوتك الأولى وصلت للنادي',
+    title: context.l10n.yourRequestHasBeenSent,
+    subtitle: context.l10n.yourFirstStepHasReachedTheClub,
     children: [
       MembershipBox(
         soft: true,
@@ -469,16 +482,16 @@ class _Submitted extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            const DetailText(
-              'بانتظار تأكيد المكان',
+            DetailText(
+              context.l10n.awaitingVenueConfirmation,
               size: 23,
               bold: true,
               color: AppColors.brand,
               align: TextAlign.center,
             ),
             const SizedBox(height: 7),
-            const DetailText(
-              'الطلب مُرسل، والاشتراك لم يتفعّل بعد.',
+            DetailText(
+              context.l10n.yourRequestHasBeenSentYourMembership,
               size: 12,
               color: AppColors.muted,
               align: TextAlign.center,
@@ -487,9 +500,9 @@ class _Submitted extends StatelessWidget {
         ),
       ),
       MembershipSummary(
-        name: booking.name,
-        detail: booking.packageName,
-        meta: booking.duration,
+        name: booking.name(context.l10n),
+        detail: booking.packageName(context.l10n),
+        meta: booking.duration(context.l10n),
         photo: booking.photo,
       ),
       MembershipBox(
@@ -499,9 +512,9 @@ class _Submitted extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: DetailText(
-                    'رقم الطلب',
+                    context.l10n.requestNumber,
                     size: 13,
                     color: AppColors.muted,
                   ),
@@ -519,14 +532,16 @@ class _Submitted extends StatelessWidget {
               ],
             ),
             DetailText(
-              'طريقة التأكيد: ${booking.method}',
+              context.l10n.confirmationMethod(
+                (booking.method(context.l10n)).toString(),
+              ),
               size: 13,
               bold: true,
             ),
             DetailText(
-              booking.method == 'واتساب'
-                  ? 'أكمل التأكيد مع المكان، ثم تابع حالة الطلب من حجوزاتي.'
-                  : 'انتظر تأكيد المكان قبل الزيارة، وأكمل الدفع عند الوصول.',
+              booking.json['confirmation_method'] == 'whatsapp'
+                  ? context.l10n.completeConfirmationWithTheVenueThenTrack
+                  : context.l10n.waitForVenueConfirmationBeforeVisitingAnd,
               size: 13,
               color: AppColors.muted,
             ),
@@ -534,14 +549,14 @@ class _Submitted extends StatelessWidget {
         ),
       ),
       MembershipAction(
-        'متابعة حالة الطلب',
+        context.l10n.trackRequestStatus,
         onTap: () => context.replace('/memberships/${booking.id}'),
       ),
-      if (booking.method == 'واتساب')
+      if (booking.json['confirmation_method'] == 'whatsapp')
         contactMembership(context, booking)
       else
-        const DetailText(
-          'لن يبدأ الاشتراك قبل تأكيد المكان',
+        DetailText(
+          context.l10n.membershipStartsAfterVenueConfirmation,
           size: 13,
           color: AppColors.muted,
           align: TextAlign.center,
@@ -562,15 +577,15 @@ class _Details extends ConsumerWidget {
         await ref.read(membershipProvider(b.id).future);
       },
       title: b.isSlot
-          ? 'تفاصيل الحجز'
+          ? context.l10n.bookingDetails
           : b.expired || b.active
-          ? 'تفاصيل الاشتراك'
-          : 'تفاصيل الطلب',
+          ? context.l10n.membershipDetails
+          : context.l10n.requestDetails,
       subtitle: b.isSlot
-          ? 'كل تفاصيل موعدك في مكان واحد'
+          ? context.l10n.allYourBookingDetailsInOnePlace
           : b.expired
-          ? 'اشتراك سابق'
-          : 'تابع الخطوة القادمة لاشتراكك',
+          ? context.l10n.previousMembership
+          : context.l10n.trackTheNextStepForYourMembership,
       children: [
         MembershipBox(
           soft: true,
@@ -609,24 +624,24 @@ class _Details extends ConsumerWidget {
                       children: [
                         DetailText(
                           b.isSlot
-                              ? 'حجز ${b.reference}'
+                              ? context.l10n.booking((b.reference).toString())
                               : b.expired
-                              ? 'اشتراك سابق'
-                              : 'طلب ${b.reference}',
+                              ? context.l10n.previousMembership
+                              : context.l10n.request((b.reference).toString()),
                           size: 12,
                           bold: true,
                           color: AppColors.brand,
                         ),
                         DetailText(
                           b.isSlot
-                              ? b.status
+                              ? b.status(context.l10n)
                               : b.active
-                              ? 'اشتراكك نشط'
+                              ? context.l10n.yourMembershipIsActive
                               : b.pending
-                              ? 'بانتظار تأكيد المكان'
+                              ? context.l10n.awaitingVenueConfirmation
                               : b.expired
-                              ? 'انتهت مدة الاشتراك'
-                              : 'لم يتم تفعيل الطلب',
+                              ? context.l10n.yourMembershipHasExpired
+                              : context.l10n.theRequestWasnTActivated,
                           size: 21,
                           bold: true,
                           color: AppColors.brand,
@@ -638,14 +653,14 @@ class _Details extends ConsumerWidget {
               ),
               DetailText(
                 b.isSlot
-                    ? b.dates
+                    ? b.dates(context.l10n)
                     : b.pending
-                    ? 'الطلب مُرسل، ولن يبدأ الاشتراك قبل التأكيد.'
+                    ? context.l10n.yourRequestHasBeenSentMembershipStarts
                     : b.expired
-                    ? 'انتهت صلاحية الاشتراك، ورمز الدخول غير صالح.'
+                    ? context.l10n.yourMembershipHasExpiredAndTheEntry
                     : b.active
-                    ? b.dates
-                    : 'راجع المكان لمعرفة التفاصيل قبل إرسال طلب جديد.',
+                    ? b.dates(context.l10n)
+                    : context.l10n.checkWithTheVenueBeforeSubmittingA,
                 size: 12,
                 color: AppColors.muted,
               ),
@@ -653,62 +668,67 @@ class _Details extends ConsumerWidget {
           ),
         ),
         MembershipSummary(
-          name: b.name,
-          detail: b.packageName,
-          meta: '${b.price} · ${b.method}',
+          name: b.name(context.l10n),
+          detail: b.packageName(context.l10n),
+          meta: '${b.price(context.l10n)} · ${b.method(context.l10n)}',
           photo: b.photo,
         ),
         if (b.isSlot)
           MembershipNotice(
             b.json['status'] == 'confirmed'
-                ? 'حجزك مؤكد'
-                : 'حالة الحجز: ${b.status}',
+                ? context.l10n.yourBookingIsConfirmed
+                : context.l10n.bookingStatus(
+                    (b.status(context.l10n)).toString(),
+                  ),
             b.json['status'] == 'confirmed'
-                ? 'الدفع عند الوصول إلى المكان. احتفظ برقم الحجز للرجوع إليه.'
-                : 'راجع حالة الحجز قبل التوجه إلى المكان.',
+                ? context.l10n.payOnArrivalAtTheVenueKeep
+                : context.l10n.checkYourBookingStatusBeforeVisitingThe,
           )
         else if (b.pending) ...[
           _Timeline(
-            'تم إرسال الطلب',
-            membershipDate(DateTime.tryParse('${b.json['created_at']}')),
+            context.l10n.requestSent,
+            membershipDate(
+              DateTime.tryParse('${b.json['created_at']}'),
+              context.l10n,
+            ),
             'fbc8f',
           ),
-          const _Timeline(
-            'بانتظار تأكيد المكان',
-            'قد يتواصل معك المكان لإتمام التفاصيل',
+          _Timeline(
+            context.l10n.awaitingVenueConfirmation,
+            context.l10n.theVenueMayContactYouToComplete,
             '4d96a',
           ),
-          const _Timeline(
-            'تفعيل الاشتراك',
-            'تظهر التواريخ ورمز الدخول بعد التفعيل',
+          _Timeline(
+            context.l10n.membershipActivation,
+            context.l10n.datesAndEntryCodeAppearAfterActivation,
             'eecd4',
           ),
-          const MembershipNotice(
-            'قبل زيارتك للنادي',
-            'انتظر تأكيد الطلب. رمز الدخول لا يكون متاحًا للطلبات المعلّقة.',
+          MembershipNotice(
+            context.l10n.beforeVisitingTheClub,
+            context.l10n.waitForConfirmationEntryCodesAreUnavailable,
           ),
         ] else if (b.expired)
-          const MembershipNotice(
-            'جاهز ترجع للتمرين؟',
-            'راجع الأسعار والباقات الحالية قبل إنشاء طلب اشتراك جديد.',
+          MembershipNotice(
+            context.l10n.readyToGetBackToTraining,
+            context.l10n.checkCurrentPricesAndPackagesBeforeRequesting,
           )
         else if (!b.active && !b.isSlot)
-          const MembershipNotice(
-            'ما الخطوة التالية؟',
-            'تواصل مع المكان لتوضيح سبب عدم قبول الطلب، أو استعرض باقة أخرى تناسبك.',
+          MembershipNotice(
+            context.l10n.whatSNext,
+            context.l10n.contactTheVenueToUnderstandWhyYour,
             soft: false,
           ),
         if (b.active)
           MembershipAction(
-            'عرض بطاقة الدخول',
+            context.l10n.viewEntryPass,
             onTap: () => context.push('/memberships/${b.id}/access'),
           ),
         MembershipAction(
           b.expired
-              ? 'استعرض الباقات الحالية'
+              ? context.l10n.browseCurrentPackages
               : !b.pending && !b.active && !b.isSlot
-              ? 'اختيار باقة أخرى'
-              : 'عرض تفاصيل المكان',
+              ? context.l10n.chooseAnotherPackage
+              : context.l10n.viewVenueDetails,
           onTap: () => context.push(
             '/places/${b.placeId}${b.expired || (!b.pending && !b.active && !b.isSlot) ? '/packages' : ''}',
           ),
@@ -751,15 +771,15 @@ class _Access extends ConsumerWidget {
     final b = booking;
     if (!b.active) {
       return MembershipPage(
-        title: 'بطاقة الدخول',
-        subtitle: 'الاشتراك غير نشط',
+        title: context.l10n.entryPass,
+        subtitle: context.l10n.membershipInactive,
         children: [
-          const MembershipNotice(
-            'رمز الدخول غير متاح',
-            'تأكد من تفعيل الاشتراك وصلاحيته قبل زيارة النادي.',
+          MembershipNotice(
+            context.l10n.entryCodeUnavailable,
+            context.l10n.makeSureYourMembershipIsActiveAnd,
           ),
           MembershipAction(
-            'تحديث الحالة',
+            context.l10n.refreshStatus,
             onTap: () {
               ref.invalidate(membershipProvider(b.id));
               ref.invalidate(accessProvider(b.id));
@@ -770,8 +790,8 @@ class _Access extends ConsumerWidget {
     }
     final pass = ref.watch(accessProvider(b.id));
     return MembershipPage(
-      title: 'بطاقة الدخول',
-      subtitle: 'أظهر الرمز عند وصولك للنادي',
+      title: context.l10n.entryPass,
+      subtitle: context.l10n.showYourCodeWhenYouArriveAt,
       children: [
         MembershipBox(
           color: AppColors.brand,
@@ -780,28 +800,35 @@ class _Access extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
             children: [
-              const Row(
+              Row(
                 children: [
                   Expanded(
                     child: DetailText(
-                      'مضمار',
+                      context.l10n.mudmar,
                       size: 18,
                       bold: true,
                       color: Colors.white,
                     ),
                   ),
                   DetailText(
-                    'نشط',
+                    context.l10n.active,
                     size: 12,
                     bold: true,
                     color: AppColors.lime,
                   ),
                 ],
               ),
-              DetailText(b.name, size: 23, bold: true, color: Colors.white),
-              DetailText(b.packageName, color: Colors.white),
               DetailText(
-                'صالحة حتى ${membershipDate(b.end)}',
+                b.name(context.l10n),
+                size: 23,
+                bold: true,
+                color: Colors.white,
+              ),
+              DetailText(b.packageName(context.l10n), color: Colors.white),
+              DetailText(
+                context.l10n.validUntil(
+                  (membershipDate(b.end, context.l10n)).toString(),
+                ),
                 size: 12,
                 color: Colors.white,
               ),
@@ -814,17 +841,17 @@ class _Access extends ConsumerWidget {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, _) => Column(
               children: [
-                const Text('تعذر عرض رمز الدخول'),
+                Text(context.l10n.unableToDisplayEntryCode),
                 TextButton(
                   onPressed: () => ref.invalidate(accessProvider(b.id)),
-                  child: const Text('إعادة المحاولة'),
+                  child: Text(context.l10n.tryAgain),
                 ),
               ],
             ),
             data: (data) => Column(
               spacing: 8,
               children: [
-                const DetailText('رمز الدخول', color: AppColors.muted),
+                DetailText(context.l10n.entryCode, color: AppColors.muted),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: SelectableText(
@@ -837,8 +864,8 @@ class _Access extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const DetailText(
-                  'أظهر الرمز لموظف الاستقبال',
+                DetailText(
+                  context.l10n.showThisCodeAtReception,
                   size: 12,
                   color: AppColors.muted,
                 ),
@@ -850,8 +877,8 @@ class _Access extends ConsumerWidget {
           spacing: 10,
           children: [
             for (final field in [
-              ('تاريخ البداية', b.start, 'b0eab'),
-              ('تاريخ الانتهاء', b.end, '70fb2'),
+              (context.l10n.startDate, b.start, 'b0eab'),
+              (context.l10n.endDate, b.end, '70fb2'),
             ])
               Expanded(
                 child: MembershipBox(
@@ -875,7 +902,7 @@ class _Access extends ConsumerWidget {
                         ],
                       ),
                       DetailText(
-                        membershipDate(field.$2),
+                        membershipDate(field.$2, context.l10n),
                         size: 11,
                         color: AppColors.muted,
                       ),
@@ -886,7 +913,7 @@ class _Access extends ConsumerWidget {
           ],
         ),
         MembershipAction(
-          'الاتجاهات إلى المكان',
+          context.l10n.directionsToTheVenue,
           onTap: () => openMembershipLink(
             context,
             Uri.https('www.google.com', '/maps/dir/', {
@@ -894,7 +921,7 @@ class _Access extends ConsumerWidget {
               'destination':
                   b.place['latitude'] != null && b.place['longitude'] != null
                   ? '${b.place['latitude']},${b.place['longitude']}'
-                  : '${b.name} ${b.place['address'] ?? ''}',
+                  : '${b.name(context.l10n)} ${b.place['address'] ?? ''}',
             }),
           ),
         ),

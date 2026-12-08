@@ -8,6 +8,22 @@ class Category extends DomainModel
 {
     protected $table = 'categories';
 
+    public function localizedName(): string
+    {
+        return app()->isLocale('en') && filled($this->name_en) ? $this->name_en : $this->name;
+    }
+
+    public function toArray(): array
+    {
+        $attributes = parent::toArray();
+        $attributes['name'] = $this->localizedName();
+        if (app()->isLocale('en') && filled($this->description_en)) {
+            $attributes['description'] = $this->description_en;
+        }
+
+        return $attributes;
+    }
+
     protected function casts(): array
     {
         return [

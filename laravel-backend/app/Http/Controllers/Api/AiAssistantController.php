@@ -20,8 +20,8 @@ class AiAssistantController extends Controller
             'message' => 'required|string|max:2000',
             'preferences' => 'sometimes|array',
         ]);
-        $amenities = Amenity::query()->orderBy('id')->limit(200)->pluck('name', 'slug')->all();
-        $categories = Category::query()->where('is_active', true)->orderBy('id')->limit(100)->pluck('name')->all();
+        $amenities = Amenity::query()->orderBy('id')->limit(200)->get()->mapWithKeys(fn (Amenity $amenity) => [$amenity->slug => $amenity->localizedName()])->all();
+        $categories = Category::query()->where('is_active', true)->orderBy('id')->limit(100)->get()->map(fn (Category $category) => $category->localizedName())->all();
         $rules = [
             'search' => 'present|nullable|string|max:100',
             'category' => ['present', 'nullable', 'string', Rule::in($categories)],
@@ -39,7 +39,7 @@ class AiAssistantController extends Controller
         ];
         $preferences = empty($input['preferences']) ? [] : Validator::make($input['preferences'], $rules)->validate();
         if (! config('ai.providers.openrouter.key') || ! config('ai.assistant_model')) {
-            return response()->json(['message' => 'مساعد مضمار غير متاح حاليًا. جرّب البحث المباشر.'], 503);
+            return response()->json(['message' => __('The Mudmar assistant is currently unavailable. Try direct search.')], 503);
         }
         try {
             $response = (new DiscoveryAssistant)->prompt(json_encode([
@@ -69,7 +69,7 @@ class AiAssistantController extends Controller
         } catch (Throwable $exception) {
             report($exception);
 
-            return response()->json(['message' => 'تعذر إكمال الطلب. حاول مرة ثانية أو استخدم البحث المباشر.'], 503);
+            return response()->json(['message' => __('Unable to complete the request. Try again or use direct search.')], 503);
         }
     }
 }

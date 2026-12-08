@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_config.dart';
@@ -16,13 +17,15 @@ class ProfileApi {
     Map<String, dynamic>? body,
   }) async {
     final session = await ref.read(authProvider.future);
-    if (session == null) throw const AuthFailure('سجّل الدخول للمتابعة.');
+    if (session == null) {
+      throw AuthFailure(ref.read(appLocalizationsProvider).signInToContinue);
+    }
     final client = ref.read(authClientProvider);
     final uri = Uri.parse('${ApiConfig.baseUrl}/$path');
     final headers = {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
-      'Accept-Language': 'ar',
+      'Accept-Language': ref.read(localeProvider).languageCode,
       'Authorization': 'Bearer ${session.token}',
     };
     try {
@@ -34,11 +37,17 @@ class ProfileApi {
       }).timeout(Duration(seconds: path == 'ai/assistant' ? 45 : 20));
       if (!ref.mounted ||
           ref.read(authProvider).value?.token != session.token) {
-        throw const AuthFailure('تغيّرت جلسة الحساب. حاول مجددًا.');
+        throw AuthFailure(
+          ref
+              .read(appLocalizationsProvider)
+              .yourAccountSessionHasChangedPleaseTry,
+        );
       }
       if (response.statusCode == 401) {
         await ref.read(authProvider.notifier).clearSession();
-        throw const AuthFailure('انتهت الجلسة. سجّل الدخول مجددًا.');
+        throw AuthFailure(
+          ref.read(appLocalizationsProvider).yourSessionHasExpiredPleaseSignIn,
+        );
       }
       final data = response.body.isEmpty
           ? <String, dynamic>{}
@@ -48,20 +57,23 @@ class ProfileApi {
         throw AuthFailure(
           errors?.values.firstOrNull?.first as String? ??
               data['message'] as String? ??
-              'تعذر حفظ التغييرات.',
+              ref.read(appLocalizationsProvider).unableToSaveChanges,
         );
       }
       return data;
     } on AuthFailure {
       rethrow;
     } catch (_) {
-      throw const AuthFailure('تعذر الاتصال. حاول مرة أخرى.');
+      throw AuthFailure(
+        ref.read(appLocalizationsProvider).unableToConnectPleaseTryAgain,
+      );
     }
   }
 }
 
 final profileProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) {
   ref.watch(favoriteRevisionProvider);
+  ref.watch(localeProvider);
   final token = ref.watch(authProvider).value?.token;
   if (token == null) return Future.value({});
   return ref.watch(profileApiProvider).request('profile');

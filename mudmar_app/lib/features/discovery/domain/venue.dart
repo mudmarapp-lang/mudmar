@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'package:intl/intl.dart';
 import 'place_details.dart';
 import 'opening_hours.dart';
@@ -17,6 +18,7 @@ class Venue {
     this.category = 'أندية رياضية',
     this.openNow = true,
     this.city = 'الرياض',
+    this.priceDurationDays,
     this.priceUnit = 'شهر',
     this.amenities = const [],
     this.reviewCount = 0,
@@ -50,20 +52,51 @@ class Venue {
   final bool isRecommended;
   final double? rating, distance;
   final String city, priceUnit;
+  final int? priceDurationDays;
+  String get pricePeriod =>
+      priceDurationDays?.toString() ??
+      switch (priceUnit) {
+        'شهر' || 'month' => '30',
+        'سنة' || 'year' => '365',
+        'باقة' || 'package' => 'package',
+        _ => priceUnit,
+      };
+  String priceUnitLabel(AppLocalizations l10n) => switch (pricePeriod) {
+    '30' => l10n.month,
+    '365' => l10n.year,
+    'package' => l10n.package,
+    _ =>
+      priceDurationDays == null
+          ? priceUnit
+          : l10n.days(
+              formatNumber(priceDurationDays!, l10n.localeName),
+              priceDurationDays!,
+            ),
+  };
   final List<String> amenities;
   final bool openNow;
-  String get ratingLabel =>
-      rating == null ? 'لا توجد تقييمات بعد' : rating!.toStringAsFixed(1);
-  String get location =>
-      [district, city].where((part) => part.isNotEmpty).join('، ') +
-      (distance == null ? '' : ' · ${arabicNumber(distance!)} كم');
-  String get priceLabel => price == null
-      ? 'السعر غير متاح'
-      : '${arabicNumber(price!)} ر.س${priceUnit.isEmpty ? '' : ' / $priceUnit'}';
+  String ratingLabel(AppLocalizations l10n) =>
+      rating == null ? l10n.noReviewsYet : rating!.toStringAsFixed(1);
+  String locationLabel(AppLocalizations l10n) =>
+      [
+        district,
+        city,
+      ].where((part) => part.isNotEmpty).join(l10n.formattedValue) +
+      (distance == null
+          ? ''
+          : l10n.km((formatNumber(distance!, l10n.localeName)).toString()));
+  String priceLabel(AppLocalizations l10n) => price == null
+      ? l10n.priceUnavailable
+      : l10n.sar(
+          (formatNumber(price!, l10n.localeName)).toString(),
+          (priceUnit.isEmpty ? '' : ' / ${priceUnitLabel(l10n)}').toString(),
+        );
 }
 
-String arabicNumber(num value) =>
-    _arabicDigits(NumberFormat('0.#', 'en').format(value));
+String formatNumber(num value, [String locale = 'ar']) {
+  final formatted = NumberFormat('0.#', 'en').format(value);
+  return locale.startsWith('ar') ? _arabicDigits(formatted) : formatted;
+}
 
 String _arabicDigits(String value) => value.replaceAllMapped(
   RegExp(r'[0-9.]'),
@@ -71,12 +104,20 @@ String _arabicDigits(String value) => value.replaceAllMapped(
 );
 
 enum VenueSort {
-  distance('الأقرب إليك', 'ابدأ بالأماكن الأقرب إلى موقعك'),
-  rating('الأعلى تقييمًا', 'ابدأ بالأماكن ذات التقييم الأعلى'),
-  price('الأقل سعرًا', 'ابدأ بالأسعار الأقل');
+  distance,
+  rating,
+  price;
 
-  const VenueSort(this.label, this.description);
-  final String label, description;
+  String label(AppLocalizations l10n) => switch (this) {
+    distance => l10n.nearestToYou,
+    rating => l10n.highestRated,
+    price => l10n.lowestPrice,
+  };
+  String description(AppLocalizations l10n) => switch (this) {
+    distance => l10n.startWithPlacesClosestToYourLocation,
+    rating => l10n.startWithTheHighestRatedPlaces,
+    price => l10n.startWithTheLowestPrices,
+  };
 }
 
 enum VenueCollection { all, recommended, mostVisited }

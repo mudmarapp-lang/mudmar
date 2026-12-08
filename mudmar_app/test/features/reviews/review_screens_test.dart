@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +13,9 @@ import 'package:mudmar_app/core/design/app_theme.dart';
 import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'package:mudmar_app/features/reviews/review_screens.dart';
 import '../../support/auth_fixture.dart';
+import 'package:mudmar_app/l10n/localization.dart';
+
+final testL10n = lookupAppLocalizations(const Locale('ar'));
 
 http.Response response(String body, int code) => http.Response(
   body,
@@ -57,7 +59,7 @@ void main() {
             theme: AppTheme.light,
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             routerConfig: router,
           ),
         ),
@@ -204,7 +206,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('اختر تقييمًا لكل فئة.'), findsOneWidget);
         expect(submitted, isEmpty);
-        for (final label in ratingLabels.values) {
+        for (final label in ratingLabels(testL10n).values) {
           await tester.ensureVisible(find.bySemanticsLabel('$label: 4 من 5'));
           await tester.tap(find.bySemanticsLabel('$label: 4 من 5'));
         }
@@ -221,7 +223,9 @@ void main() {
         expect(submitted.single.url.path, endsWith('/bookings/42/review'));
         expect(submitted.single.headers['Authorization'], 'Bearer test-token');
         final body = jsonDecode(submitted.single.body) as Map<String, dynamic>;
-        expect(body['ratings'], {for (final key in ratingLabels.keys) key: 4});
+        expect(body['ratings'], {
+          for (final key in ratingLabels(testL10n).keys) key: 4,
+        });
         expect(body['visit_type'], 'individual');
         expect(find.text('وصلنا تقييمك'), findsOneWidget);
         if (width == 390) await capture(tester, 'success');

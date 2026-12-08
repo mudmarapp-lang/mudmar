@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:mudmar_app/l10n/localization.dart';
 import 'package:mudmar_app/core/location/location_service.dart';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,29 +45,26 @@ void main() {
     baseUrl: 'http://127.0.0.1:8000/api/v1',
     now: () => DateTime.utc(2026, 12, 8, 12),
   );
-  test(
-    'amenities fetch all backend choices in one request without pagination',
-    () async {
-      final requests = <Uri>[];
-      final repo = repository(
-        MockClient((request) async {
-          requests.add(request.url);
-          return jsonResponse({
-            'data': List.generate(
-              25,
-              (i) => {'id': i, 'name': 'مرفق $i', 'slug': 'amenity-$i'},
-            ),
-          });
-        }),
-      );
-      final amenities = await repo.amenities();
-      expect(amenities, hasLength(25));
-      expect(amenities.last.slug, 'amenity-24');
-      expect(requests, hasLength(1));
-      expect(requests.single.path, '/api/v1/amenities');
-      expect(requests.single.queryParameters, isEmpty);
-    },
-  );
+  test('amenities request one bounded page of backend choices', () async {
+    final requests = <Uri>[];
+    final repo = repository(
+      MockClient((request) async {
+        requests.add(request.url);
+        return jsonResponse({
+          'data': List.generate(
+            25,
+            (i) => {'id': i, 'name': 'مرفق $i', 'slug': 'amenity-$i'},
+          ),
+        });
+      }),
+    );
+    final amenities = await repo.amenities();
+    expect(amenities, hasLength(25));
+    expect(amenities.last.slug, 'amenity-24');
+    expect(requests, hasLength(1));
+    expect(requests.single.path, '/api/v1/amenities');
+    expect(requests.single.queryParameters, {'per_page': '100'});
+  });
   test(
     'map filters and coordinates survive subsequent page requests',
     () async {
@@ -165,6 +164,77 @@ void main() {
       ]);
       expect(opened.visitCount, 3);
       expect(opened.description, 'وصف المكان');
+    },
+  );
+
+  test(
+    'localized taxonomy keeps stable category and amenity filters on later pages',
+    () async {
+      for (final language in ['ar', 'en']) {
+        final english = language == 'en';
+        final categoryName = english ? 'Sports clubs' : 'أندية رياضية';
+        final amenityName = english ? 'Swimming pool' : 'مسبح';
+        final pages = <String>[];
+        final client = MockClient((request) async {
+          expect(request.headers['accept-language'], language);
+          if (request.url.path.endsWith('/categories')) {
+            return jsonResponse({
+              'data': [
+                {
+                  'id': 7,
+                  'slug': 'gym',
+                  'name': categoryName,
+                  'description': english ? 'Fitness and classes' : 'لياقة وحصص',
+                },
+              ],
+            });
+          }
+          if (request.url.path.endsWith('/amenities')) {
+            expect(request.url.queryParameters['per_page'], '100');
+            return jsonResponse({
+              'data': [
+                {'id': 3, 'slug': 'pool', 'name': amenityName},
+              ],
+              'total': 1,
+              'next_page_url': null,
+            });
+          }
+          expect(request.url.queryParameters['category_id'], '7');
+          expect(request.url.queryParameters['amenities[0]'], 'pool');
+          pages.add(request.url.queryParameters['page']!);
+          return jsonResponse({
+            'data': [
+              {
+                ...place(1),
+                'category': {'name': categoryName},
+                'amenities': [
+                  {'name': amenityName},
+                ],
+              },
+            ],
+            'current_page': int.parse(pages.last),
+            'last_page': 2,
+            'total': 2,
+          });
+        });
+        final repo = ApiVenueRepository(
+          client: client,
+          baseUrl: 'https://example.test/api/v1',
+          localizations: lookupAppLocalizations(Locale(language)),
+        );
+        expect((await repo.categories()).single.name, categoryName);
+        expect((await repo.amenities()).single.name, amenityName);
+        const query = VenueQuery(
+          category: 'gym',
+          filters: VenueFilters(amenities: {'pool'}),
+        );
+        final first = await repo.searchPage(query);
+        expect(first.items.single.category, categoryName);
+        expect(first.items.single.amenities, [amenityName]);
+        await repo.searchPage(query, page: 2);
+        expect(pages, ['1', '2']);
+        client.close();
+      }
     },
   );
 

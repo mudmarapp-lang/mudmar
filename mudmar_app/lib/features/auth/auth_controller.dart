@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -40,6 +41,7 @@ class AuthController extends AsyncNotifier<AuthSession?> {
           Uri.parse('${ApiConfig.baseUrl}/me'),
           headers: {
             'Accept': 'application/json',
+            'Accept-Language': ref.read(localeProvider).languageCode,
             'Authorization': 'Bearer $token',
           },
         )
@@ -49,7 +51,9 @@ class AuthController extends AsyncNotifier<AuthSession?> {
       return null;
     }
     if (response.statusCode != 200) {
-      throw const AuthFailure('تعذر التحقق من الحساب. حاول مرة أخرى.');
+      throw AuthFailure(
+        ref.read(appLocalizationsProvider).unableToVerifyYourAccountPleaseTry,
+      );
     }
     final user =
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -67,6 +71,7 @@ class AuthController extends AsyncNotifier<AuthSession?> {
             Uri.parse('${ApiConfig.baseUrl}/$path'),
             headers: {
               'Accept': 'application/json',
+              'Accept-Language': ref.read(localeProvider).languageCode,
               'Content-Type': 'application/json',
             },
             body: jsonEncode(body),
@@ -79,8 +84,13 @@ class AuthController extends AsyncNotifier<AuthSession?> {
         throw AuthFailure(
           errors?.values.firstOrNull?.first as String? ??
               (response.statusCode == 429
-                  ? 'طلبات كثيرة. انتظر قليلًا وحاول مجددًا.'
-                  : data['message'] as String? ?? 'تعذر إكمال الطلب.'),
+                  ? ref
+                        .read(appLocalizationsProvider)
+                        .tooManyRequestsWaitAMomentAnd
+                  : data['message'] as String? ??
+                        ref
+                            .read(appLocalizationsProvider)
+                            .unableToCompleteTheRequest),
         );
       }
       if (data['token'] case final String token) {
@@ -97,7 +107,11 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     } on AuthFailure {
       rethrow;
     } catch (_) {
-      throw const AuthFailure('تعذر الاتصال. تحقق من اتصالك وحاول مجددًا.');
+      throw AuthFailure(
+        ref
+            .read(appLocalizationsProvider)
+            .unableToConnectCheckYourConnectionAnd,
+      );
     }
   }
 
@@ -122,12 +136,15 @@ class AuthController extends AsyncNotifier<AuthSession?> {
             Uri.parse('${ApiConfig.baseUrl}/logout'),
             headers: {
               'Accept': 'application/json',
+              'Accept-Language': ref.read(localeProvider).languageCode,
               'Authorization': 'Bearer $token',
             },
           )
           .timeout(const Duration(seconds: 20));
       if (response.statusCode != 204 && response.statusCode != 401) {
-        throw const AuthFailure('تعذر تسجيل الخروج. حاول مرة أخرى.');
+        throw AuthFailure(
+          ref.read(appLocalizationsProvider).unableToSignOutPleaseTryAgain,
+        );
       }
     }
     await (await SharedPreferences.getInstance()).remove(_tokenKey);

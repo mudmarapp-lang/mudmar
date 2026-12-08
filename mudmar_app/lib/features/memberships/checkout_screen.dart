@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,8 +89,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final p = widget.selection.place, package = widget.selection.package;
     final locked = submittedBody != null;
     return MembershipPage(
-      title: 'تأكيد الاشتراك',
-      subtitle: 'راجع الباقة وطريقة تأكيد طلبك',
+      title: context.l10n.confirmMembership,
+      subtitle: context.l10n.reviewThePackageAndHowToConfirm,
       footer: Container(
         color: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -102,13 +103,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const DetailText(
-                      'الإجمالي',
+                    DetailText(
+                      context.l10n.total,
                       size: 11,
                       color: AppColors.muted,
                     ),
                     DetailText(
-                      package.priceLabel,
+                      package.priceLabel(context.l10n),
                       size: 23,
                       bold: true,
                       color: AppColors.brand,
@@ -119,7 +120,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               const SizedBox(width: 20),
               Expanded(
                 child: MembershipAction(
-                  busy ? 'جارٍ الإرسال…' : 'إرسال الطلب',
+                  busy ? context.l10n.sending : context.l10n.sendRequest,
                   onTap: busy ? null : submit,
                 ),
               ),
@@ -131,7 +132,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         MembershipSummary(
           name: p.name,
           detail: package.name,
-          meta: membershipDuration(package.days),
+          meta: membershipDuration(package.days, context.l10n),
           photo: p.image,
         ),
         MembershipBox(
@@ -143,7 +144,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 children: [
                   Expanded(child: DetailText(package.name, bold: true)),
                   DetailText(
-                    package.priceLabel,
+                    package.priceLabel(context.l10n),
                     size: 19,
                     bold: true,
                     color: AppColors.brand,
@@ -151,14 +152,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ],
               ),
               DetailText(
-                'مدة الاشتراك: ${membershipDuration(package.days)}',
+                context.l10n.membershipDuration2(
+                  (membershipDuration(package.days, context.l10n)).toString(),
+                ),
                 size: 12,
                 color: AppColors.muted,
               ),
             ],
           ),
         ),
-        const DetailText('طريقة التأكيد', size: 17, bold: true),
+        DetailText(context.l10n.confirmationMethod2, size: 17, bold: true),
         for (final option in ['whatsapp', 'pay_on_arrival'])
           Padding(
             padding: const EdgeInsets.only(bottom: 0),
@@ -189,17 +192,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             children: [
                               DetailText(
                                 option == 'whatsapp'
-                                    ? 'عبر واتساب'
-                                    : 'الدفع عند الوصول',
+                                    ? context.l10n.viaWhatsapp
+                                    : context.l10n.payOnArrival,
                                 bold: true,
                                 size: 15,
                               ),
                               DetailText(
                                 option == 'whatsapp'
                                     ? p.whatsapp.isEmpty
-                                          ? 'واتساب غير متاح لهذا المكان'
-                                          : 'تواصل مع المكان لإتمام تأكيد الطلب'
-                                    : 'أكمل الدفع في المكان بعد تأكيد طلبك',
+                                          ? context
+                                                .l10n
+                                                .whatsappIsUnavailableForThisVenue
+                                          : context
+                                                .l10n
+                                                .contactTheVenueToCompleteConfirmation
+                                    : context
+                                          .l10n
+                                          .payAtTheVenueAfterYourRequest,
                                 size: 11,
                                 color: AppColors.muted,
                               ),
@@ -234,13 +243,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const DetailText(
-                'ملاحظات · اختياري',
+              DetailText(
+                context.l10n.notesOptional,
                 size: 12,
                 color: AppColors.muted,
               ),
               Semantics(
-                label: 'ملاحظات · اختياري',
+                label: context.l10n.notesOptional,
                 child: TextField(
                   controller: notes,
                   enabled: !locked,
@@ -248,7 +257,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   minLines: 1,
                   maxLines: 4,
                   style: const TextStyle(fontSize: 15),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     filled: false,
                     contentPadding: EdgeInsets.zero,
@@ -256,7 +265,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
                     disabledBorder: InputBorder.none,
-                    hintText: 'أضف أي تفاصيل تود مشاركتها',
+                    hintText: context.l10n.addAnyDetailsYouDLikeTo,
                     counterText: '',
                   ),
                 ),
@@ -264,15 +273,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ],
           ),
         ),
-        const MembershipNotice(
-          'طلبك يحتاج تأكيد المكان',
-          'إرسال الطلب لا يفعّل الاشتراك ولا يؤكد استلام الدفع. تبدأ العضوية بعد التفعيل.',
+        MembershipNotice(
+          context.l10n.yourRequestNeedsVenueConfirmation,
+          context.l10n.submittingARequestDoesnTActivateMembership,
         ),
         if (error != null)
           Semantics(
             liveRegion: true,
             child: Text(
-              '$error\nيمكنك إعادة إرسال الطلب نفسه بأمان.',
+              context.l10n.nyouCanSafelySubmitTheSameRequest(
+                (error).toString(),
+              ),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),

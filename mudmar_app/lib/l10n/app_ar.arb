@@ -1,0 +1,1115 @@
+{
+  "@@locale": "ar",
+  "enableLocationServicesOnYourDeviceThen": "فعّل خدمة الموقع في جهازك ثم أعد المحاولة",
+  "allowLocationAccessToSeeNearbyPlaces": "اسمح بالوصول إلى الموقع لعرض الأماكن القريبة",
+  "enableLocationPermissionForMudmarInApp": "فعّل إذن الموقع لمضمار من إعدادات التطبيق",
+  "unableToFindYourLocationTryAgain": "تعذّر تحديد موقعك. حاول في مكان مفتوح ثم أعد المحاولة",
+  "formattedValue": "، ",
+  "mudmar": "مضمار",
+  "unableToVerifyYourAccountPleaseTry": "تعذر التحقق من الحساب. حاول مرة أخرى.",
+  "tooManyRequestsWaitAMomentAnd": "طلبات كثيرة. انتظر قليلًا وحاول مجددًا.",
+  "unableToCompleteTheRequest": "تعذر إكمال الطلب.",
+  "unableToConnectCheckYourConnectionAnd": "تعذر الاتصال. تحقق من اتصالك وحاول مجددًا.",
+  "unableToSignOutPleaseTryAgain": "تعذر تسجيل الخروج. حاول مرة أخرى.",
+  "editEmailAddress": "تعديل البريد الإلكتروني",
+  "cancel": "إلغاء",
+  "sendCode": "إرسال الرمز",
+  "reEnterYourPassword": "أعد إدخال كلمة المرور",
+  "atLeastCharacters": "١٢ حرفًا على الأقل",
+  "firstName": "الاسم الأول",
+  "ahmed": "أحمد",
+  "alotaibi": "العتيبي",
+  "thisFieldIsRequired": "هذا الحقل مطلوب",
+  "enterAValidEmailAddress": "أدخل بريدًا إلكترونيًا صحيحًا",
+  "passwordsDoNotMatch": "كلمتا المرور غير متطابقتين",
+  "charactersWithUppercaseAndLowercaseLettersAnd": "١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا",
+  "yourNextPlaceStartsHere": "اختيار مكانك يبدأ من هنا",
+  "weSentAVerificationCodeTo": "أرسلنا رمز التحقق إلى",
+  "digitVerificationCode": "رمز التحقق المكوّن من ٦ أرقام",
+  "enterTheDigitCode": "أدخل الرمز المكوّن من ٦ أرقام",
+  "keepYourFavouritesWithYou": "خلّ اختياراتك معك",
+  "signInForMoreFeatures": "سجّل دخولك لمزيد من المزايا",
+  "welcomeBack": "أهلًا بعودتك",
+  "signInAndContinueYourJourney": "ادخل لحسابك وكمّل رحلتك",
+  "joinMudmar": "انضم إلى مضمار",
+  "oneAccountForYourPlacesAndExperiences": "حساب واحد لاختياراتك وتجاربك",
+  "checkYourEmail": "تحقّق من بريدك",
+  "justOneMoreStep": "باقي خطوة واحدة",
+  "back": "رجوع",
+  "yourFavouritesAndExperiencesTogether": "مفضلتك وتجاربك، في مكان واحد",
+  "savePlacesWriteReviewsAndManageYour": "حسابك يتيح لك حفظ الأماكن، كتابة التقييمات، ومتابعة الاشتراكات.",
+  "signIn": "تسجيل الدخول",
+  "createAnAccount": "إنشاء حساب جديد",
+  "saveFavouritesShareYourExperienceAndTrack": "احفظ المفضلة، شارك تجربتك، وتابع اشتراكاتك.",
+  "lastName": "اسم العائلة",
+  "emailAddress": "البريد الإلكتروني",
+  "password": "كلمة المرور",
+  "confirmPassword": "تأكيد كلمة المرور",
+  "createAccount": "إنشاء الحساب",
+  "verifyEmail": "تأكيد البريد الإلكتروني",
+  "newToMudmarCreateAnAccount": "جديد في مضمار؟ إنشاء حساب",
+  "alreadyHaveAnAccountSignIn": "عندك حساب؟ تسجيل الدخول",
+  "didnTReceiveACodeResendIn": "لم يصلك الرمز؟ أعد الإرسال بعد ٠:{arg0}",
+  "@didnTReceiveACodeResendIn": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "didnTReceiveACodeResend": "لم يصلك الرمز؟ أعد الإرسال",
+  "continueAsAGuest": "أكمل التصفح كضيف",
+  "unableToLoadFavouritesPleaseTryAgain": "تعذر تحميل المفضلة. حاول مرة أخرى.",
+  "signInToSaveFavourites": "سجل الدخول لحفظ المفضلة.",
+  "unableToSaveFavouritesPleaseTryAgain": "تعذر حفظ المفضلة. حاول مرة أخرى.",
+  "month": "شهر",
+  "year": "سنة",
+  "days": "{count, plural, one{{arg0} يوم} two{يومان} few{{arg0} أيام} many{{arg0} يومًا} other{{arg0} يومًا}}",
+  "@days": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "package": "باقة",
+  "openHours": "مفتوح ٢٤ ساعة",
+  "sunday": "الأحد",
+  "monday": "الاثنين",
+  "tuesday": "الثلاثاء",
+  "wednesday": "الأربعاء",
+  "thursday": "الخميس",
+  "friday": "الجمعة",
+  "saturday": "السبت",
+  "openingHoursUnavailable": "ساعات العمل غير متاحة",
+  "closed": "مغلق",
+  "openNowClosesAt": "مفتوح الآن · يغلق {arg0}",
+  "@openNowClosesAt": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "closedNow": "مغلق الآن",
+  "closedNowOpensAt": "مغلق الآن · يفتح {arg0}",
+  "@closedNowOpensAt": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "noReviewsYet": "لا توجد تقييمات بعد",
+  "km": " · {arg0} كم",
+  "@km": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "priceUnavailable": "السعر غير متاح",
+  "sar": "{arg0} ر.س{arg1}",
+  "@sar": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "nearestToYou": "الأقرب إليك",
+  "startWithPlacesClosestToYourLocation": "ابدأ بالأماكن الأقرب إلى موقعك",
+  "highestRated": "الأعلى تقييمًا",
+  "startWithTheHighestRatedPlaces": "ابدأ بالأماكن ذات التقييم الأعلى",
+  "lowestPrice": "الأقل سعرًا",
+  "startWithTheLowestPrices": "ابدأ بالأسعار الأقل",
+  "sar2": "{arg0} ر.س",
+  "@sar2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutSarMonth": "حوالي {arg0} ر.س / شهر",
+  "@aboutSarMonth": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "findingYourLocation": "جاري تحديد موقعك…",
+  "setYourCurrentLocation": "حدد موقعك الحالي",
+  "areaNameUnavailable": "اسم المنطقة غير متاح",
+  "chooseHowYouTrain": "اختر طريقتك للتمرين",
+  "browseByCategory": "تصفح حسب الفئة",
+  "browsePlaces": "استعرض الأماكن",
+  "sportsVenuesAroundYourLocation": "أماكن رياضية حول موقعك",
+  "nearMe": "بالقرب مني",
+  "km2": "{arg0} كم",
+  "@km2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "openNow": "مفتوح الآن",
+  "setYourLocationToSeeNearbyPlaces": "حدد موقعك لعرض الأماكن القريبة",
+  "sortResults": "ترتيب النتائج",
+  "chooseHowPlacesAreOrdered": "اختر كيف تحب أن تظهر الأماكن",
+  "setYourLocationToSortByDistance": "حدد موقعك لترتيب الأماكن حسب القرب",
+  "applySorting": "تطبيق الترتيب",
+  "priceRange": "نطاق السعر",
+  "fromSar": "من · ر.س",
+  "enterAValidPrice": "أدخل سعرًا صحيحًا",
+  "toNoLimit": "إلى · بلا حد",
+  "enterAValidMaximumPrice": "أدخل حدًا أعلى صحيحًا",
+  "confirm": "تأكيد",
+  "filters": "التصفية",
+  "membershipDuration": "مدة الاشتراك",
+  "months": "٣ أشهر",
+  "week": "أسبوع",
+  "day": "يوم",
+  "monthlyPrice": "السعر الشهري",
+  "sar3": "{arg0} — {arg1} ر.س",
+  "@sar3": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "minimumMaximum": "الحد الأدنى — الحد الأعلى",
+  "section": "القسم",
+  "all": "الكل",
+  "menOnly": "للرجال فقط",
+  "womenOnly": "للنساء فقط",
+  "menAndWomen": "للرجال والنساء",
+  "rating": "التقييم",
+  "andAbove": "{arg0} وأكثر",
+  "@andAbove": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "searchRadiusKm": "نطاق البحث · ٧ كم",
+  "searchRadius": "نطاق البحث",
+  "kmFromYourSelectedLocation": "{arg0} كم من موقعك المحدد",
+  "@kmFromYourSelectedLocation": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "refineYourSearch": "خصّص بحثك",
+  "filter": "تصفية",
+  "clearAll": "مسح الكل",
+  "showFiltersInFullScreen": "عرض التصفية بصفحة كاملة",
+  "closeFilters": "إغلاق التصفية",
+  "amenitiesAndServices": "الميزات والخدمات",
+  "unableToLoadAmenitiesAndServices": "تعذّر تحميل الميزات والخدمات",
+  "tryAgain": "إعادة المحاولة",
+  "noAmenitiesOrServicesAvailable": "لا توجد ميزات وخدمات متاحة حاليًا",
+  "allSections": "جميع الأقسام",
+  "noLimit": "بلا حد",
+  "fromSar2": "من · {arg0} ر.س",
+  "@fromSar2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "to": "إلى · {arg0}",
+  "@to": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "km3": "٧ كم",
+  "showResults": "عرض النتائج",
+  "loadingAmenitiesAndServices": "جاري تحميل الميزات والخدمات",
+  "unableToLoadBookingOptions": "تعذر تحميل خيارات الحجز",
+  "noResourcesAvailableToBook": "لا توجد موارد متاحة للحجز",
+  "courtOrSpace": "الملعب أو المساحة",
+  "showMoreSpaces": "عرض المزيد من المساحات",
+  "minutes": "{count, plural, one{{arg0} دقيقة} two{دقيقتان} few{{arg0} دقائق} many{{arg0} دقيقة} other{{arg0} دقيقة}}",
+  "@minutes": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "selectDate": "اختيار التاريخ",
+  "change": "تغيير",
+  "availableTimes": "الفترات المتاحة",
+  "noBookingDurationsAvailableForThisSpace": "لا توجد مدد حجز متاحة لهذه المساحة",
+  "booked": "محجوز",
+  "unableToLoadAvailableTimes": "تعذر تحميل الفترات",
+  "noTimesAvailableOnThisDayChoose": "لا توجد فترات متاحة لهذا اليوم. اختر يومًا آخر.",
+  "showMoreTimes": "عرض المزيد من الفترات",
+  "chooseDateAndTime": "اختر التاريخ والوقت",
+  "continueBooking": "متابعة الحجز",
+  "weCouldnTFindThisPlaceIn": "لم نجد هذا المكان في السعودية. جرّب اسمًا آخر.",
+  "unableToSearchForPlacesPleaseTry": "تعذّر البحث عن الأماكن. أعد المحاولة.",
+  "unableToLocateThisPlaceChooseA": "تعذّر تحديد المكان. اختر مكانًا داخل السعودية.",
+  "unableToLoadTheMap": "تعذّر تحميل الخريطة",
+  "googleMapsIsCurrentlyUnavailable": "خريطة Google غير متاحة حاليًا",
+  "searchForALocation": "ابحث عن موقع",
+  "clearSearch": "مسح البحث",
+  "myCurrentLocation": "موقعي الحالي",
+  "allowLocationAccessOrSearchForA": "اسمح باستخدام الموقع أو ابحث عن مكان في السعودية",
+  "findMyLocationAgain": "إعادة تحديد موقعي",
+  "unableToLoadPlaces": "تعذّر تحميل الأماكن",
+  "unableToLoadSomePlaces": "تعذّر تحميل بعض الأماكن",
+  "noPlacesMatchYourSearchWithinKm": "لا توجد أماكن تطابق بحثك ضمن ٧ كم",
+  "adjustFilters": "تعديل التصفية",
+  "openSettings": "فتح الإعدادات",
+  "unrated": "بلا تقييم",
+  "noDataAvailable": "لا توجد بيانات متاحة حاليًا",
+  "unableToLoadData": "تعذر تحميل البيانات",
+  "showMore": "عرض المزيد",
+  "chooseYourPackage": "اختر باقتك",
+  "chooseTheRightPackageForYou": "اختر الباقة المناسبة لك",
+  "packageIncludes": "تشمل الباقة",
+  "pricesMayChangeTheVenueConfirmsThe": "الأسعار قابلة للتحديث. يؤكد المكان السعر النهائي وتفاصيل الباقة قبل التفعيل.",
+  "chooseAPackageToContinue": "اختر باقة للمتابعة",
+  "totalFor": "الإجمالي لـ {arg0}",
+  "@totalFor": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "continue2": "متابعة · {arg0}",
+  "@continue2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "venuePhotos": "صور المكان",
+  "unableToLoadPhotos": "تعذر تحميل الصور",
+  "thisVenueHasnTAddedPhotosYet": "لم يضف المكان صورًا بعد",
+  "photo": "صورة {arg0}",
+  "@photo": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeToBrowsePhotos": "مرّر لاستعراض الصور",
+  "unableToLoadMorePhotos": "تعذر تحميل المزيد من الصور",
+  "showMorePhotos": "عرض المزيد من الصور",
+  "venueBranches": "فروع المكان",
+  "branches": "{arg0} فروع{arg1}",
+  "@branches": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "viewBranchesOnTheMap": "شاهد الفروع على الخريطة",
+  "directions": "الاتجاهات",
+  "trainingAndWellness": "التدريب والعافية",
+  "trainer": "مدرب",
+  "relaxation": "الاسترخاء",
+  "pool": "مسبح",
+  "sauna": "ساونا",
+  "comfortAtTheVenue": "راحتك في المكان",
+  "services": "الخدمات",
+  "spacesForEveryone": "مساحات للجميع",
+  "accessibility": "إمكانية الوصول",
+  "otherFacilities": "مرافق أخرى",
+  "facilitiesForYourWorkout": "مرافق تدعم تمرينك",
+  "thisVenueHasnTAddedFacilitiesYet": "لم يضف المكان مرافق بعد",
+  "onlyFacilitiesAvailableAtThisVenueAre": "تُعرض المرافق المتوفرة في هذا المكان فقط.",
+  "searchResults": "نتائج البحث",
+  "findingTheBestOptionsForYou": "نبحث لك عن أفضل الخيارات",
+  "letSFindOptionsThatSuitYou": "لنبحث عن خيارات تناسبك",
+  "availablePlaces": "الأماكن المتاحة",
+  "withinKm": "{arg0} · ضمن {arg1} كم",
+  "@withinKm": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "placesForYou": "{arg0} مكانًا يناسبك",
+  "@placesForYou": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingForPlaces": "نبحث عن الأماكن…",
+  "sortBy": "ترتيب حسب",
+  "mostVisited": "الأكثر زيارة",
+  "loadingPlaces": "جاري تحميل الأماكن",
+  "loadingOptionsNearYou": "نحمّل الخيارات الأقرب إليك…",
+  "widenYourSearch": "نوسّع الدائرة؟",
+  "checkYourInternetConnectionNthenTryAgain": "تأكد من اتصالك بالإنترنت،\nثم حاول مرة أخرى.",
+  "noSportsVenuesMatchYourChoicesNtry": "لم نجد أماكن رياضية تطابق خياراتك.\nجرّب تخفيف التصفية أو تغيير الموقع.",
+  "backToDiscover": "العودة للاكتشاف",
+  "changeLocation": "تغيير الموقع",
+  "browsePlacesFromTheHomeScreen": "تصفح الأماكن من الصفحة الرئيسية",
+  "searchAnotherNeighbourhoodOrCity": "ابحث في حي أو مدينة أخرى",
+  "unableToOpenTheLinkPleaseTry": "تعذر فتح الرابط. حاول مرة أخرى.",
+  "venueDetails": "تفاصيل المكان",
+  "kmFromYou": " · {arg0} كم من موقعك",
+  "@kmFromYou": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFromFavourites": "إزالة من المفضلة",
+  "addToFavourites": "إضافة للمفضلة",
+  "photos": "{count, plural, one{{arg0} صورة} two{صورتان} few{{arg0} صور} many{{arg0} صورة} other{{arg0} صورة}}",
+  "@photos": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "branches2": "الفروع",
+  "forMen": "للرجال",
+  "forWomen": "للنساء",
+  "forEveryone": "للجميع",
+  "viewComparison": "عرض المقارنة",
+  "continueComparison": "متابعة المقارنة",
+  "addToComparison": "إضافة للمقارنة",
+  "contactTheVenue": "تواصل مع المكان",
+  "yourSpaceForYourFavouriteActivity": "مساحتك لنشاطك المفضّل",
+  "thisVenueHasnTAddedADescription": "لم يضف المكان وصفًا بعد.",
+  "chooseYourPreferredDayAndTime": "اختر اليوم والفترة المناسبة لك",
+  "packagesAndPrices": "الباقات والأسعار",
+  "allPackages": "كل الباقات",
+  "noPackagesAvailable": "لا توجد باقات متاحة حاليًا",
+  "popularChoice": "الأكثر اختيارًا",
+  "chooseThisPackage": "اختيار هذه الباقة",
+  "everythingYouNeed": "كل ما تحتاجه",
+  "allFacilities": "كل المرافق",
+  "noFacilitiesAddedYet": "لم تُضف مرافق بعد",
+  "locationAndBranches": "الموقع والفروع",
+  "viewMap": "عرض الخريطة",
+  "kmFromYou2": "{arg0} كم من موقعك",
+  "@kmFromYou2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "directionsToTheVenue": "الاتجاهات إلى المكان",
+  "visitorReviews": "تقييمات الزوار",
+  "viewAll": "عرض الكل",
+  "experiencesThatMakeADifference": "تجارب تصنع الفرق",
+  "basedOnReviews": "بناءً على {arg0} تقييمًا",
+  "@basedOnReviews": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "beTheFirstToShareYourExperience": "كن أول من يشارك تجربته",
+  "viewAllReviews": "عرض كل التقييمات",
+  "writeAReview": "اكتب تجربتك",
+  "whatsapp": "واتساب",
+  "callTheVenue": "اتصل بالمكان",
+  "from": "يبدأ من",
+  "chooseYourTime": "اختر وقتك",
+  "yourCurrentLocation": "موقعك الحالي",
+  "chooseYourCategory": "اختر فئتك",
+  "reloadCategories": "إعادة تحميل الفئات",
+  "placesWorthTrying": "أماكن تستحق التجربة",
+  "browseAllCategories": "تصفح جميع الفئات",
+  "reloadMostVisitedPlaces": "إعادة تحميل الأماكن الأكثر زيارة",
+  "mostVisitedOnMudmar": "الأكثر زيارة في مضمار",
+  "yourNextPlaceIsCloserThanYou": "مكانك أقرب مما تتخيّل",
+  "discoverPlacesAroundYouAndChooseNthe": "اكتشف الأماكن حولك، واختر\nالمكان اللي يناسب يومك.",
+  "openMap": "افتح الخريطة",
+  "discoverPlacesNearYou": "اكتشف الأماكن القريبة منك",
+  "tapToSetYourCurrentLocation": "اضغط لتحديد موقعك الحالي",
+  "reloadNearbyPlaces": "إعادة تحميل الأماكن القريبة",
+  "noPlacesWithinThisRadius": "لا توجد أماكن ضمن النطاق",
+  "increaseYourSearchRadiusToSeeMore": "غيّر نطاق البحث لعرض أماكن أبعد",
+  "placesNearYou": "أماكن قريبة منك",
+  "kilometres": "{arg0} كيلومتر",
+  "@kilometres": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "km4": "١ كم",
+  "km5": "٣٠ كم",
+  "applyRadius": "تطبيق النطاق",
+  "viewWeeklyOpeningHours": "عرض ساعات العمل الأسبوعية",
+  "todaySHours": "ساعات اليوم · {arg0}",
+  "@todaySHours": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "openingHours": "ساعات العمل",
+  "close": "إغلاق",
+  "today": "اليوم، {arg0}",
+  "@today": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "today2": "اليوم",
+  "allTimesAreInRiyadhTime": "جميع الأوقات بتوقيت الرياض",
+  "refreshPlaces": "تحديث الأماكن",
+  "searchForAPlaceOrSport": "ابحث عن مكان أو رياضة",
+  "filterSearch": "تصفية البحث",
+  "formattedValue8": "{arg0}، {arg1}، {arg2}",
+  "@formattedValue8": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "outOfReviews": "{arg0} من ٥ · {arg1} تقييم",
+  "@outOfReviews": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "from2": "يبدأ من {arg0}",
+  "@from2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "addToFavourites2": "إضافة إلى المفضلة",
+  "unableToLoadMoreTryAgain": "تعذّر تحميل المزيد · إعادة المحاولة",
+  "loadingMorePlaces": "جاري تحميل المزيد من الأماكن",
+  "discover": "اكتشف",
+  "compare": "المقارنة",
+  "map": "الخريطة",
+  "myBookings": "حجوزاتي",
+  "myAccount": "حسابي",
+  "placesNearYou2": "الأماكن القريبة منك",
+  "findSportsVenuesAroundYou": "اعثر على أماكن رياضية حولك",
+  "allowLocationAccessWhileSearchingNorChoose": "اسمح باستخدام موقعك أثناء البحث،\nأو اختر المدينة والحي يدويًا.",
+  "allowLocationAccess": "السماح باستخدام الموقع",
+  "searchOnTheMap": "البحث على الخريطة",
+  "searchByCityOrNeighbourhood": "ابحث بالمدينة أو الحي",
+  "favourites": "المفضلة",
+  "yourSavedPlaces": "أماكنك المحفوظة",
+  "unableToLoadFavouritesTryAgain": "تعذر تحميل المفضلة · إعادة المحاولة",
+  "noSavedPlacesYet": "لا توجد أماكن محفوظة بعد",
+  "signInToContinue": "سجّل الدخول للمتابعة.",
+  "yourAccountSessionHasChangedPleaseTry": "تغيّرت جلسة الحساب. حاول مجددًا.",
+  "yourSessionHasExpiredPleaseSignIn": "انتهت الجلسة. سجّل الدخول مجددًا.",
+  "unableToSaveChanges": "تعذر حفظ التغييرات.",
+  "unableToConnectPleaseTryAgain": "تعذر الاتصال. حاول مرة أخرى.",
+  "signInToAccessYourAccount": "سجّل الدخول للوصول إلى حسابك",
+  "everythingForYourSportingJourney": "كل ما يخص رحلتك الرياضية",
+  "editProfile": "تعديل الملف الشخصي",
+  "savedPlaces": "{count, plural, one{{arg0} مكان محفوظ} two{مكانان محفوظان} few{{arg0} أماكن محفوظة} many{{arg0} مكانًا محفوظًا} other{{arg0} مكانًا محفوظًا}}",
+  "@savedPlaces": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "bookings": "{count, plural, one{{arg0} حجز} two{حجزان} few{{arg0} حجوزات} many{{arg0} حجزًا} other{{arg0} حجزًا}}",
+  "@bookings": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "settings": "الإعدادات",
+  "notifications": "الإشعارات",
+  "emailAndInApp": "البريد الإلكتروني وداخل التطبيق",
+  "language": "اللغة",
+  "security": "الأمان",
+  "changePassword": "تغيير كلمة المرور",
+  "signingOut": "جارٍ تسجيل الخروج…",
+  "signOut": "تسجيل الخروج",
+  "signOutOfYourAccountOnThis": "الخروج من حسابك على هذا الجهاز",
+  "unableToSignOutPleaseTryAgain2": "تعذر تسجيل الخروج. حاول مجددًا.",
+  "personalInformation": "معلوماتك الشخصية",
+  "keepYourDetailsUpToDate": "خلّ بياناتك دائمًا محدّثة",
+  "enterYourFirstName": "أدخل الاسم الأول",
+  "mobileNumber": "رقم الجوال",
+  "enterANumberInTheFormatXxxxxxxx": "أدخل رقمًا بصيغة +9665XXXXXXXX",
+  "saving": "جارٍ الحفظ…",
+  "saveChanges": "حفظ التغييرات",
+  "aNewPasswordForYourAccount": "كلمة مرور جديدة لحسابك",
+  "chooseAStrongPassword": "اختر كلمة مرور قوية",
+  "afterChangingYourPasswordSignInAgain": "بعد التغيير، سجّل دخولك مجددًا بكلمة المرور الجديدة.",
+  "currentPassword": "كلمة المرور الحالية",
+  "enterYourCurrentPassword": "أدخل كلمة المرور الحالية",
+  "newPassword": "كلمة المرور الجديدة",
+  "useCharactersWithUppercaseAndLowercaseLetters": "استخدم ١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا",
+  "reEnterTheNewPassword": "أعد إدخال كلمة المرور الجديدة",
+  "passwordChangedPleaseSignInAgain": "تم تغيير كلمة المرور. سجّل الدخول مجددًا.",
+  "savePassword": "حفظ كلمة المرور",
+  "chooseHowYouReceiveUpdates": "اختر كيف تصلك تحديثاتك",
+  "ordersAndMemberships": "الطلبات والاشتراكات",
+  "inApp": "داخل التطبيق",
+  "updatesAboutYourAccount": "كل جديد يخص حسابك",
+  "youReInControl": "أنت المتحكّم",
+  "youCanChangeThesePreferencesAtAny": "يمكنك تعديل هذه الخيارات في أي وقت.",
+  "savePreferences": "حفظ التفضيلات",
+  "appLanguage": "لغة التطبيق",
+  "chooseYourPreferredLanguage": "اختر اللغة اللي تناسبك",
+  "currentLanguage": "اللغة الحالية",
+  "saveLanguage": "حفظ اللغة",
+  "changesSaved": "تم حفظ التغييرات",
+  "setYourLocationUsingChangeLocationSo": "حدد موقعك من «أبغى أغيّر الموقع» عشان أبحث حولك، أو اكتب المدينة والحي.",
+  "unableToLoadPlaces2": "تعذر تحميل الأماكن",
+  "unableToFindYourLocationEnterA": "تعذر تحديد موقعك. اكتب المدينة أو الحي.",
+  "changeTheLocationToMyCurrentLocation": "غيّر الموقع إلى موقعي الحالي، وامسح اسم الحي السابق",
+  "changeTheSearchLocationTo": "غيّر موقع البحث إلى {arg0}",
+  "@changeTheSearchLocationTo": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseADateAndTimePriceAnd": "اختر التاريخ والوقت. السعر والتوفر حسب الفترة المختارة.",
+  "requestedTimeRiyadhTime": "الوقت المطلوب: {arg0} · بتوقيت الرياض",
+  "@requestedTimeRiyadhTime": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "mudmarAssistant": "مساعد مضمار",
+  "tellMeWhatMattersToYouAnd": "قلّي وش يهمك، وأنا أبحث لك.",
+  "newConversation": "محادثة جديدة",
+  "letSFindYourIdealPlace": "خلّنا نلقى مكانك المناسب",
+  "hiTellMeAboutThePlaceYou": "أهلًا! قلّي عن المكان اللي في بالك. ابدأ بميزانيتك، موقعك، أو أهم المرافق اللي تحتاجها، وأسألك عن اللي ناقص.",
+  "youCouldStartWith": "تقدر تبدأ مثلًا بـ",
+  "aGymInAlYasminForAround": "نادي بالياسمين بحدود ٣٠٠ ريال شهريًا",
+  "aPoolAndSaunaAreMyTop": "أهم شيء عندي مسبح وساونا",
+  "iDLikeToBookACourt": "أبغى أحجز ملعب بتاريخ ووقت محدد",
+  "orDescribeWhatYouReLookingFor": "أو اكتب طلبك بطريقتك، ونكمّل سوا.",
+  "searchingAndCheckingOptions": "أبحث وأراجع الخيارات…",
+  "unableToSendRequest": "تعذر إرسال الطلب: {arg0}",
+  "@unableToSendRequest": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "directSearch": "البحث المباشر",
+  "noMatchesForYourCurrentRequirementsTry": "ما لقيت تطابقًا ضمن الشروط الحالية. تقدر تعدّل الميزانية أو الموقع أو المرافق.",
+  "allPlaces": "كل الأماكن",
+  "clearAllFiltersAndShowEveryPlace": "امسح كل الشروط واعرض كل الأماكن بدون نطاق مسافة",
+  "resultsMatchYourPreferencesFinalAvailabilityAnd": "النتائج حسب شروطك · التوفر والأسعار النهائية عند اختيار الحجز",
+  "viewPackages": "عرض الباقات",
+  "chooseDateAndTime2": "اختيار التاريخ والوقت",
+  "reloadPlaces": "إعادة تحميل الأماكن",
+  "scrollToSeeMore": "مرّر لعرض المزيد",
+  "compareThemForMe": "قارنهم لي",
+  "aLittleCheaper": "أرخص شوي",
+  "iDLikeCheaperOptionsWhileKeeping": "أبغى خيارات أرخص مع الحفاظ على المرافق المطلوبة",
+  "changeLocation2": "أبغى أغيّر الموقع",
+  "describeWhatYouHaveInMind": "اكتب اللي في بالك…",
+  "sendMessage": "إرسال الرسالة",
+  "whereDoYouPreferToTrain": "وين تفضّل تتمرّن؟",
+  "searchForACityOrNeighbourhood": "ابحث عن مدينة أو حي",
+  "searchThisLocation": "البحث في هذا الموقع",
+  "useMyCurrentLocation": "استخدم موقعي الحالي",
+  "sportsVenuesNearYouWithinYourChosen": "أماكن رياضية حولك، حسب المسافة اللي تختارها",
+  "imageUnavailable": "الصورة غير متاحة",
+  "helloIDLikeToFollowUp": "مرحبًا، أود متابعة طلب الاشتراك {arg0}",
+  "@helloIDLikeToFollowUp": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsappIsUnavailableForThisVenue": "واتساب غير متاح لهذا المكان",
+  "contactTheVenueOnWhatsapp": "تواصل مع المكان عبر واتساب",
+  "yourFitnessJourneyDeservesTheRightStart": "بدايتك الرياضية تستحق اختيارًا مناسبًا",
+  "yourFitnessJourneyInOnePlace": "رحلتك الرياضية، في مكان واحد",
+  "active": "نشط",
+  "awaitingConfirmation": "بانتظار التأكيد",
+  "expired": "منتهي",
+  "tryAgain2": "{arg0} · إعادة المحاولة",
+  "@tryAgain2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "yourFirstMembershipAwaits": "اشتراكك الأول ينتظرك",
+  "chooseTheRightPlaceAndPackageNyour": "اختر المكان والباقة المناسبة،\nوستجد تفاصيل اشتراكك هنا.",
+  "discoverPlaces": "اكتشف الأماكن",
+  "noMembershipsWithThisStatus": "لا توجد اشتراكات بهذه الحالة",
+  "chooseAnotherStatusToViewYourRequests": "اختر حالة أخرى لعرض طلباتك.",
+  "loadMore": "تحميل المزيد",
+  "timedBooking": "{arg0} · حجز موعد",
+  "@timedBooking": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "viewBookingDetails": "عرض تفاصيل الحجز",
+  "viewEntryPass": "عرض بطاقة الدخول",
+  "browsePackages": "استعرض الباقات",
+  "trackRequest": "متابعة الطلب",
+  "entryPass": "بطاقة الدخول",
+  "requestDetails": "تفاصيل الطلب",
+  "yourRequestHasBeenSent": "تم إرسال طلبك",
+  "yourFirstStepHasReachedTheClub": "خطوتك الأولى وصلت للنادي",
+  "awaitingVenueConfirmation": "بانتظار تأكيد المكان",
+  "yourRequestHasBeenSentYourMembership": "الطلب مُرسل، والاشتراك لم يتفعّل بعد.",
+  "requestNumber": "رقم الطلب",
+  "confirmationMethod": "طريقة التأكيد: {arg0}",
+  "@confirmationMethod": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "completeConfirmationWithTheVenueThenTrack": "أكمل التأكيد مع المكان، ثم تابع حالة الطلب من حجوزاتي.",
+  "waitForVenueConfirmationBeforeVisitingAnd": "انتظر تأكيد المكان قبل الزيارة، وأكمل الدفع عند الوصول.",
+  "trackRequestStatus": "متابعة حالة الطلب",
+  "membershipStartsAfterVenueConfirmation": "لن يبدأ الاشتراك قبل تأكيد المكان",
+  "bookingDetails": "تفاصيل الحجز",
+  "membershipDetails": "تفاصيل الاشتراك",
+  "allYourBookingDetailsInOnePlace": "كل تفاصيل موعدك في مكان واحد",
+  "previousMembership": "اشتراك سابق",
+  "trackTheNextStepForYourMembership": "تابع الخطوة القادمة لاشتراكك",
+  "booking": "حجز {arg0}",
+  "@booking": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "request": "طلب {arg0}",
+  "@request": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "yourMembershipIsActive": "اشتراكك نشط",
+  "yourMembershipHasExpired": "انتهت مدة الاشتراك",
+  "theRequestWasnTActivated": "لم يتم تفعيل الطلب",
+  "yourRequestHasBeenSentMembershipStarts": "الطلب مُرسل، ولن يبدأ الاشتراك قبل التأكيد.",
+  "yourMembershipHasExpiredAndTheEntry": "انتهت صلاحية الاشتراك، ورمز الدخول غير صالح.",
+  "checkWithTheVenueBeforeSubmittingA": "راجع المكان لمعرفة التفاصيل قبل إرسال طلب جديد.",
+  "yourBookingIsConfirmed": "حجزك مؤكد",
+  "bookingStatus": "حالة الحجز: {arg0}",
+  "@bookingStatus": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "payOnArrivalAtTheVenueKeep": "الدفع عند الوصول إلى المكان. احتفظ برقم الحجز للرجوع إليه.",
+  "checkYourBookingStatusBeforeVisitingThe": "راجع حالة الحجز قبل التوجه إلى المكان.",
+  "requestSent": "تم إرسال الطلب",
+  "theVenueMayContactYouToComplete": "قد يتواصل معك المكان لإتمام التفاصيل",
+  "membershipActivation": "تفعيل الاشتراك",
+  "datesAndEntryCodeAppearAfterActivation": "تظهر التواريخ ورمز الدخول بعد التفعيل",
+  "beforeVisitingTheClub": "قبل زيارتك للنادي",
+  "waitForConfirmationEntryCodesAreUnavailable": "انتظر تأكيد الطلب. رمز الدخول لا يكون متاحًا للطلبات المعلّقة.",
+  "readyToGetBackToTraining": "جاهز ترجع للتمرين؟",
+  "checkCurrentPricesAndPackagesBeforeRequesting": "راجع الأسعار والباقات الحالية قبل إنشاء طلب اشتراك جديد.",
+  "whatSNext": "ما الخطوة التالية؟",
+  "contactTheVenueToUnderstandWhyYour": "تواصل مع المكان لتوضيح سبب عدم قبول الطلب، أو استعرض باقة أخرى تناسبك.",
+  "browseCurrentPackages": "استعرض الباقات الحالية",
+  "chooseAnotherPackage": "اختيار باقة أخرى",
+  "viewVenueDetails": "عرض تفاصيل المكان",
+  "membershipInactive": "الاشتراك غير نشط",
+  "entryCodeUnavailable": "رمز الدخول غير متاح",
+  "makeSureYourMembershipIsActiveAnd": "تأكد من تفعيل الاشتراك وصلاحيته قبل زيارة النادي.",
+  "refreshStatus": "تحديث الحالة",
+  "showYourCodeWhenYouArriveAt": "أظهر الرمز عند وصولك للنادي",
+  "validUntil": "صالحة حتى {arg0}",
+  "@validUntil": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToDisplayEntryCode": "تعذر عرض رمز الدخول",
+  "entryCode": "رمز الدخول",
+  "showThisCodeAtReception": "أظهر الرمز لموظف الاستقبال",
+  "startDate": "تاريخ البداية",
+  "endDate": "تاريخ الانتهاء",
+  "thePriceHasChangedGoBackAnd": "تغيّر سعر الفترة. ارجع لاختيار الموعد مجددًا قبل التأكيد.",
+  "confirmBooking": "تأكيد الحجز",
+  "checkTheVenueDateAndTimeBefore": "راجع المكان والتاريخ والوقت قبل التأكيد",
+  "total": "الإجمالي",
+  "confirming": "جارٍ التأكيد…",
+  "bookingTime": "موعد الحجز",
+  "durationMinutes": "المدة: {arg0} دقيقة",
+  "@durationMinutes": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "payOnArrival": "الدفع عند الوصول",
+  "yourBookingIsConfirmedAfterAvailabilityIs": "يُؤكد الحجز بعد التحقق من توفر الفترة. يُدفع المبلغ عند الوصول إلى المكان.",
+  "notesOptional": "ملاحظات · اختياري",
+  "addAnyDetailsYouDLikeTo": "أضف أي تفاصيل تود مشاركتها",
+  "goBackAndChooseAnotherTime": "العودة لاختيار موعد آخر",
+  "confirmMembership": "تأكيد الاشتراك",
+  "reviewThePackageAndHowToConfirm": "راجع الباقة وطريقة تأكيد طلبك",
+  "sending": "جارٍ الإرسال…",
+  "sendRequest": "إرسال الطلب",
+  "membershipDuration2": "مدة الاشتراك: {arg0}",
+  "@membershipDuration2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmationMethod2": "طريقة التأكيد",
+  "viaWhatsapp": "عبر واتساب",
+  "contactTheVenueToCompleteConfirmation": "تواصل مع المكان لإتمام تأكيد الطلب",
+  "payAtTheVenueAfterYourRequest": "أكمل الدفع في المكان بعد تأكيد طلبك",
+  "yourRequestNeedsVenueConfirmation": "طلبك يحتاج تأكيد المكان",
+  "submittingARequestDoesnTActivateMembership": "إرسال الطلب لا يفعّل الاشتراك ولا يؤكد استلام الدفع. تبدأ العضوية بعد التفعيل.",
+  "nyouCanSafelySubmitTheSameRequest": "{arg0}\nيمكنك إعادة إرسال الطلب نفسه بأمان.",
+  "@nyouCanSafelySubmitTheSameRequest": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "venue": "المكان",
+  "confirmed": "مؤكد",
+  "completed": "مكتمل",
+  "inactive": "غير مفعّل",
+  "timedBooking2": "حجز موعد",
+  "durationUnavailable": "المدة غير متاحة",
+  "requestSentMembershipHasnTStartedYet": "الطلب مُرسل · لم يبدأ الاشتراك بعد",
+  "unavailable": "غير متاح",
+  "oneDay": "يوم واحد",
+  "oneWeek": "أسبوع واحد",
+  "oneMonth": "شهر واحد",
+  "oneYear": "سنة واحدة",
+  "savesYouSar": "{arg0} أوفر بـ {arg1} ر.س{arg2}",
+  "@savesYouSar": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "compareTheDetailsAndChooseWhatMatters": "قارن التفاصيل واختر حسب أولوياتك",
+  "chooseTwoClubsToCompare": "اختر ناديين للمقارنة",
+  "compareYourNextPlace": "قارن مكانك القادم",
+  "addAClubOrQuicklyReplaceYour": "أضف ناديًا أو استبدل اختيارك بسرعة",
+  "allTheDetailsThatMatterSideBy": "كل التفاصيل التي تهمّك، جنبًا إلى جنب.",
+  "aClearerChoiceWithTwoClubs": "قرار أوضح باختيار ناديين",
+  "compareBeforeYouChoose": "قارن قبل ما تختار",
+  "pricesFacilitiesAndRatingsSideBySide": "الأسعار والمرافق والتقييمات جنبًا إلى جنب.\nأضف ناديين وابدأ المقارنة.",
+  "chooseTheFirstPlace": "اختر المكان الأول",
+  "addTheFirstPlace": "أضف المكان الأول",
+  "changeYourChoice": "غيّر اختيارك",
+  "addTheSecondPlace": "أضف المكان الثاني",
+  "chooseThePlaceYouDLikeTo": "اختر المكان الذي تريد مقارنته أدناه.",
+  "yourChoiceIsSavedChooseTheOther": "اختيارك محفوظ، اختر المكان الآخر أدناه.",
+  "change2": "تغيير {arg0}",
+  "@change2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "searchByVenueOrNeighbourhood": "ابحث عن اسم المكان أو الحي",
+  "clear": "مسح",
+  "suggestedAlternatives": "اقتراحات للاستبدال",
+  "unableToLoadPlaces3": "تعذر تحميل الأماكن.",
+  "noMatchingPlacesTryAnotherSearch": "لا توجد أماكن مطابقة. جرّب بحثًا آخر.",
+  "choosingAPlaceOpensTheComparison": "اختيار المكان يفتح المقارنة مباشرة.",
+  "replace": "استبدال المكان {arg0}",
+  "@replace": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "yourChoiceInTheOtherSlotWill": "اختيارك في الخانة الأخرى سيبقى محفوظًا.",
+  "currentPlace": "المكان الحالي · {arg0}",
+  "@currentPlace": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToLoadComparisonDetails": "تعذر تحميل تفاصيل المقارنة.",
+  "packagePrice": "سعر الباقة",
+  "noReviews": "لا توجد تقييمات",
+  "outOf": "{arg0} من ٥",
+  "@outOf": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "numberOfBranches": "عدد الفروع",
+  "branches3": "{count, plural, one{{arg0} فرع} two{فرعان} few{{arg0} فروع} many{{arg0} فرعًا} other{{arg0} فرعًا}}",
+  "@branches3": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "available": "متوفر",
+  "unavailable2": "غير متوفر",
+  "pool2": "المسبح",
+  "sauna2": "الساونا",
+  "personalTrainer": "المدرب الشخصي",
+  "twoClubsTheRightChoiceForYou": "ناديان، واختيار على مقاسك",
+  "changePlaces": "تغيير الأماكن",
+  "isRatedHigherCompareFacilitiesAndChoose": "{arg0} أعلى تقييمًا. قارن المرافق واختر حسب أولوياتك.",
+  "@isRatedHigherCompareFacilitiesAndChoose": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "comparePricesFacilitiesAndRatingsToFind": "قارن الأسعار والمرافق والتقييمات واختر حسب أولوياتك.",
+  "detailedComparison": "المقارنة بالتفصيل",
+  "view": "عرض {arg0}",
+  "@view": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "greenHighlightsTheAdvantageForEachCriterion": "الخلفية الخضراء تبرز الميزة في كل معيار. تُعرض الأسعار حسب الباقات المتاحة لكل مكان رياضي.",
+  "venueReviews": "تقييمات المكان",
+  "everyExperienceMakesADifference": "كل تجربة تصنع فرقًا",
+  "writeTheFirstReview": "اكتب أول تقييم",
+  "membersExperiences": "تجارب المتدربين",
+  "unableToLoadReviews": "تعذر تحميل التقييمات",
+  "outOf2": "من ٥",
+  "reviews": "{count, plural, one{{arg0} تقييم} two{تقييمان} few{{arg0} تقييمات} many{{arg0} تقييمًا} other{{arg0} تقييمًا}}",
+  "@reviews": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "report": "إبلاغ",
+  "venueResponse": "رد المكان",
+  "solo": "فردية",
+  "group": "جماعية",
+  "family2": "عائلية",
+  "overallExperience": "التجربة العامة",
+  "staff": "الطاقم",
+  "cleanliness": "النظافة",
+  "facilities": "المرافق",
+  "valueForMoney": "القيمة مقابل السعر",
+  "chooseARatingForEveryCategory": "اختر تقييمًا لكل فئة.",
+  "chooseYourVisitDate": "اختر تاريخ الزيارة.",
+  "weVeReceivedYourReview": "وصلنا تقييمك",
+  "thanksForSharingYourExperience": "شكرًا لمشاركتك التجربة",
+  "backToReviews": "العودة للتقييمات",
+  "shareYourExperience": "شارك تجربتك",
+  "yourOpinionHelpsOthersChoose": "رأيك يساعد غيرك على الاختيار",
+  "noCompletedBookingsAvailableToReviewYou": "لا توجد حجوزات مكتملة متاحة للتقييم. يمكنك إضافة تقييم واحد لكل حجز.",
+  "chooseTheBookingYouDLikeTo": "اختر الحجز الذي تريد تقييمه",
+  "booking2": "حجز #{arg0} · {arg1}",
+  "@booking2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewBooking": "تقييم الحجز #{arg0}",
+  "@reviewBooking": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewTitle": "عنوان التقييم",
+  "anExperienceWorthRepeating": "تجربة تستحق التكرار",
+  "addATitleForYourReview": "أضف عنوانًا للتقييم",
+  "yourExperience": "تفاصيل تجربتك",
+  "whatDidYouLikeWhatCouldBe": "وش أعجبك؟ ووش ممكن يتحسّن؟",
+  "describeYourExperience": "اكتب تفاصيل تجربتك",
+  "visitDate": "تاريخ الزيارة",
+  "chooseDate": "اختر التاريخ",
+  "visitType": "نوع الزيارة",
+  "submitReview": "إرسال التقييم",
+  "outOf3": "{arg0}: {arg1} من 5",
+  "@outOf3": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "yourExperienceHelpsOthers": "تجربتك تساعد الآخرين",
+  "thankYouForYourTimeNyourReview": "شكرًا لوقتك ومشاركتك.\nتقييمك قيد المراجعة وسيظهر بعد اعتماده.",
+  "noReviewsForThisVenueYetNyour": "ما فيه تقييمات لهذا المكان بعد.\nرأيك يساعد غيرك يختار بثقة.",
+  "reportSentThankYou": "تم إرسال البلاغ. شكرًا لك.",
+  "reportAReview": "الإبلاغ عن تقييم",
+  "inappropriateContent": "محتوى غير لائق",
+  "offensiveLanguageOrContentThatDoesnT": "لغة مسيئة أو محتوى لا يناسب المجتمع",
+  "misleadingInformation": "معلومات مضللة",
+  "incorrectInformationOrAnExperienceThatIsn": "معلومات خاطئة أو تجربة غير حقيقية",
+  "advertisingOrRepeatedContent": "إعلان أو محتوى متكرر",
+  "promotionalContentOrContentUnrelatedToThe": "محتوى ترويجي أو غير متعلق بالمكان",
+  "additionalDetailsOptional": "تفاصيل إضافية · اختياري",
+  "tellUsMore": "أخبرنا المزيد",
+  "yourReportIsConfidentialYourIdentityWon": "البلاغ سري، ولن تظهر هويتك لصاحب التقييم.",
+  "submitReport": "إرسال البلاغ",
+  "signInToContinue2": "سجل الدخول للمتابعة.",
+  "youVeAlreadyReviewedThisBooking": "سبق أن أضفت تقييمًا لهذا الحجز.",
+  "yourSessionHasExpiredPleaseSignIn2": "انتهت الجلسة. سجل الدخول مجددًا.",
+  "unableToCompleteTheRequestPleaseTry": "تعذر إكمال الطلب. حاول مجددًا.",
+  "newLabel": "جديد",
+  "continueLabel": "متابعة",
+  "photoPosition": "{arg0} من {arg1}{arg2}",
+  "@photoPosition": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "verifiedSuffix": " · تم التحقق",
+  "firstPlace": "الأول",
+  "secondPlace": "الثاني",
+  "packagesAndTimedBooking": "باقات وحجز موعد",
+  "packages": "باقات",
+  "sortedByDistanceSuffix": " · مرتبة حسب المسافة",
+  "visitTypeSuffix": " · زيارة {type}",
+  "@visitTypeSuffix": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "monthlySuffix": " شهريًا",
+  "aiBannerTitle": "وين ودّك تلعب اليوم؟",
+  "aiBannerSubtitle": "خلي مساعد مضمار الذكي يساعدك"
+}

@@ -1,3 +1,4 @@
+import '../../../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import '../../domain/venue.dart';
 
@@ -15,9 +16,11 @@ class RadiusSlider extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('نطاق البحث'),
+            Text(context.l10n.searchRadius),
             Text(
-              '${arabicNumber(radius)} كم',
+              context.l10n.km2(
+                (formatNumber(radius, context.l10n.localeName)).toString(),
+              ),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],
@@ -27,14 +30,17 @@ class RadiusSlider extends StatelessWidget {
           min: 1,
           max: 30,
           divisions: 29,
-          label: '${arabicNumber(radius)} كم',
-          semanticFormatterCallback: (value) =>
-              '${arabicNumber(value)} كيلومتر',
+          label: context.l10n.km2(
+            (formatNumber(radius, context.l10n.localeName)).toString(),
+          ),
+          semanticFormatterCallback: (value) => context.l10n.kilometres(
+            (formatNumber(value, context.l10n.localeName)).toString(),
+          ),
           onChanged: (value) => onChanged(value.roundToDouble()),
         ),
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [Text('١ كم'), Text('٣٠ كم')],
+          children: [Text(context.l10n.km4), Text(context.l10n.km5)],
         ),
       ],
     );
@@ -70,7 +76,7 @@ class _RadiusSheetState extends State<_RadiusSheet> {
         const SizedBox(height: 24),
         FilledButton(
           onPressed: () => Navigator.pop(context, radius),
-          child: const Text('تطبيق النطاق'),
+          child: Text(context.l10n.applyRadius),
         ),
       ],
     ),

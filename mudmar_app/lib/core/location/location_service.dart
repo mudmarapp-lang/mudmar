@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'package:geolocator/geolocator.dart';
 
 class GeoPoint {
@@ -10,13 +11,12 @@ enum LocationProblem { disabled, denied, deniedForever, unavailable }
 class LocationFailure implements Exception {
   const LocationFailure(this.problem);
   final LocationProblem problem;
-  String get message => switch (problem) {
-    LocationProblem.disabled => 'فعّل خدمة الموقع في جهازك ثم أعد المحاولة',
-    LocationProblem.denied => 'اسمح بالوصول إلى الموقع لعرض الأماكن القريبة',
+  String message(AppLocalizations l10n) => switch (problem) {
+    LocationProblem.disabled => l10n.enableLocationServicesOnYourDeviceThen,
+    LocationProblem.denied => l10n.allowLocationAccessToSeeNearbyPlaces,
     LocationProblem.deniedForever =>
-      'فعّل إذن الموقع لمضمار من إعدادات التطبيق',
-    LocationProblem.unavailable =>
-      'تعذّر تحديد موقعك. حاول في مكان مفتوح ثم أعد المحاولة',
+      l10n.enableLocationPermissionForMudmarInApp,
+    LocationProblem.unavailable => l10n.unableToFindYourLocationTryAgain,
   };
 }
 

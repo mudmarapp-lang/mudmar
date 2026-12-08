@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,15 +29,15 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
           PageHeading(
             bottomPadding: 13,
             picker
-                ? 'اختر ناديين للمقارنة'
+                ? context.l10n.chooseTwoClubsToCompare
                 : items.length == 2
-                ? 'قارن مكانك القادم'
-                : 'المقارنة',
+                ? context.l10n.compareYourNextPlace
+                : context.l10n.compare,
             subtitle: picker
-                ? 'أضف ناديًا أو استبدل اختيارك بسرعة'
+                ? context.l10n.addAClubOrQuicklyReplaceYour
                 : items.length == 2
-                ? 'كل التفاصيل التي تهمّك، جنبًا إلى جنب.'
-                : 'قرار أوضح باختيار ناديين',
+                ? context.l10n.allTheDetailsThatMatterSideBy
+                : context.l10n.aClearerChoiceWithTwoClubs,
           ),
           Expanded(
             child: Padding(
@@ -69,8 +70,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              const Text(
-                                'قارن قبل ما تختار',
+                              Text(
+                                context.l10n.compareBeforeYouChoose,
                                 style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w700,
@@ -78,8 +79,10 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              const Text(
-                                'الأسعار والمرافق والتقييمات جنبًا إلى جنب.\nأضف ناديين وابدأ المقارنة.',
+                              Text(
+                                context
+                                    .l10n
+                                    .pricesFacilitiesAndRatingsSideBySide,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 14,
@@ -93,7 +96,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                         const SizedBox(height: 16),
                         FilledButton(
                           onPressed: () => setState(() => choosing = true),
-                          child: const Text('اختر المكان الأول'),
+                          child: Text(context.l10n.chooseTheFirstPlace),
                         ),
                       ],
                     )
@@ -242,10 +245,10 @@ class _ComparisonPickerState extends ConsumerState<ComparisonPicker> {
                     children: [
                       Text(
                         selected.isEmpty
-                            ? 'أضف المكان الأول'
+                            ? context.l10n.addTheFirstPlace
                             : selected.length == 2
-                            ? 'غيّر اختيارك'
-                            : 'أضف المكان الثاني',
+                            ? context.l10n.changeYourChoice
+                            : context.l10n.addTheSecondPlace,
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -255,8 +258,8 @@ class _ComparisonPickerState extends ConsumerState<ComparisonPicker> {
                       const SizedBox(height: 8),
                       Text(
                         selected.isEmpty
-                            ? 'اختر المكان الذي تريد مقارنته أدناه.'
-                            : 'اختيارك محفوظ، اختر المكان الآخر أدناه.',
+                            ? context.l10n.chooseThePlaceYouDLikeTo
+                            : context.l10n.yourChoiceIsSavedChooseTheOther,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       if (selected.length == 2)
@@ -266,7 +269,11 @@ class _ComparisonPickerState extends ConsumerState<ComparisonPicker> {
                               Expanded(
                                 child: TextButton(
                                   onPressed: () => _editSlot(i),
-                                  child: Text('تغيير ${selected[i].name}'),
+                                  child: Text(
+                                    context.l10n.change2(
+                                      (selected[i].name).toString(),
+                                    ),
+                                  ),
                                 ),
                               ),
                           ],
@@ -282,7 +289,7 @@ class _ComparisonPickerState extends ConsumerState<ComparisonPicker> {
                 onChanged: _search,
                 decoration: InputDecoration(
                   counterText: '',
-                  hintText: 'ابحث عن اسم المكان أو الحي',
+                  hintText: context.l10n.searchByVenueOrNeighbourhood,
                   hintStyle: const TextStyle(fontSize: 14),
                   prefixIcon: const Padding(
                     padding: EdgeInsets.all(16),
@@ -295,16 +302,16 @@ class _ComparisonPickerState extends ConsumerState<ComparisonPicker> {
                             search.clear();
                             _search('');
                           },
-                          child: const Text('مسح'),
+                          child: Text(context.l10n.clear),
                         ),
                 ),
               ),
               const SizedBox(height: 14),
               if (widget.slot != null)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 16),
                   child: Text(
-                    'اقتراحات للاستبدال',
+                    context.l10n.suggestedAlternatives,
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -335,19 +342,22 @@ class _ComparisonPickerState extends ConsumerState<ComparisonPicker> {
                   child: CircularProgressIndicator(),
                 ),
               if (error != null)
-                DetailFeedback('تعذر تحميل الأماكن.', retry: () => _load()),
+                DetailFeedback(
+                  context.l10n.unableToLoadPlaces3,
+                  retry: () => _load(),
+                ),
               if (!loading &&
                   error == null &&
                   candidates.isEmpty &&
                   selected.length < 2)
-                const DetailFeedback('لا توجد أماكن مطابقة. جرّب بحثًا آخر.'),
+                DetailFeedback(context.l10n.noMatchingPlacesTryAnotherSearch),
               if (!loading && error == null && nextPage != null)
                 TextButton(
                   onPressed: () => _load(),
-                  child: const Text('تحميل المزيد'),
+                  child: Text(context.l10n.loadMore),
                 ),
-              const Text(
-                'اختيار المكان يفتح المقارنة مباشرة.',
+              Text(
+                context.l10n.choosingAPlaceOpensTheComparison,
                 style: TextStyle(fontSize: 12, color: AppColors.muted),
               ),
               const SizedBox(height: 24),
@@ -388,21 +398,26 @@ Future<void> _replace(BuildContext context, int slot) =>
                   children: [
                     Expanded(
                       child: Text(
-                        'استبدال المكان ${slot == 0 ? 'الأول' : 'الثاني'}',
+                        context.l10n.replace(
+                          (slot == 0
+                                  ? context.l10n.firstPlace
+                                  : context.l10n.secondPlace)
+                              .toString(),
+                        ),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                     IconButton(
-                      tooltip: 'إغلاق',
+                      tooltip: context.l10n.close,
                       onPressed: () => Navigator.pop(context),
                       icon: const DesignAsset('compare_close', size: 16),
                     ),
                   ],
                 ),
-                const Align(
+                Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
-                    'اختيارك في الخانة الأخرى سيبقى محفوظًا.',
+                    context.l10n.yourChoiceInTheOtherSlotWill,
                     style: TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
                 ),
@@ -464,8 +479,10 @@ class _Candidate extends StatelessWidget {
                   ),
                   Text(
                     selected
-                        ? 'المكان الحالي · ${place.priceLabel}'
-                        : '${place.ratingLabel} · ${place.priceLabel}',
+                        ? context.l10n.currentPlace(
+                            (place.priceLabel(context.l10n)).toString(),
+                          )
+                        : '${place.ratingLabel(context.l10n)} · ${place.priceLabel(context.l10n)}',
                     maxLines: 2,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -505,7 +522,7 @@ class ComparisonResults extends ConsumerWidget {
     ];
     if (details.any((d) => d.hasError)) {
       return DetailFeedback(
-        'تعذر تحميل تفاصيل المقارنة.',
+        context.l10n.unableToLoadComparisonDetails,
         retry: () {
           for (final p in selected) {
             ref.invalidate(comparisonDetailsProvider(p.id));
@@ -523,26 +540,32 @@ class ComparisonResults extends ConsumerWidget {
         a.price != null &&
         b.price != null &&
         a.priceUnit.isNotEmpty &&
-        a.priceUnit != 'باقة' &&
-        a.priceUnit == b.priceUnit;
+        a.pricePeriod != 'package' &&
+        a.pricePeriod == b.pricePeriod;
     bool? allDay(Venue p) => p.openingHours.isEmpty
         ? null
         : List.generate(
             7,
             (day) => day,
           ).every((day) => p.schedule.on(day).any((period) => period.allDay));
-    bool amenity(Venue p, String name) =>
-        p.amenities.any((value) => value.contains(name));
+    bool amenity(Venue p, String name) => p.amenities.any(
+      (value) => value.toLowerCase().contains(name.toLowerCase()),
+    );
     final rows = <({String label, List<String> values, List<bool> highlights})>[
       (
-        label: comparablePrice && a.priceUnit == 'شهر'
-            ? 'السعر الشهري'
-            : 'سعر الباقة',
+        label: comparablePrice && a.pricePeriod == '30'
+            ? context.l10n.monthlyPrice
+            : context.l10n.packagePrice,
         values: [
           for (final p in places)
-            comparablePrice && p.priceUnit == 'شهر'
-                ? '${arabicNumber(p.price!)} ر.س'
-                : p.priceLabel,
+            comparablePrice && p.pricePeriod == '30'
+                ? context.l10n.sar2(
+                    (formatNumber(
+                      p.price!,
+                      context.l10n.localeName,
+                    )).toString(),
+                  )
+                : p.priceLabel(context.l10n),
         ],
         highlights: [
           comparablePrice && a.price! < b.price!,
@@ -550,12 +573,17 @@ class ComparisonResults extends ConsumerWidget {
         ],
       ),
       (
-        label: 'التقييم',
+        label: context.l10n.rating,
         values: [
           for (final p in places)
             p.rating == null
-                ? 'لا توجد تقييمات'
-                : '${arabicNumber(p.rating!)} من ٥',
+                ? context.l10n.noReviews
+                : context.l10n.outOf(
+                    (formatNumber(
+                      p.rating!,
+                      context.l10n.localeName,
+                    )).toString(),
+                  ),
         ],
         highlights: [
           a.rating != null && b.rating != null && a.rating! > b.rating!,
@@ -563,10 +591,16 @@ class ComparisonResults extends ConsumerWidget {
         ],
       ),
       (
-        label: 'عدد الفروع',
+        label: context.l10n.numberOfBranches,
         values: [
           for (final d in details)
-            '${arabicNumber(d.requireValue.branches)} فروع',
+            context.l10n.branches3(
+              (formatNumber(
+                d.requireValue.branches,
+                context.l10n.localeName,
+              )).toString(),
+              d.requireValue.branches,
+            ),
         ],
         highlights: [
           details[0].requireValue.branches > details[1].requireValue.branches,
@@ -574,14 +608,14 @@ class ComparisonResults extends ConsumerWidget {
         ],
       ),
       (
-        label: 'مفتوح ٢٤ ساعة',
+        label: context.l10n.openHours,
         values: [
           for (final p in places)
             allDay(p) == null
-                ? 'غير متاح'
+                ? context.l10n.unavailable
                 : allDay(p)!
-                ? 'متوفر'
-                : 'غير متوفر',
+                ? context.l10n.available
+                : context.l10n.unavailable2,
         ],
         highlights: [
           allDay(a) == true && allDay(b) == false,
@@ -589,15 +623,17 @@ class ComparisonResults extends ConsumerWidget {
         ],
       ),
       for (final entry in [
-        ('المسبح', 'مسبح'),
-        ('الساونا', 'ساونا'),
-        ('المدرب الشخصي', 'مدرب'),
+        (context.l10n.pool2, context.l10n.pool),
+        (context.l10n.sauna2, context.l10n.sauna),
+        (context.l10n.personalTrainer, context.l10n.trainer),
       ])
         (
           label: entry.$1,
           values: [
             for (final p in places)
-              amenity(p, entry.$2) ? 'متوفر' : 'غير متوفر',
+              amenity(p, entry.$2)
+                  ? context.l10n.available
+                  : context.l10n.unavailable2,
           ],
           highlights: [
             amenity(a, entry.$2) && !amenity(b, entry.$2),
@@ -609,9 +645,9 @@ class ComparisonResults extends ConsumerWidget {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'ناديان، واختيار على مقاسك',
+                context.l10n.twoClubsTheRightChoiceForYou,
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               ),
             ),
@@ -622,8 +658,8 @@ class ComparisonResults extends ConsumerWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: onChange,
-              child: const Text(
-                'تغيير الأماكن',
+              child: Text(
+                context.l10n.changePlaces,
                 style: TextStyle(fontSize: 12),
               ),
             ),
@@ -648,7 +684,7 @@ class ComparisonResults extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                comparisonSummary(a, b),
+                comparisonSummary(a, b, context.l10n),
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -658,16 +694,18 @@ class ComparisonResults extends ConsumerWidget {
               const SizedBox(height: 5),
               Text(
                 a.rating != null && b.rating != null && a.rating != b.rating
-                    ? '${a.rating! > b.rating! ? a.name : b.name} أعلى تقييمًا. قارن المرافق واختر حسب أولوياتك.'
-                    : 'قارن الأسعار والمرافق والتقييمات واختر حسب أولوياتك.',
+                    ? context.l10n.isRatedHigherCompareFacilitiesAndChoose(
+                        (a.rating! > b.rating! ? a.name : b.name).toString(),
+                      )
+                    : context.l10n.comparePricesFacilitiesAndRatingsToFind,
                 style: const TextStyle(fontSize: 12, color: AppColors.brand),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          'المقارنة بالتفصيل',
+        Text(
+          context.l10n.detailedComparison,
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 16),
@@ -773,7 +811,7 @@ class ComparisonResults extends ConsumerWidget {
                   onPressed: () =>
                       context.push('/places/${Uri.encodeComponent(p.id)}'),
                   child: Text(
-                    'عرض ${p.name}',
+                    context.l10n.view((p.name).toString()),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 14),
                   ),
@@ -782,8 +820,8 @@ class ComparisonResults extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 16),
-        const Text(
-          'الخلفية الخضراء تبرز الميزة في كل معيار. تُعرض الأسعار حسب الباقات المتاحة لكل مكان رياضي.',
+        Text(
+          context.l10n.greenHighlightsTheAdvantageForEachCriterion,
           style: TextStyle(fontSize: 11, color: AppColors.muted),
         ),
         const SizedBox(height: 24),
@@ -819,9 +857,9 @@ class _CompareHeader extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
+          PositionedDirectional(
             top: 3,
-            left: 3,
+            end: 3,
             child: TextButton(
               style: TextButton.styleFrom(
                 backgroundColor: Colors.white.withValues(alpha: .9),
@@ -831,8 +869,8 @@ class _CompareHeader extends StatelessWidget {
               ),
               onPressed: () => _replace(context, slot),
               child: Text(
-                'تغيير',
-                semanticsLabel: 'تغيير ${place.name}',
+                context.l10n.change,
+                semanticsLabel: context.l10n.change2((place.name).toString()),
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -840,11 +878,13 @@ class _CompareHeader extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
+          PositionedDirectional(
             top: 14,
-            right: 12,
+            start: 12,
             child: Text(
-              place.rating == null ? '—' : arabicNumber(place.rating!),
+              place.rating == null
+                  ? '—'
+                  : formatNumber(place.rating!, context.l10n.localeName),
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -852,10 +892,10 @@ class _CompareHeader extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
+          PositionedDirectional(
             bottom: 14,
-            right: 14,
-            left: 14,
+            start: 14,
+            end: 14,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -871,10 +911,9 @@ class _CompareHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  [
-                    place.district,
-                    place.city,
-                  ].where((s) => s.isNotEmpty).join('، '),
+                  [place.district, place.city]
+                      .where((s) => s.isNotEmpty)
+                      .join(context.l10n.formattedValue),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

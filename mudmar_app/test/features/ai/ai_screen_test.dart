@@ -1,9 +1,9 @@
+import 'package:mudmar_app/l10n/localization.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudmar_app/core/design/app_theme.dart';
@@ -90,7 +90,7 @@ void main() {
           theme: AppTheme.light,
           locale: const Locale('ar'),
           supportedLocales: const [Locale('ar')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: const RepaintBoundary(
             key: ValueKey('screen'),
             child: AiScreen(),

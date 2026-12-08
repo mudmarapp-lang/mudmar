@@ -1,14 +1,9 @@
+import '../../../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../auth/auth_sheet.dart';
 import '../../../../core/design/app_theme.dart';
 import '../../../../core/design/design_asset.dart';
-
-void showUpcomingSection(BuildContext context, String name) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('قسم $name سيُضاف مع التصاميم القادمة')),
-  );
-}
 
 class DiscoveryShell extends StatelessWidget {
   const DiscoveryShell({
@@ -45,7 +40,7 @@ class PageHeading extends StatelessWidget {
       children: [
         if (back)
           IconButton(
-            tooltip: 'رجوع',
+            tooltip: context.l10n.back,
             onPressed: () => context.canPop() ? context.pop() : context.go('/'),
             icon: const DesignAsset('4_43_imgIconArrowRight'),
           ),
@@ -85,7 +80,7 @@ class DiscoveryNavigation extends StatelessWidget {
           children: [
             _tab(
               context,
-              'اكتشف',
+              context.l10n.discover,
               '4_37_imgIconHouse',
               () => context.go('/'),
               active:
@@ -97,7 +92,7 @@ class DiscoveryNavigation extends StatelessWidget {
             ),
             _tab(
               context,
-              'المقارنة',
+              context.l10n.compare,
               '4_37_imgIconGitCompareArrows',
               () => context.go('/compare'),
               active: GoRouterState.of(context).uri.path == '/compare',
@@ -105,7 +100,7 @@ class DiscoveryNavigation extends StatelessWidget {
             Expanded(
               child: Semantics(
                 button: true,
-                label: 'الخريطة',
+                label: context.l10n.map,
                 child: InkWell(
                   onTap: () => context.go('/map'),
                   child: Column(
@@ -126,8 +121,8 @@ class DiscoveryNavigation extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      const Text(
-                        'الخريطة',
+                      Text(
+                        context.l10n.map,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -141,14 +136,14 @@ class DiscoveryNavigation extends StatelessWidget {
             ),
             _tab(
               context,
-              'حجوزاتي',
+              context.l10n.myBookings,
               '4_37_imgIconDumbbell',
               () => requireAuth(context, () => context.go('/profile/bookings')),
               active: GoRouterState.of(context).uri.path == '/profile/bookings',
             ),
             _tab(
               context,
-              'حسابي',
+              context.l10n.myAccount,
               '4_37_imgIconUserRound',
               () => requireAuth(context, () => context.go('/profile')),
               active:
@@ -184,6 +179,8 @@ class DiscoveryNavigation extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

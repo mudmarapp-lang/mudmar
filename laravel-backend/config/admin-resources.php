@@ -67,9 +67,17 @@ return [
                 'type' => 'text',
                 'required' => false,
             ],
+            'description_en' => [
+                'type' => 'text',
+                'required' => false,
+            ],
             'name' => [
                 'type' => 'string',
                 'required' => true,
+            ],
+            'name_en' => [
+                'type' => 'string',
+                'required' => false,
             ],
             'slug' => [
                 'type' => 'string',
@@ -229,6 +237,10 @@ return [
             'name' => [
                 'type' => 'string',
                 'required' => true,
+            ],
+            'name_en' => [
+                'type' => 'string',
+                'required' => false,
             ],
             'slug' => [
                 'type' => 'string',

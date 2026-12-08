@@ -1,3 +1,4 @@
+import '../../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,14 +149,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         _suggestions = results;
         _searching = false;
         _searchError = results.isEmpty
-            ? 'لم نجد هذا المكان في السعودية. جرّب اسمًا آخر.'
+            ? context.l10n.weCouldnTFindThisPlaceIn
             : null;
       });
     } catch (_) {
       if (mounted && request == _searchRequest) {
         setState(() {
           _searching = false;
-          _searchError = 'تعذّر البحث عن الأماكن. أعد المحاولة.';
+          _searchError = context.l10n.unableToSearchForPlacesPleaseTry;
         });
       }
     }
@@ -182,7 +183,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     } catch (_) {
       if (mounted && request == _searchRequest) {
         setState(() {
-          _searchError = 'تعذّر تحديد المكان. اختر مكانًا داخل السعودية.';
+          _searchError = context.l10n.unableToLocateThisPlaceChooseA;
           _showSuggestions = true;
         });
       }
@@ -223,10 +224,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     loading: () =>
                         const Center(child: CircularProgressIndicator()),
                     error: (_, _) =>
-                        const Center(child: Text('تعذّر تحميل الخريطة')),
+                        Center(child: Text(context.l10n.unableToLoadTheMap)),
                     data: (configured) => !configured
-                        ? const Center(
-                            child: Text('خريطة Google غير متاحة حاليًا'),
+                        ? Center(
+                            child: Text(
+                              context.l10n.googleMapsIsCurrentlyUnavailable,
+                            ),
                           )
                         : GoogleMap(
                             initialCameraPosition: CameraPosition(
@@ -299,10 +302,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           ),
                   ),
             ),
-            const Positioned(
+            const PositionedDirectional(
               top: 0,
-              left: 0,
-              right: 0,
+              end: 0,
+              start: 0,
               height: 160,
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -316,10 +319,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 ),
               ),
             ),
-            Positioned(
+            PositionedDirectional(
               top: 16,
-              left: 16,
-              right: 16,
+              end: 16,
+              start: 16,
               child: Material(
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
@@ -342,8 +345,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             setState(() => _showSuggestions = true);
                           }
                         },
-                        decoration: const InputDecoration(
-                          hintText: 'ابحث عن موقع',
+                        decoration: InputDecoration(
+                          hintText: context.l10n.searchForALocation,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
@@ -354,7 +357,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     ),
                     if (_search.text.isNotEmpty)
                       IconButton(
-                        tooltip: 'مسح البحث',
+                        tooltip: context.l10n.clearSearch,
                         onPressed: () {
                           _search.clear();
                           _onSearchChanged('');
@@ -362,7 +365,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         icon: const Icon(Icons.close, size: 18),
                       ),
                     IconButton(
-                      tooltip: 'تصفية',
+                      tooltip: context.l10n.filter,
                       onPressed: () {
                         setState(() => _showSuggestions = false);
                         showMapFilters(context, ref, fixedRadius: true);
@@ -377,10 +380,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               ),
             ),
             if (_showSuggestions)
-              Positioned(
+              PositionedDirectional(
                 top: 80,
-                left: 16,
-                right: 16,
+                end: 16,
+                start: 16,
                 child: Material(
                   color: Colors.white,
                   elevation: 4,
@@ -403,7 +406,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 TextButton(
                                   onPressed: () =>
                                       _onSearchChanged(_search.text),
-                                  child: const Text('إعادة المحاولة'),
+                                  child: Text(context.l10n.tryAgain),
                                 ),
                               ],
                             ),
@@ -427,33 +430,33 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 ),
               ),
             if (_locating || feed.isLoading || _resolving)
-              const Positioned(
+              const PositionedDirectional(
                 top: 78,
-                left: 24,
-                right: 24,
+                end: 24,
+                start: 24,
                 child: LinearProgressIndicator(),
               ),
-            Positioned(
-              left: 16,
+            PositionedDirectional(
+              end: 16,
               bottom: selected == null ? 24 : 160,
               child: FloatingActionButton.small(
                 heroTag: 'map-recenter',
-                tooltip: 'موقعي الحالي',
+                tooltip: context.l10n.myCurrentLocation,
                 onPressed: _locating ? null : _locate,
                 backgroundColor: Colors.white,
                 child: const DesignAsset('map_imgIconNavigation'),
               ),
             ),
             if (!_locating && (center == null || _locationFailure != null))
-              Positioned(
-                left: 72,
-                right: 16,
+              PositionedDirectional(
+                end: 72,
+                start: 16,
                 bottom: 24,
                 child: _message(
-                  _locationFailure?.message ??
-                      'اسمح باستخدام الموقع أو ابحث عن مكان في السعودية',
+                  _locationFailure?.message(context.l10n) ??
+                      context.l10n.allowLocationAccessOrSearchForA,
                   _locate,
-                  'إعادة تحديد موقعي',
+                  context.l10n.findMyLocationAgain,
                   settings:
                       _locationFailure?.problem == LocationProblem.disabled ||
                       _locationFailure?.problem ==
@@ -461,38 +464,38 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 ),
               ),
             if (center != null && feed.hasError && _locationFailure == null)
-              Positioned(
-                left: 72,
-                right: 16,
+              PositionedDirectional(
+                end: 72,
+                start: 16,
                 bottom: 24,
                 child: _message(
-                  'تعذّر تحميل الأماكن',
+                  context.l10n.unableToLoadPlaces,
                   () => ref.invalidate(mapFeedProvider),
-                  'إعادة المحاولة',
+                  context.l10n.tryAgain,
                 ),
               ),
             if (feed.asData?.value.loadMoreError != null)
-              Positioned(
+              PositionedDirectional(
                 top: 90,
-                left: 16,
-                right: 16,
+                end: 16,
+                start: 16,
                 child: _message(
-                  'تعذّر تحميل بعض الأماكن',
+                  context.l10n.unableToLoadSomePlaces,
                   ref.read(mapFeedProvider.notifier).retryRemaining,
-                  'إعادة المحاولة',
+                  context.l10n.tryAgain,
                 ),
               ),
             if (feed.asData?.value.loadingMore == true)
-              const Positioned(
+              const PositionedDirectional(
                 top: 78,
-                left: 24,
-                right: 24,
+                end: 24,
+                start: 24,
                 child: LinearProgressIndicator(),
               ),
             if (selected != null)
-              Positioned(
-                left: 16,
-                right: 16,
+              PositionedDirectional(
+                end: 16,
+                start: 16,
                 bottom: 24,
                 height: 120,
                 child: MapVenuePreview(venue: selected),
@@ -503,14 +506,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 _locationFailure == null &&
                 !feed.isLoading &&
                 venues.isEmpty)
-              Positioned(
-                left: 72,
-                right: 16,
+              PositionedDirectional(
+                end: 72,
+                start: 16,
                 bottom: 24,
                 child: _message(
-                  'لا توجد أماكن تطابق بحثك ضمن ٧ كم',
+                  context.l10n.noPlacesMatchYourSearchWithinKm,
                   () => showMapFilters(context, ref, fixedRadius: true),
-                  'تعديل التصفية',
+                  context.l10n.adjustFilters,
                 ),
               ),
           ],
@@ -543,7 +546,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         _locationFailure?.problem ==
                         LocationProblem.deniedForever,
                   ),
-              child: const Text('فتح الإعدادات'),
+              child: Text(context.l10n.openSettings),
             ),
         ],
       ),
@@ -596,8 +599,11 @@ class MapVenuePreview extends StatelessWidget {
                         ],
                         Text(
                           venue.rating == null
-                              ? 'بلا تقييم'
-                              : arabicNumber(venue.rating!),
+                              ? context.l10n.unrated
+                              : formatNumber(
+                                  venue.rating!,
+                                  context.l10n.localeName,
+                                ),
                           textDirection: TextDirection.ltr,
                         ),
                         if (venue.distance != null) ...[
@@ -605,7 +611,14 @@ class MapVenuePreview extends StatelessWidget {
                             padding: EdgeInsets.symmetric(horizontal: 8),
                             child: Text('·'),
                           ),
-                          Text('${arabicNumber(venue.distance!)} كم'),
+                          Text(
+                            context.l10n.km2(
+                              (formatNumber(
+                                venue.distance!,
+                                context.l10n.localeName,
+                              )).toString(),
+                            ),
+                          ),
                         ],
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 8),
@@ -613,7 +626,9 @@ class MapVenuePreview extends StatelessWidget {
                         ),
                         Flexible(
                           child: Text(
-                            venue.openNow ? 'مفتوح الآن' : 'مغلق الآن',
+                            venue.openNow
+                                ? context.l10n.openNow
+                                : context.l10n.closedNow,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -623,7 +638,7 @@ class MapVenuePreview extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    venue.priceLabel,
+                    venue.priceLabel(context.l10n),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

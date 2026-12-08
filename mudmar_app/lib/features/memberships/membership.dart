@@ -1,4 +1,4 @@
-import 'package:intl/intl.dart';
+import '../../l10n/localization.dart';
 import '../../core/network/api_config.dart';
 import '../discovery/domain/venue.dart';
 
@@ -16,7 +16,7 @@ class Membership {
   String get id => '${json['id']}';
   String get reference => json['reference'] as String? ?? id;
   String get placeId => '${json['place_id']}';
-  String get name => place['name'] as String? ?? 'المكان';
+  String name(AppLocalizations l10n) => place['name'] as String? ?? l10n.venue;
   bool get isSlot => json['type'] == 'slot';
   DateTime? get start =>
       DateTime.tryParse('${entitlement['activated_at'] ?? slot['starts_at']}');
@@ -38,32 +38,40 @@ class Membership {
       entitlement['status'] == 'expired' ||
       (end != null && !end!.isAfter(DateTime.now())) ||
       entitlement['remaining_sessions'] == 0;
-  String get status => active
-      ? 'نشط'
+  String status(AppLocalizations l10n) => active
+      ? l10n.active
       : pending
-      ? 'بانتظار التأكيد'
+      ? l10n.awaitingConfirmation
       : expired
-      ? 'منتهي'
+      ? l10n.expired
       : json['status'] == 'confirmed'
-      ? 'مؤكد'
+      ? l10n.confirmed
       : json['status'] == 'completed'
-      ? 'مكتمل'
-      : 'غير مفعّل';
-  String get packageName =>
+      ? l10n.completed
+      : l10n.inactive;
+  String packageName(AppLocalizations l10n) =>
       package['name_snapshot'] as String? ??
       (slot['resource'] as Map?)?['name'] as String? ??
-      'حجز موعد';
-  String get duration => package['validity_days_snapshot'] == null
-      ? 'المدة غير متاحة'
-      : membershipDuration(package['validity_days_snapshot'] as int);
-  String get price => '${arabicNumber(json['total_riyal'] as int? ?? 0)} ر.س';
-  String get method =>
-      json['confirmation_method'] == 'whatsapp' ? 'واتساب' : 'الدفع عند الوصول';
-  String get dates => isSlot
-      ? '${membershipDate(start)} · ${membershipTime(start)} — ${membershipTime(end)}'
+      l10n.timedBooking2;
+  String duration(AppLocalizations l10n) =>
+      package['validity_days_snapshot'] == null
+      ? l10n.durationUnavailable
+      : membershipDuration(package['validity_days_snapshot'] as int, l10n);
+  String price(AppLocalizations l10n) => l10n.sar2(
+    (formatNumber(
+      json['total_riyal'] as int? ?? 0,
+      l10n.localeName,
+    )).toString(),
+  );
+  String method(AppLocalizations l10n) =>
+      json['confirmation_method'] == 'whatsapp'
+      ? l10n.whatsapp
+      : l10n.payOnArrival;
+  String dates(AppLocalizations l10n) => isSlot
+      ? '${membershipDate(start, l10n)} · ${membershipTime(start, l10n)} — ${membershipTime(end, l10n)}'
       : pending
-      ? 'الطلب مُرسل · لم يبدأ الاشتراك بعد'
-      : '${membershipDate(start)} — ${membershipDate(end)}';
+      ? l10n.requestSentMembershipHasnTStartedYet
+      : '${membershipDate(start, l10n)} — ${membershipDate(end, l10n)}';
   String get photo => apiImage(
     (place['cover_image'] as Map?)?['path'] as String? ??
         (place['cover_image'] as Map?)?['url'] as String? ??
@@ -71,32 +79,30 @@ class Membership {
   );
 }
 
-String membershipDate(DateTime? date) => date == null
-    ? 'غير متاح'
-    : DateFormat('d MMMM y', 'ar')
-          .format(date.toUtc().add(const Duration(hours: 3)))
-          .replaceAllMapped(
-            RegExp(r'[0-9]'),
-            (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
-          );
+String membershipDate(DateTime? date, AppLocalizations l10n) => date == null
+    ? l10n.unavailable
+    : formatDate(
+        date.toUtc().add(const Duration(hours: 3)),
+        l10n.localeName,
+        'd MMMM y',
+      );
 String apiImage(String path) => path.isEmpty || path.startsWith('http')
     ? path
     : '${Uri.parse(ApiConfig.baseUrl).origin}/storage/${path.replaceFirst(RegExp(r'^/?storage/'), '')}';
 
-String membershipTime(DateTime? date) => date == null
-    ? 'غير متاح'
-    : DateFormat('HH:mm', 'ar')
-          .format(date.toUtc().add(const Duration(hours: 3)))
-          .replaceAllMapped(
-            RegExp(r'[0-9]'),
-            (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
-          );
+String membershipTime(DateTime? date, AppLocalizations l10n) => date == null
+    ? l10n.unavailable
+    : formatDate(
+        date.toUtc().add(const Duration(hours: 3)),
+        l10n.localeName,
+        'HH:mm',
+      );
 
-String membershipDuration(int days) => switch (days) {
-  1 => 'يوم واحد',
-  7 => 'أسبوع واحد',
-  30 => 'شهر واحد',
-  90 => '٣ أشهر',
-  365 => 'سنة واحدة',
-  _ => '${arabicNumber(days)} يوم',
+String membershipDuration(int days, AppLocalizations l10n) => switch (days) {
+  1 => l10n.oneDay,
+  7 => l10n.oneWeek,
+  30 => l10n.oneMonth,
+  90 => l10n.months,
+  365 => l10n.oneYear,
+  _ => l10n.days((formatNumber(days, l10n.localeName)).toString(), days),
 };

@@ -15,16 +15,19 @@ use Illuminate\Validation\ValidationException;
 
 class PlaceController extends Controller
 {
-    public function amenities(): array
+    public function amenities(Request $request): LengthAwarePaginator
     {
-        return ['data' => Amenity::query()->select(['id', 'name', 'slug'])->orderBy('id')->get()];
+        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100']);
+
+        return Amenity::query()->select(['id', 'name', 'name_en', 'slug'])->orderBy('id')
+            ->paginate($data['per_page'] ?? 100)->withQueryString();
     }
 
     public function categories(Request $request)
     {
         $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100']);
 
-        return Category::where('is_active', true)->orderBy('sort_order')->orderBy('id')->paginate($data['per_page'] ?? 100);
+        return Category::where('is_active', true)->orderBy('sort_order')->orderBy('id')->paginate($data['per_page'] ?? 100)->withQueryString();
     }
 
     public function index(Request $request)

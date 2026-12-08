@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +13,9 @@ import 'package:mudmar_app/features/compare/compare_screen.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
 import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
 import '../../support/demo_venue_repository.dart';
+import 'package:mudmar_app/l10n/localization.dart';
+
+final testL10n = lookupAppLocalizations(const Locale('ar'));
 
 Venue place(String id, {int price = 299, String unit = 'شهر'}) => Venue(
   id: id,
@@ -85,11 +87,15 @@ void main() {
   );
   test('summary uses selected names and comparable billing periods', () {
     expect(
-      comparisonSummary(place('c', price: 249), place('a')),
+      comparisonSummary(place('c', price: 249), place('a'), testL10n),
       contains('هلا فتنس أوفر بـ ٥٠'),
     );
     expect(
-      comparisonSummary(place('a'), place('b', price: 249, unit: 'سنة')),
+      comparisonSummary(
+        place('a'),
+        place('b', price: 249, unit: 'سنة'),
+        testL10n,
+      ),
       isNot(contains('أوفر')),
     );
   });
@@ -145,7 +151,7 @@ void main() {
             theme: AppTheme.light,
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             routerConfig: router,
           ),
         ),

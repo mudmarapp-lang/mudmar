@@ -1,3 +1,4 @@
+import 'package:mudmar_app/l10n/localization.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -13,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mudmar_app/core/design/app_theme.dart';
 import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'package:mudmar_app/features/profile/profile_screens.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import '../support/auth_fixture.dart';
 
 void main() {
@@ -107,7 +107,7 @@ void main() {
             theme: AppTheme.light,
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             routerConfig: router,
           ),
         ),

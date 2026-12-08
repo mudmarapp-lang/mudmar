@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,9 +74,7 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
       if (!mounted) return;
       // The server's quote is authoritative. A changed quote needs review.
       if (serverPrice != selection.slot.price) {
-        throw const FormatException(
-          'تغيّر سعر الفترة. ارجع لاختيار الموعد مجددًا قبل التأكيد.',
-        );
+        throw FormatException(context.l10n.thePriceHasChangedGoBackAnd);
       }
       await api.request('bookings/$bookingId/confirm', method: 'POST');
       ref.invalidate(profileProvider);
@@ -96,10 +95,15 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
     final selection = widget.selection;
     final slot = selection.slot;
     final duration = slot.end.difference(slot.start).inMinutes;
-    final price = '${arabicNumber(serverPrice ?? slot.price)} ر.س';
+    final price = context.l10n.sar2(
+      (formatNumber(
+        serverPrice ?? slot.price,
+        context.l10n.localeName,
+      )).toString(),
+    );
     return MembershipPage(
-      title: 'تأكيد الحجز',
-      subtitle: 'راجع المكان والتاريخ والوقت قبل التأكيد',
+      title: context.l10n.confirmBooking,
+      subtitle: context.l10n.checkTheVenueDateAndTimeBefore,
       footer: Container(
         color: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -112,8 +116,8 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const DetailText(
-                      'الإجمالي',
+                    DetailText(
+                      context.l10n.total,
                       size: 11,
                       color: AppColors.muted,
                     ),
@@ -129,7 +133,7 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
               const SizedBox(width: 20),
               Expanded(
                 child: MembershipAction(
-                  busy ? 'جارٍ التأكيد…' : 'تأكيد الحجز',
+                  busy ? context.l10n.confirming : context.l10n.confirmBooking,
                   onTap:
                       busy || (serverPrice != null && serverPrice != slot.price)
                       ? null
@@ -144,7 +148,10 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
         MembershipSummary(
           name: selection.place.name,
           detail: selection.resource.name,
-          meta: '${arabicNumber(duration)} دقيقة',
+          meta: context.l10n.minutes(
+            (formatNumber(duration, context.l10n.localeName)).toString(),
+            duration,
+          ),
           photo: selection.place.image,
         ),
         MembershipBox(
@@ -152,34 +159,36 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
-              const DetailText('موعد الحجز', size: 17, bold: true),
-              DetailText(membershipDate(slot.start), bold: true),
+              DetailText(context.l10n.bookingTime, size: 17, bold: true),
+              DetailText(membershipDate(slot.start, context.l10n), bold: true),
               DetailText(
-                '${membershipTime(slot.start)} — ${membershipTime(slot.end)}',
+                '${membershipTime(slot.start, context.l10n)} — ${membershipTime(slot.end, context.l10n)}',
                 size: 19,
                 bold: true,
                 color: AppColors.brand,
               ),
               DetailText(
-                'المدة: ${arabicNumber(duration)} دقيقة',
+                context.l10n.durationMinutes(
+                  (formatNumber(duration, context.l10n.localeName)).toString(),
+                ),
                 size: 12,
                 color: AppColors.muted,
               ),
             ],
           ),
         ),
-        const MembershipNotice(
-          'الدفع عند الوصول',
-          'يُؤكد الحجز بعد التحقق من توفر الفترة. يُدفع المبلغ عند الوصول إلى المكان.',
+        MembershipNotice(
+          context.l10n.payOnArrival,
+          context.l10n.yourBookingIsConfirmedAfterAvailabilityIs,
         ),
         TextField(
           controller: notes,
           enabled: body == null,
           maxLength: 2000,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'ملاحظات · اختياري',
-            hintText: 'أضف أي تفاصيل تود مشاركتها',
+          decoration: InputDecoration(
+            labelText: context.l10n.notesOptional,
+            hintText: context.l10n.addAnyDetailsYouDLikeTo,
           ),
         ),
         if (error != null)
@@ -193,7 +202,7 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
         if (error != null)
           TextButton(
             onPressed: busy ? null : () => context.pop(),
-            child: const Text('العودة لاختيار موعد آخر'),
+            child: Text(context.l10n.goBackAndChooseAnotherTime),
           ),
       ],
     );

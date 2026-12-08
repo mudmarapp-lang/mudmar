@@ -1,3 +1,5 @@
+import '../../../l10n/localization.dart';
+
 /// Weekdays follow the API: Sunday = 0, Saturday = 6.
 class OpeningPeriod {
   const OpeningPeriod({
@@ -20,22 +22,22 @@ class OpeningPeriod {
   bool get allDay => opensAt == 0 && closesAt >= 1439;
   bool contains(int minute) =>
       allDay || (minute >= opensAt && minute < closesAt);
-  String get label => allDay
-      ? 'مفتوح ٢٤ ساعة'
-      : '${formatOpeningTime(opensAt)} – ${formatOpeningTime(closesAt)}';
+  String label(AppLocalizations l10n) => allDay
+      ? l10n.openHours
+      : '${formatOpeningTime(opensAt, l10n)} – ${formatOpeningTime(closesAt, l10n)}';
 }
 
 class WeeklyHours {
   const WeeklyHours(this.periods);
   final List<OpeningPeriod> periods;
-  static const days = [
-    'الأحد',
-    'الاثنين',
-    'الثلاثاء',
-    'الأربعاء',
-    'الخميس',
-    'الجمعة',
-    'السبت',
+  static List<String> days(AppLocalizations l10n) => [
+    l10n.sunday,
+    l10n.monday,
+    l10n.tuesday,
+    l10n.wednesday,
+    l10n.thursday,
+    l10n.friday,
+    l10n.saturday,
   ];
   static DateTime riyadhTime(DateTime instant) =>
       instant.toUtc().add(const Duration(hours: 3));
@@ -43,13 +45,13 @@ class WeeklyHours {
   List<OpeningPeriod> on(int weekday) =>
       periods.where((p) => p.weekday == weekday).toList()
         ..sort((a, b) => a.opensAt.compareTo(b.opensAt));
-  String labelFor(int weekday) {
+  String labelFor(int weekday, AppLocalizations l10n) {
     final hours = on(weekday);
     return periods.isEmpty
-        ? 'ساعات العمل غير متاحة'
+        ? l10n.openingHoursUnavailable
         : hours.isEmpty
-        ? 'مغلق'
-        : hours.map((p) => p.label).join('\n');
+        ? l10n.closed
+        : hours.map((p) => p.label(l10n)).join('\n');
   }
 
   bool isOpenAt(DateTime instant) {
@@ -59,27 +61,30 @@ class WeeklyHours {
     ).any((p) => p.contains(local.hour * 60 + local.minute));
   }
 
-  String statusAt(DateTime instant) {
-    if (periods.isEmpty) return 'ساعات العمل غير متاحة';
+  String statusAt(DateTime instant, AppLocalizations l10n) {
+    if (periods.isEmpty) return l10n.openingHoursUnavailable;
     final local = riyadhTime(instant);
     final hours = on(local.weekday % 7);
     final minute = local.hour * 60 + local.minute;
     final current = hours.where((p) => p.contains(minute)).firstOrNull;
     if (current != null) {
       return current.allDay
-          ? 'مفتوح ٢٤ ساعة'
-          : 'مفتوح الآن · يغلق ${formatOpeningTime(current.closesAt)}';
+          ? l10n.openHours
+          : l10n.openNowClosesAt(
+              (formatOpeningTime(current.closesAt, l10n)).toString(),
+            );
     }
     final next = hours.where((p) => p.opensAt > minute).firstOrNull;
     return next == null
-        ? 'مغلق الآن'
-        : 'مغلق الآن · يفتح ${formatOpeningTime(next.opensAt)}';
+        ? l10n.closedNow
+        : l10n.closedNowOpensAt(
+            (formatOpeningTime(next.opensAt, l10n)).toString(),
+          );
   }
 }
 
-String formatOpeningTime(int minutes) {
-  final hour = minutes ~/ 60;
-  final digits =
-      '${hour % 12 == 0 ? 12 : hour % 12}:${(minutes % 60).toString().padLeft(2, '0')}';
-  return '${digits.replaceAllMapped(RegExp(r'[0-9]'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)])} ${hour < 12 ? 'ص' : 'م'}';
-}
+String formatOpeningTime(int minutes, AppLocalizations l10n) => formatDate(
+  DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60),
+  l10n.localeName,
+  'h:mm a',
+);

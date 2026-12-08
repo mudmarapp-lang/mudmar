@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/auth_controller.dart';
@@ -35,7 +36,10 @@ class FavoritesScreen extends ConsumerWidget {
       navigation: false,
       child: Column(
         children: [
-          const PageHeading('المفضلة', subtitle: 'أماكنك المحفوظة'),
+          PageHeading(
+            context.l10n.favourites,
+            subtitle: context.l10n.yourSavedPlaces,
+          ),
           Expanded(
             child: ref
                 .watch(favoritesFeedProvider)
@@ -45,11 +49,11 @@ class FavoritesScreen extends ConsumerWidget {
                   error: (_, _) => Center(
                     child: TextButton(
                       onPressed: () => ref.invalidate(favoritesFeedProvider),
-                      child: const Text('تعذر تحميل المفضلة · إعادة المحاولة'),
+                      child: Text(context.l10n.unableToLoadFavouritesTryAgain),
                     ),
                   ),
                   data: (feed) => feed.items.isEmpty
-                      ? const Center(child: Text('لا توجد أماكن محفوظة بعد'))
+                      ? Center(child: Text(context.l10n.noSavedPlacesYet))
                       : RefreshIndicator(
                           onRefresh: () async {
                             ref.invalidate(favoritesFeedProvider);

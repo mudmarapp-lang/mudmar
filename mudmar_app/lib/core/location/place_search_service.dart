@@ -18,12 +18,17 @@ abstract interface class PlaceSearchService {
 }
 
 class NativePlaceSearchService implements PlaceSearchService {
+  NativePlaceSearchService({this.languageCode = 'ar'});
+  final String languageCode;
   static const _channel = MethodChannel('sa.mudmar/places');
 
   @override
   Future<List<PlaceSuggestion>> search(String query) async {
     final results = await _channel
-        .invokeListMethod<dynamic>('search', {'query': query.trim()})
+        .invokeListMethod<dynamic>('search', {
+          'query': query.trim(),
+          'language': languageCode,
+        })
         .timeout(const Duration(seconds: 10));
     return [
       for (final item in results ?? [])
@@ -38,7 +43,10 @@ class NativePlaceSearchService implements PlaceSearchService {
   @override
   Future<ResolvedLocation> resolve(PlaceSuggestion suggestion) async {
     final place = await _channel
-        .invokeMapMethod<String, dynamic>('resolve', {'id': suggestion.id})
+        .invokeMapMethod<String, dynamic>('resolve', {
+          'id': suggestion.id,
+          'language': languageCode,
+        })
         .timeout(const Duration(seconds: 10));
     if (place == null || place['countryCode'] != 'SA') {
       throw StateError('Place must be in Saudi Arabia');

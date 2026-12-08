@@ -74,7 +74,7 @@ void main() {
     expect(repo.queries.last.origin!.longitude, 50.1);
     expect(repo.queries.last.radius, 5);
     expect(repo.queries.last.nearby, isTrue);
-    expect(find.text('الدمام، الشاطئ · ضمن ٥ كم'), findsOneWidget);
+    expect(find.text('الدمام · الشاطئ · ضمن ٥ كم'), findsOneWidget);
   });
 
   testWidgets('filter radius is applied while retaining the selected center', (

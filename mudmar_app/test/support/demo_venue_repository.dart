@@ -78,6 +78,15 @@ class DemoVenueRepository implements VenueRepository {
   @override
   Future<List<Venue>> search(VenueQuery query) async {
     final text = query.text.trim().toLowerCase();
+    final selectedCategory = (await categories())
+        .where(
+          (category) =>
+              category.slug == query.category ||
+              category.id == query.category ||
+              category.name == query.category,
+        )
+        .firstOrNull;
+    final categoryName = selectedCategory?.name ?? query.category;
     final result = venues
         .where(
           (v) =>
@@ -85,7 +94,7 @@ class DemoVenueRepository implements VenueRepository {
                   '${v.name} ${v.category} ${v.district}'
                       .toLowerCase()
                       .contains(text)) &&
-              (query.category == null || v.category == query.category) &&
+              (query.category == null || v.category == categoryName) &&
               (!query.openNow || v.openNow) &&
               (!query.nearby || (v.distance ?? 0) <= query.radius) &&
               (query.collection != VenueCollection.recommended ||

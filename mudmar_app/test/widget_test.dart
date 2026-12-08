@@ -1,3 +1,4 @@
+import 'package:mudmar_app/l10n/localization.dart';
 import 'package:mudmar_app/features/favorites/favorite_controller.dart';
 import 'support/auth_fixture.dart';
 import 'package:mudmar_app/features/auth/auth_controller.dart';
@@ -31,6 +32,7 @@ void main() {
     WidgetTester tester,
     String path, {
     Size size = const Size(390, 844),
+    Locale locale = const Locale('ar'),
   }) async {
     tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
@@ -43,6 +45,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
       overrides: [
+        initialLocaleProvider.overrideWithValue(locale),
         authProvider.overrideWith(SignedInAuthController.new),
         authClientProvider.overrideWithValue(favoriteTestClient()),
         venueRepositoryProvider.overrideWithValue(DemoVenueRepository()),
@@ -129,6 +132,48 @@ void main() {
         });
       }
     });
+  }
+  for (final width in [390.0, 320.0]) {
+    for (final path in [
+      '/',
+      '/search',
+      '/nearby',
+      '/categories',
+      '/sort',
+      '/compare',
+      '/ai',
+    ]) {
+      testWidgets('English $path uses LTR at $width', (tester) async {
+        await launch(
+          tester,
+          path,
+          locale: const Locale('en'),
+          size: Size(width, 844),
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          Directionality.of(tester.element(find.byType(Scaffold).first)),
+          TextDirection.ltr,
+        );
+        if (path == '/' &&
+            width == 390 &&
+            const bool.fromEnvironment('CAPTURE_SCREENS')) {
+          await tester.runAsync(() async {
+            final boundary = tester.renderObject<RenderRepaintBoundary>(
+              find.byKey(const ValueKey('capture')),
+            );
+            final image = await boundary.toImage();
+            final bytes = await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            await File(
+              '/tmp/mudmar-home-en.png',
+            ).writeAsBytes(bytes!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+      });
+    }
   }
   testWidgets('search handles empty results and reset recovers', (
     tester,

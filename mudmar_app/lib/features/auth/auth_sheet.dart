@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,7 +45,9 @@ Future<void> requireAuth(BuildContext context, VoidCallback action) async {
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر التحقق من الحساب. حاول مرة أخرى.')),
+        SnackBar(
+          content: Text(context.l10n.unableToVerifyYourAccountPleaseTry),
+        ),
       );
     }
   }
@@ -174,7 +177,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     final value = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('تعديل البريد الإلكتروني'),
+        title: Text(context.l10n.editEmailAddress),
         content: TextFormField(
           initialValue: updatedEmail,
           onChanged: (value) => updatedEmail = value,
@@ -185,11 +188,11 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, updatedEmail.trim()),
-            child: const Text('إرسال الرمز'),
+            child: Text(context.l10n.sendCode),
           ),
         ],
       ),
@@ -211,11 +214,9 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
           controller: controller,
           style: const TextStyle(fontSize: 15),
           obscureText: password,
-          textAlign: TextAlign.right,
+          textAlign: TextAlign.start,
           keyboardType: email ? TextInputType.emailAddress : TextInputType.text,
-          textDirection: email || password
-              ? TextDirection.ltr
-              : TextDirection.rtl,
+          textDirection: email || password ? TextDirection.ltr : null,
           autofillHints: email
               ? const [AutofillHints.email]
               : password
@@ -231,24 +232,26 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                 ? 'name@example.com'
                 : password
                 ? (confirmation
-                      ? 'أعد إدخال كلمة المرور'
+                      ? context.l10n.reEnterYourPassword
                       : _step == AuthStep.register
-                      ? '١٢ حرفًا على الأقل'
+                      ? context.l10n.atLeastCharacters
                       : '••••••••')
-                : label == 'الاسم الأول'
-                ? 'أحمد'
-                : 'العتيبي',
+                : label == context.l10n.firstName
+                ? context.l10n.ahmed
+                : context.l10n.alotaibi,
             hintStyle: const TextStyle(fontSize: 15, color: AppColors.ink),
             contentPadding: const EdgeInsets.fromLTRB(16, 32, 16, 14),
           ),
           validator: (value) {
-            if (value == null || value.trim().isEmpty) return 'هذا الحقل مطلوب';
+            if (value == null || value.trim().isEmpty) {
+              return context.l10n.thisFieldIsRequired;
+            }
             if (email &&
                 !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.trim())) {
-              return 'أدخل بريدًا إلكترونيًا صحيحًا';
+              return context.l10n.enterAValidEmailAddress;
             }
             if (confirmation && value != _password.text) {
-              return 'كلمتا المرور غير متطابقتين';
+              return context.l10n.passwordsDoNotMatch;
             }
             if (password &&
                 !confirmation &&
@@ -257,14 +260,14 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                     !RegExp('[a-z]').hasMatch(value) ||
                     !RegExp('[A-Z]').hasMatch(value) ||
                     !RegExp('[0-9]').hasMatch(value))) {
-              return '١٢ حرفًا تشمل أحرفًا كبيرة وصغيرة وأرقامًا';
+              return context.l10n.charactersWithUppercaseAndLowercaseLettersAnd;
             }
             return null;
           },
         ),
-        Positioned(
+        PositionedDirectional(
           top: 14,
-          right: 16,
+          start: 16,
           child: IgnorePointer(
             child: ExcludeSemantics(
               child: Text(
@@ -320,13 +323,13 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
               ),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 18, vertical: 17),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'مضمار',
+                  context.l10n.mudmar,
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w700,
@@ -335,7 +338,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                 ),
                 Spacer(),
                 Text(
-                  'اختيار مكانك يبدأ من هنا',
+                  context.l10n.yourNextPlaceStartsHere,
                   style: TextStyle(fontSize: 13, color: Colors.white),
                 ),
               ],
@@ -367,8 +370,8 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
           ),
         ),
         const SizedBox(height: 13),
-        const Text(
-          'أرسلنا رمز التحقق إلى',
+        Text(
+          context.l10n.weSentAVerificationCodeTo,
           style: TextStyle(fontSize: 13, color: AppColors.muted),
         ),
         Text(
@@ -395,7 +398,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
               (i) => Expanded(
                 child: Container(
                   height: 56,
-                  margin: EdgeInsets.only(right: i == 5 ? 0 : 10),
+                  margin: EdgeInsetsDirectional.only(start: i == 5 ? 0 : 10),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -421,7 +424,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
         ),
         Positioned.fill(
           child: Semantics(
-            label: 'رمز التحقق المكوّن من ٦ أرقام',
+            label: context.l10n.digitVerificationCode,
             child: TextFormField(
               controller: _code,
               focusNode: _codeFocus,
@@ -444,7 +447,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
               enableInteractiveSelection: true,
               onFieldSubmitted: (_) => _submit(),
               validator: (value) =>
-                  value?.length == 6 ? null : 'أدخل الرمز المكوّن من ٦ أرقام',
+                  value?.length == 6 ? null : context.l10n.enterTheDigitCode,
             ),
           ),
         ),
@@ -455,10 +458,22 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
   @override
   Widget build(BuildContext context) {
     final (title, subtitle) = switch (_step) {
-      AuthStep.guest => ('خلّ اختياراتك معك', 'سجّل دخولك لمزيد من المزايا'),
-      AuthStep.login => ('أهلًا بعودتك', 'ادخل لحسابك وكمّل رحلتك'),
-      AuthStep.register => ('انضم إلى مضمار', 'حساب واحد لاختياراتك وتجاربك'),
-      AuthStep.verify => ('تحقّق من بريدك', 'باقي خطوة واحدة'),
+      AuthStep.guest => (
+        context.l10n.keepYourFavouritesWithYou,
+        context.l10n.signInForMoreFeatures,
+      ),
+      AuthStep.login => (
+        context.l10n.welcomeBack,
+        context.l10n.signInAndContinueYourJourney,
+      ),
+      AuthStep.register => (
+        context.l10n.joinMudmar,
+        context.l10n.oneAccountForYourPlacesAndExperiences,
+      ),
+      AuthStep.verify => (
+        context.l10n.checkYourEmail,
+        context.l10n.justOneMoreStep,
+      ),
     };
     return TextButtonTheme(
       data: TextButtonThemeData(
@@ -503,7 +518,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         IconButton(
-                          tooltip: 'رجوع',
+                          tooltip: context.l10n.back,
                           onPressed: _busy
                               ? null
                               : () {
@@ -540,39 +555,41 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                       _brand(),
                     if (_step == AuthStep.guest) ...[
                       _panel(
-                        'مفضلتك وتجاربك، في مكان واحد',
-                        'حسابك يتيح لك حفظ الأماكن، كتابة التقييمات، ومتابعة الاشتراكات.',
+                        context.l10n.yourFavouritesAndExperiencesTogether,
+                        context.l10n.savePlacesWriteReviewsAndManageYour,
                       ),
                       FilledButton(
                         onPressed: () => _go(AuthStep.login),
-                        child: const Text('تسجيل الدخول'),
+                        child: Text(context.l10n.signIn),
                       ),
                       TextButton(
                         onPressed: () => _go(AuthStep.register),
-                        child: const Text('إنشاء حساب جديد'),
+                        child: Text(context.l10n.createAnAccount),
                       ),
                     ],
                     if (_step == AuthStep.register) ...[
                       _panel(
-                        'خلّ اختياراتك معك',
-                        'احفظ المفضلة، شارك تجربتك، وتابع اشتراكاتك.',
+                        context.l10n.keepYourFavouritesWithYou,
+                        context.l10n.saveFavouritesShareYourExperienceAndTrack,
                       ),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 10,
                         children: [
-                          Expanded(child: _field('الاسم الأول', _first)),
-                          Expanded(child: _field('اسم العائلة', _last)),
+                          Expanded(
+                            child: _field(context.l10n.firstName, _first),
+                          ),
+                          Expanded(child: _field(context.l10n.lastName, _last)),
                         ],
                       ),
                     ],
                     if (_step == AuthStep.login ||
                         _step == AuthStep.register) ...[
-                      _field('البريد الإلكتروني', _email, email: true),
-                      _field('كلمة المرور', _password, password: true),
+                      _field(context.l10n.emailAddress, _email, email: true),
+                      _field(context.l10n.password, _password, password: true),
                       if (_step == AuthStep.register)
                         _field(
-                          'تأكيد كلمة المرور',
+                          context.l10n.confirmPassword,
                           _confirm,
                           password: true,
                           confirmation: true,
@@ -604,35 +621,40 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                                 ),
                               )
                             : Text(switch (_step) {
-                                AuthStep.register => 'إنشاء الحساب',
-                                AuthStep.verify => 'تأكيد البريد الإلكتروني',
-                                _ => 'تسجيل الدخول',
+                                AuthStep.register => context.l10n.createAccount,
+                                AuthStep.verify => context.l10n.verifyEmail,
+                                _ => context.l10n.signIn,
                               }),
                       ),
                     if (_step == AuthStep.login)
                       TextButton(
                         onPressed: _busy ? null : () => _go(AuthStep.register),
-                        child: const Text('جديد في مضمار؟ إنشاء حساب'),
+                        child: Text(context.l10n.newToMudmarCreateAnAccount),
                       ),
                     if (_step == AuthStep.register)
                       TextButton(
                         onPressed: _busy ? null : () => _go(AuthStep.login),
-                        child: const Text('عندك حساب؟ تسجيل الدخول'),
+                        child: Text(context.l10n.alreadyHaveAnAccountSignIn),
                       ),
                     if (_step == AuthStep.verify) ...[
                       TextButton(
                         onPressed: _busy || _remaining > 0 ? null : _resend,
                         child: Text(
                           _remaining > 0
-                              ? 'لم يصلك الرمز؟ أعد الإرسال بعد ٠:${_remaining.toString().padLeft(2, '0')}'
-                              : 'لم يصلك الرمز؟ أعد الإرسال',
+                              ? context.l10n.didnTReceiveACodeResendIn(
+                                  (_remaining.toString().padLeft(
+                                    2,
+                                    '0',
+                                  )).toString(),
+                                )
+                              : context.l10n.didnTReceiveACodeResend,
                         ),
                       ),
                       TextButton(
                         onPressed: _busy || _remaining > 0
                             ? null
                             : _changeEmail,
-                        child: const Text('تعديل البريد الإلكتروني'),
+                        child: Text(context.l10n.editEmailAddress),
                       ),
                     ],
                     if (_step == AuthStep.guest || _step == AuthStep.login)
@@ -640,8 +662,8 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                         onPressed: _busy
                             ? null
                             : () => Navigator.pop(context, false),
-                        child: const Text(
-                          'أكمل التصفح كضيف',
+                        child: Text(
+                          context.l10n.continueAsAGuest,
                           style: TextStyle(color: AppColors.muted),
                         ),
                       ),

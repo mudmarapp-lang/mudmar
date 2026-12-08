@@ -13,12 +13,12 @@ class AreaAddress {
   String get areaLabel => [
     city,
     if (neighborhood != city) neighborhood,
-  ].where((value) => value.isNotEmpty).join('، ');
+  ].where((value) => value.isNotEmpty).join(' · ');
   String get label => [
     placeName,
     if (city != placeName) city,
     if (neighborhood != city && neighborhood != placeName) neighborhood,
-  ].where((value) => value.isNotEmpty).join('، ');
+  ].where((value) => value.isNotEmpty).join(' · ');
   factory AreaAddress.fromPlacemark(geo.Placemark place) => AreaAddress(
     city:
         (place.locality?.trim().isNotEmpty == true
@@ -42,9 +42,11 @@ abstract interface class AddressService {
 }
 
 class NativeAddressService implements AddressService {
+  NativeAddressService({this.locale = const Locale('ar')});
+  final Locale locale;
   @override
   Future<AreaAddress> reverse(GeoPoint point) async {
-    final places = await geo.Geocoding(locale: const Locale('ar'))
+    final places = await geo.Geocoding(locale: locale)
         .placemarkFromCoordinates(point.latitude, point.longitude)
         .timeout(const Duration(seconds: 10));
     for (final place in places) {
@@ -57,7 +59,7 @@ class NativeAddressService implements AddressService {
   @override
   Future<List<ResolvedLocation>> search(String text) async {
     final locations = await geo.Geocoding(
-      locale: const Locale('ar'),
+      locale: locale,
     ).locationFromAddress(text).timeout(const Duration(seconds: 10));
     final result = <ResolvedLocation>[];
     for (final location in locations.take(5)) {

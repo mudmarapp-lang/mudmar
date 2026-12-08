@@ -40,7 +40,7 @@ class MapFiltersTest extends TestCase
         $this->getJson('/api/v1/places?amenities[]=missing')->assertOk()->assertJsonPath('total', 0);
     }
 
-    public function test_all_seeded_amenities_are_returned_in_one_request_and_seeding_is_repeatable(): void
+    public function test_seeded_amenities_fit_one_bounded_page_and_seeding_is_repeatable(): void
     {
         $this->seed(AmenitiesSeeder::class);
         $this->seed(AmenitiesSeeder::class);
@@ -48,7 +48,7 @@ class MapFiltersTest extends TestCase
         $this->assertSame(Amenity::orderBy('id')->pluck('slug')->all(), array_column($response->json('data'), 'slug'));
         $this->assertContains('accessible', array_column($response->json('data'), 'slug'));
         $this->assertContains('women-section', array_column($response->json('data'), 'slug'));
-        $this->assertArrayNotHasKey('next_page_url', $response->json());
+        $response->assertJsonPath('next_page_url', null)->assertJsonPath('per_page', 100)->assertJsonPath('total', 20);
         $amenity = Amenity::where('slug', 'pool')->firstOrFail();
         $amenity->update(['name' => 'Custom pool']);
         $this->seed(AmenitiesSeeder::class);

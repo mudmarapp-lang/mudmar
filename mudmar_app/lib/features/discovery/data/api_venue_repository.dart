@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show Locale;
+import '../../../l10n/localization.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../domain/venue.dart';
@@ -15,8 +17,11 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
     this.onResponse,
     this.getToken,
     this.onFavorites,
-  }) : base = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/'),
+    AppLocalizations? localizations,
+  }) : l10n = localizations ?? lookupAppLocalizations(const Locale('ar')),
+       base = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/'),
        now = now ?? DateTime.now;
+  final AppLocalizations l10n;
   final Future<String?> Function()? getToken;
   final void Function(String? token, Map<String, bool> values)? onFavorites;
   final http.Client client;
@@ -38,7 +43,7 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
           uri,
           headers: {
             'Accept': 'application/json',
-            'Accept-Language': 'ar',
+            'Accept-Language': l10n.localeName,
             if (token != null) 'Authorization': 'Bearer $token',
           },
         )
@@ -64,7 +69,8 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
 
   @override
   Future<List<VenueAmenity>> amenities() async {
-    final payload = await _get('amenities') as Map<String, dynamic>;
+    final payload =
+        await _get('amenities', {'per_page': '100'}) as Map<String, dynamic>;
     return (payload['data'] as List<dynamic>)
         .map(
           (row) => VenueAmenity(
@@ -151,7 +157,10 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
     if (query.text.trim().isNotEmpty) parameters['search'] = query.text.trim();
     if (query.category != null) {
       final matches = (await categories()).where(
-        (c) => c.name == query.category,
+        (c) =>
+            c.id == query.category ||
+            c.slug == query.category ||
+            c.name == query.category,
       );
       if (matches.isEmpty) return const VenuePage(items: [], total: 0);
       parameters['category_id'] = matches.first.id;
@@ -195,15 +204,12 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
           );
     final package = packages.firstOrNull;
     final days = package?['validity_days'];
+    final periodAccess = package?['benefit_type'] == 'period_access';
     final priceUnit = package == null
         ? ''
-        : package['benefit_type'] == 'period_access'
-        ? days == 30
-              ? 'شهر'
-              : days == 365
-              ? 'سنة'
-              : '${arabicNumber(days as int)} يوم'
-        : 'باقة';
+        : periodAccess
+        ? '$days'
+        : 'package';
     return Venue(
       id: '${row['id']}',
       photos: images
@@ -239,6 +245,7 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
           (row['category'] as Map<String, dynamic>?)?['name'] as String? ?? '',
       price: package?['price_riyal'] as int?,
       priceUnit: priceUnit,
+      priceDurationDays: periodAccess ? days as int? : null,
       rating: (row['aggregate_rating'] as num?)?.toDouble(),
       reviewCount: (row['review_count'] as num?)?.toInt() ?? 0,
       description: row['description'] as String? ?? '',

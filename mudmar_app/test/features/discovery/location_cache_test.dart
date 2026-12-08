@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Locale;
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,9 @@ import 'package:mudmar_app/core/location/location_service.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
 import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
 import '../../support/demo_venue_repository.dart';
+import 'package:mudmar_app/l10n/localization.dart';
+
+final testL10n = lookupAppLocalizations(const Locale('ar'));
 
 class PendingGps implements LocationService {
   final fix = Completer<GeoPoint>();
@@ -55,7 +59,7 @@ void main() {
       expect(restored.point.latitude, 24.8);
       expect(restored.point.longitude, 46.6);
       expect(restored.point.accuracy, 5);
-      expect(restored.address.label, 'الرياض، الياسمين');
+      expect(restored.address.label, 'الرياض · الياسمين');
       expect(persisted, isNot(contains('معلم')));
     },
   );
@@ -126,7 +130,10 @@ void main() {
       final refresh = controller.locate();
       await controller.locate();
       expect(gps.calls, 1);
-      expect(container.read(locationProvider).label, 'الرياض، الياسمين');
+      expect(
+        container.read(locationProvider).label(testL10n),
+        'الرياض · الياسمين',
+      );
       gps.fix.complete(const GeoPoint(26.4, 50.1));
       await Future<void>.delayed(Duration.zero);
       expect(container.read(locationPointProvider)!.latitude, 26.4);
@@ -161,7 +168,10 @@ void main() {
     gps.fix.completeError(const LocationFailure(LocationProblem.unavailable));
     await refresh;
     expect(container.read(locationPointProvider)!.latitude, 24.8);
-    expect(container.read(locationProvider).label, 'الرياض، الياسمين');
+    expect(
+      container.read(locationProvider).label(testL10n),
+      'الرياض · الياسمين',
+    );
     expect(cache.lastKnown!.point.latitude, 24.8);
   });
   test(
@@ -184,7 +194,10 @@ void main() {
           .read(locationProvider.notifier)
           .locate(preserveSelection: true);
       expect(gps.calls, 0);
-      expect(container.read(locationProvider).label, 'الرياض، الياسمين');
+      expect(
+        container.read(locationProvider).label(testL10n),
+        'الرياض · الياسمين',
+      );
     },
   );
 }

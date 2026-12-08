@@ -1,0 +1,1115 @@
+{
+  "@@locale": "en",
+  "enableLocationServicesOnYourDeviceThen": "Enable location services on your device, then try again",
+  "allowLocationAccessToSeeNearbyPlaces": "Allow location access to see nearby places",
+  "enableLocationPermissionForMudmarInApp": "Enable location permission for Mudmar in app settings",
+  "unableToFindYourLocationTryAgain": "Unable to find your location. Try again in an open area",
+  "formattedValue": ", ",
+  "mudmar": "Mudmar",
+  "unableToVerifyYourAccountPleaseTry": "Unable to verify your account. Please try again.",
+  "tooManyRequestsWaitAMomentAnd": "Too many requests. Wait a moment and try again.",
+  "unableToCompleteTheRequest": "Unable to complete the request.",
+  "unableToConnectCheckYourConnectionAnd": "Unable to connect. Check your connection and try again.",
+  "unableToSignOutPleaseTryAgain": "Unable to sign out. Please try again.",
+  "editEmailAddress": "Edit email address",
+  "cancel": "Cancel",
+  "sendCode": "Send code",
+  "reEnterYourPassword": "Re-enter your password",
+  "atLeastCharacters": "At least 12 characters",
+  "firstName": "First name",
+  "ahmed": "Ahmed",
+  "alotaibi": "Alotaibi",
+  "thisFieldIsRequired": "This field is required",
+  "enterAValidEmailAddress": "Enter a valid email address",
+  "passwordsDoNotMatch": "Passwords do not match",
+  "charactersWithUppercaseAndLowercaseLettersAnd": "12 characters with uppercase and lowercase letters and numbers",
+  "yourNextPlaceStartsHere": "Your next place starts here",
+  "weSentAVerificationCodeTo": "We sent a verification code to",
+  "digitVerificationCode": "6-digit verification code",
+  "enterTheDigitCode": "Enter the 6-digit code",
+  "keepYourFavouritesWithYou": "Keep your favourites with you",
+  "signInForMoreFeatures": "Sign in for more features",
+  "welcomeBack": "Welcome back",
+  "signInAndContinueYourJourney": "Sign in and continue your journey",
+  "joinMudmar": "Join Mudmar",
+  "oneAccountForYourPlacesAndExperiences": "One account for your places and experiences",
+  "checkYourEmail": "Check your email",
+  "justOneMoreStep": "Just one more step",
+  "back": "Back",
+  "yourFavouritesAndExperiencesTogether": "Your favourites and experiences, together",
+  "savePlacesWriteReviewsAndManageYour": "Save places, write reviews, and manage your memberships with your account.",
+  "signIn": "Sign in",
+  "createAnAccount": "Create an account",
+  "saveFavouritesShareYourExperienceAndTrack": "Save favourites, share your experience, and track memberships.",
+  "lastName": "Last name",
+  "emailAddress": "Email address",
+  "password": "Password",
+  "confirmPassword": "Confirm password",
+  "createAccount": "Create account",
+  "verifyEmail": "Verify email",
+  "newToMudmarCreateAnAccount": "New to Mudmar? Create an account",
+  "alreadyHaveAnAccountSignIn": "Already have an account? Sign in",
+  "didnTReceiveACodeResendIn": "Didn't receive a code? Resend in 0:{arg0}",
+  "@didnTReceiveACodeResendIn": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "didnTReceiveACodeResend": "Didn't receive a code? Resend",
+  "continueAsAGuest": "Continue as a guest",
+  "unableToLoadFavouritesPleaseTryAgain": "Unable to load favourites. Please try again.",
+  "signInToSaveFavourites": "Sign in to save favourites.",
+  "unableToSaveFavouritesPleaseTryAgain": "Unable to save favourites. Please try again.",
+  "month": "month",
+  "year": "year",
+  "days": "{count, plural, one{{arg0} day} other{{arg0} days}}",
+  "@days": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "package": "Package",
+  "openHours": "Open 24 hours",
+  "sunday": "Sunday",
+  "monday": "Monday",
+  "tuesday": "Tuesday",
+  "wednesday": "Wednesday",
+  "thursday": "Thursday",
+  "friday": "Friday",
+  "saturday": "Saturday",
+  "openingHoursUnavailable": "Opening hours unavailable",
+  "closed": "Closed",
+  "openNowClosesAt": "Open now · Closes at {arg0}",
+  "@openNowClosesAt": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "closedNow": "Closed now",
+  "closedNowOpensAt": "Closed now · Opens at {arg0}",
+  "@closedNowOpensAt": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "noReviewsYet": "No reviews yet",
+  "km": " · {arg0} km",
+  "@km": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "priceUnavailable": "Price unavailable",
+  "sar": "SAR {arg0}{arg1}",
+  "@sar": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "nearestToYou": "Nearest to you",
+  "startWithPlacesClosestToYourLocation": "Start with places closest to your location",
+  "highestRated": "Highest rated",
+  "startWithTheHighestRatedPlaces": "Start with the highest-rated places",
+  "lowestPrice": "Lowest price",
+  "startWithTheLowestPrices": "Start with the lowest prices",
+  "sar2": "SAR {arg0}",
+  "@sar2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutSarMonth": "About SAR {arg0} / month",
+  "@aboutSarMonth": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "findingYourLocation": "Finding your location…",
+  "setYourCurrentLocation": "Set your current location",
+  "areaNameUnavailable": "Area name unavailable",
+  "chooseHowYouTrain": "Choose how you train",
+  "browseByCategory": "Browse by category",
+  "browsePlaces": "Browse places",
+  "sportsVenuesAroundYourLocation": "Sports venues around your location",
+  "nearMe": "Near me",
+  "km2": "{arg0} km",
+  "@km2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "openNow": "Open now",
+  "setYourLocationToSeeNearbyPlaces": "Set your location to see nearby places",
+  "sortResults": "Sort results",
+  "chooseHowPlacesAreOrdered": "Choose how places are ordered",
+  "setYourLocationToSortByDistance": "Set your location to sort by distance",
+  "applySorting": "Apply sorting",
+  "priceRange": "Price range",
+  "fromSar": "From · SAR",
+  "enterAValidPrice": "Enter a valid price",
+  "toNoLimit": "To · No limit",
+  "enterAValidMaximumPrice": "Enter a valid maximum price",
+  "confirm": "Confirm",
+  "filters": "Filters",
+  "membershipDuration": "Membership duration",
+  "months": "3 months",
+  "week": "Week",
+  "day": "Day",
+  "monthlyPrice": "Monthly price",
+  "sar3": "SAR {arg0} — {arg1}",
+  "@sar3": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "minimumMaximum": "Minimum — Maximum",
+  "section": "Section",
+  "all": "All",
+  "menOnly": "Men only",
+  "womenOnly": "Women only",
+  "menAndWomen": "Men and women",
+  "rating": "Rating",
+  "andAbove": "{arg0} and above",
+  "@andAbove": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "searchRadiusKm": "Search radius · 7 km",
+  "searchRadius": "Search radius",
+  "kmFromYourSelectedLocation": "{arg0} km from your selected location",
+  "@kmFromYourSelectedLocation": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "refineYourSearch": "Refine your search",
+  "filter": "Filter",
+  "clearAll": "Clear all",
+  "showFiltersInFullScreen": "Show filters in full screen",
+  "closeFilters": "Close filters",
+  "amenitiesAndServices": "Amenities and services",
+  "unableToLoadAmenitiesAndServices": "Unable to load amenities and services",
+  "tryAgain": "Try again",
+  "noAmenitiesOrServicesAvailable": "No amenities or services available",
+  "allSections": "All sections",
+  "noLimit": "No limit",
+  "fromSar2": "From · SAR {arg0}",
+  "@fromSar2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "to": "To · {arg0}",
+  "@to": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "km3": "7 km",
+  "showResults": "Show results",
+  "loadingAmenitiesAndServices": "Loading amenities and services",
+  "unableToLoadBookingOptions": "Unable to load booking options",
+  "noResourcesAvailableToBook": "No resources available to book",
+  "courtOrSpace": "Court or space",
+  "showMoreSpaces": "Show more spaces",
+  "minutes": "{count, plural, one{{arg0} minute} other{{arg0} minutes}}",
+  "@minutes": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "selectDate": "Select date",
+  "change": "Change",
+  "availableTimes": "Available times",
+  "noBookingDurationsAvailableForThisSpace": "No booking durations available for this space",
+  "booked": "Booked",
+  "unableToLoadAvailableTimes": "Unable to load available times",
+  "noTimesAvailableOnThisDayChoose": "No times available on this day. Choose another day.",
+  "showMoreTimes": "Show more times",
+  "chooseDateAndTime": "Choose date and time",
+  "continueBooking": "Continue booking",
+  "weCouldnTFindThisPlaceIn": "We couldn't find this place in Saudi Arabia. Try another name.",
+  "unableToSearchForPlacesPleaseTry": "Unable to search for places. Please try again.",
+  "unableToLocateThisPlaceChooseA": "Unable to locate this place. Choose a place in Saudi Arabia.",
+  "unableToLoadTheMap": "Unable to load the map",
+  "googleMapsIsCurrentlyUnavailable": "Google Maps is currently unavailable",
+  "searchForALocation": "Search for a location",
+  "clearSearch": "Clear search",
+  "myCurrentLocation": "My current location",
+  "allowLocationAccessOrSearchForA": "Allow location access or search for a place in Saudi Arabia",
+  "findMyLocationAgain": "Find my location again",
+  "unableToLoadPlaces": "Unable to load places",
+  "unableToLoadSomePlaces": "Unable to load some places",
+  "noPlacesMatchYourSearchWithinKm": "No places match your search within 7 km",
+  "adjustFilters": "Adjust filters",
+  "openSettings": "Open settings",
+  "unrated": "Unrated",
+  "noDataAvailable": "No data available",
+  "unableToLoadData": "Unable to load data",
+  "showMore": "Show more",
+  "chooseYourPackage": "Choose your package",
+  "chooseTheRightPackageForYou": "Choose the right package for you",
+  "packageIncludes": "Package includes",
+  "pricesMayChangeTheVenueConfirmsThe": "Prices may change. The venue confirms the final price and package details before activation.",
+  "chooseAPackageToContinue": "Choose a package to continue",
+  "totalFor": "Total for {arg0}",
+  "@totalFor": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "continue2": "Continue · {arg0}",
+  "@continue2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "venuePhotos": "Venue photos",
+  "unableToLoadPhotos": "Unable to load photos",
+  "thisVenueHasnTAddedPhotosYet": "This venue hasn't added photos yet",
+  "photo": "Photo {arg0}",
+  "@photo": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeToBrowsePhotos": "Swipe to browse photos",
+  "unableToLoadMorePhotos": "Unable to load more photos",
+  "showMorePhotos": "Show more photos",
+  "venueBranches": "Venue branches",
+  "branches": "{arg0} branches{arg1}",
+  "@branches": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "viewBranchesOnTheMap": "View branches on the map",
+  "directions": "Directions",
+  "trainingAndWellness": "Training and wellness",
+  "trainer": "Trainer",
+  "relaxation": "Relaxation",
+  "pool": "Pool",
+  "sauna": "Sauna",
+  "comfortAtTheVenue": "Comfort at the venue",
+  "services": "Services",
+  "spacesForEveryone": "Spaces for everyone",
+  "accessibility": "Accessibility",
+  "otherFacilities": "Other facilities",
+  "facilitiesForYourWorkout": "Facilities for your workout",
+  "thisVenueHasnTAddedFacilitiesYet": "This venue hasn't added facilities yet",
+  "onlyFacilitiesAvailableAtThisVenueAre": "Only facilities available at this venue are shown.",
+  "searchResults": "Search results",
+  "findingTheBestOptionsForYou": "Finding the best options for you",
+  "letSFindOptionsThatSuitYou": "Let's find options that suit you",
+  "availablePlaces": "Available places",
+  "withinKm": "{arg0} · Within {arg1} km",
+  "@withinKm": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "placesForYou": "{arg0} places for you",
+  "@placesForYou": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingForPlaces": "Searching for places…",
+  "sortBy": "Sort by",
+  "mostVisited": "Most visited",
+  "loadingPlaces": "Loading places",
+  "loadingOptionsNearYou": "Loading options near you…",
+  "widenYourSearch": "Widen your search?",
+  "checkYourInternetConnectionNthenTryAgain": "Check your internet connection,\nthen try again.",
+  "noSportsVenuesMatchYourChoicesNtry": "No sports venues match your choices.\nTry adjusting the filters or location.",
+  "backToDiscover": "Back to discover",
+  "changeLocation": "Change location",
+  "browsePlacesFromTheHomeScreen": "Browse places from the home screen",
+  "searchAnotherNeighbourhoodOrCity": "Search another neighbourhood or city",
+  "unableToOpenTheLinkPleaseTry": "Unable to open the link. Please try again.",
+  "venueDetails": "Venue details",
+  "kmFromYou": " · {arg0} km from you",
+  "@kmFromYou": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFromFavourites": "Remove from favourites",
+  "addToFavourites": "Add to favourites",
+  "photos": "{count, plural, one{{arg0} photo} other{{arg0} photos}}",
+  "@photos": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "branches2": "Branches",
+  "forMen": "For men",
+  "forWomen": "For women",
+  "forEveryone": "For everyone",
+  "viewComparison": "View comparison",
+  "continueComparison": "Continue comparison",
+  "addToComparison": "Add to comparison",
+  "contactTheVenue": "Contact the venue",
+  "yourSpaceForYourFavouriteActivity": "Your space for your favourite activity",
+  "thisVenueHasnTAddedADescription": "This venue hasn't added a description yet.",
+  "chooseYourPreferredDayAndTime": "Choose your preferred day and time",
+  "packagesAndPrices": "Packages and prices",
+  "allPackages": "All packages",
+  "noPackagesAvailable": "No packages available",
+  "popularChoice": "Popular choice",
+  "chooseThisPackage": "Choose this package",
+  "everythingYouNeed": "Everything you need",
+  "allFacilities": "All facilities",
+  "noFacilitiesAddedYet": "No facilities added yet",
+  "locationAndBranches": "Location and branches",
+  "viewMap": "View map",
+  "kmFromYou2": "{arg0} km from you",
+  "@kmFromYou2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "directionsToTheVenue": "Directions to the venue",
+  "visitorReviews": "Visitor reviews",
+  "viewAll": "View all",
+  "experiencesThatMakeADifference": "Experiences that make a difference",
+  "basedOnReviews": "Based on {arg0} reviews",
+  "@basedOnReviews": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "beTheFirstToShareYourExperience": "Be the first to share your experience",
+  "viewAllReviews": "View all reviews",
+  "writeAReview": "Write a review",
+  "whatsapp": "WhatsApp",
+  "callTheVenue": "Call the venue",
+  "from": "From",
+  "chooseYourTime": "Choose your time",
+  "yourCurrentLocation": "Your current location",
+  "chooseYourCategory": "Choose your category",
+  "reloadCategories": "Reload categories",
+  "placesWorthTrying": "Places worth trying",
+  "browseAllCategories": "Browse all categories",
+  "reloadMostVisitedPlaces": "Reload most-visited places",
+  "mostVisitedOnMudmar": "Most visited on Mudmar",
+  "yourNextPlaceIsCloserThanYou": "Your next place is closer than you think",
+  "discoverPlacesAroundYouAndChooseNthe": "Discover places around you and choose\nthe right one for your day.",
+  "openMap": "Open map",
+  "discoverPlacesNearYou": "Discover places near you",
+  "tapToSetYourCurrentLocation": "Tap to set your current location",
+  "reloadNearbyPlaces": "Reload nearby places",
+  "noPlacesWithinThisRadius": "No places within this radius",
+  "increaseYourSearchRadiusToSeeMore": "Increase your search radius to see more places",
+  "placesNearYou": "Places near you",
+  "kilometres": "{arg0} kilometres",
+  "@kilometres": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "km4": "1 km",
+  "km5": "30 km",
+  "applyRadius": "Apply radius",
+  "viewWeeklyOpeningHours": "View weekly opening hours",
+  "todaySHours": "Today's hours · {arg0}",
+  "@todaySHours": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "openingHours": "Opening hours",
+  "close": "Close",
+  "today": "Today, {arg0}",
+  "@today": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "today2": "Today",
+  "allTimesAreInRiyadhTime": "All times are in Riyadh time",
+  "refreshPlaces": "Refresh places",
+  "searchForAPlaceOrSport": "Search for a place or sport",
+  "filterSearch": "Filter search",
+  "formattedValue8": "{arg0}, {arg1}, {arg2}",
+  "@formattedValue8": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "outOfReviews": "{arg0} out of 5 · {arg1} reviews",
+  "@outOfReviews": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "from2": "From {arg0}",
+  "@from2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "addToFavourites2": "Add to favourites",
+  "unableToLoadMoreTryAgain": "Unable to load more · Try again",
+  "loadingMorePlaces": "Loading more places",
+  "discover": "Discover",
+  "compare": "Compare",
+  "map": "Map",
+  "myBookings": "My bookings",
+  "myAccount": "My account",
+  "placesNearYou2": "Places near you",
+  "findSportsVenuesAroundYou": "Find sports venues around you",
+  "allowLocationAccessWhileSearchingNorChoose": "Allow location access while searching,\nor choose your city and neighbourhood manually.",
+  "allowLocationAccess": "Allow location access",
+  "searchOnTheMap": "Search on the map",
+  "searchByCityOrNeighbourhood": "Search by city or neighbourhood",
+  "favourites": "Favourites",
+  "yourSavedPlaces": "Your saved places",
+  "unableToLoadFavouritesTryAgain": "Unable to load favourites · Try again",
+  "noSavedPlacesYet": "No saved places yet",
+  "signInToContinue": "Sign in to continue.",
+  "yourAccountSessionHasChangedPleaseTry": "Your account session has changed. Please try again.",
+  "yourSessionHasExpiredPleaseSignIn": "Your session has expired. Please sign in again.",
+  "unableToSaveChanges": "Unable to save changes.",
+  "unableToConnectPleaseTryAgain": "Unable to connect. Please try again.",
+  "signInToAccessYourAccount": "Sign in to access your account",
+  "everythingForYourSportingJourney": "Everything for your sporting journey",
+  "editProfile": "Edit profile",
+  "savedPlaces": "{count, plural, one{{arg0} saved place} other{{arg0} saved places}}",
+  "@savedPlaces": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "bookings": "{count, plural, one{{arg0} booking} other{{arg0} bookings}}",
+  "@bookings": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "settings": "Settings",
+  "notifications": "Notifications",
+  "emailAndInApp": "Email and in-app",
+  "language": "Language",
+  "security": "Security",
+  "changePassword": "Change password",
+  "signingOut": "Signing out…",
+  "signOut": "Sign out",
+  "signOutOfYourAccountOnThis": "Sign out of your account on this device",
+  "unableToSignOutPleaseTryAgain2": "Unable to sign out. Please try again.",
+  "personalInformation": "Personal information",
+  "keepYourDetailsUpToDate": "Keep your details up to date",
+  "enterYourFirstName": "Enter your first name",
+  "mobileNumber": "Mobile number",
+  "enterANumberInTheFormatXxxxxxxx": "Enter a number in the format +9665XXXXXXXX",
+  "saving": "Saving…",
+  "saveChanges": "Save changes",
+  "aNewPasswordForYourAccount": "A new password for your account",
+  "chooseAStrongPassword": "Choose a strong password",
+  "afterChangingYourPasswordSignInAgain": "After changing your password, sign in again with the new password.",
+  "currentPassword": "Current password",
+  "enterYourCurrentPassword": "Enter your current password",
+  "newPassword": "New password",
+  "useCharactersWithUppercaseAndLowercaseLetters": "Use 12 characters with uppercase and lowercase letters and numbers",
+  "reEnterTheNewPassword": "Re-enter the new password",
+  "passwordChangedPleaseSignInAgain": "Password changed. Please sign in again.",
+  "savePassword": "Save password",
+  "chooseHowYouReceiveUpdates": "Choose how you receive updates",
+  "ordersAndMemberships": "Orders and memberships",
+  "inApp": "In-app",
+  "updatesAboutYourAccount": "Updates about your account",
+  "youReInControl": "You're in control",
+  "youCanChangeThesePreferencesAtAny": "You can change these preferences at any time.",
+  "savePreferences": "Save preferences",
+  "appLanguage": "App language",
+  "chooseYourPreferredLanguage": "Choose your preferred language",
+  "currentLanguage": "Current language",
+  "saveLanguage": "Save language",
+  "changesSaved": "Changes saved",
+  "setYourLocationUsingChangeLocationSo": "Set your location using “Change location” so I can search nearby, or enter your city and neighbourhood.",
+  "unableToLoadPlaces2": "Unable to load places",
+  "unableToFindYourLocationEnterA": "Unable to find your location. Enter a city or neighbourhood.",
+  "changeTheLocationToMyCurrentLocation": "Change the location to my current location and clear the previous neighbourhood",
+  "changeTheSearchLocationTo": "Change the search location to {arg0}",
+  "@changeTheSearchLocationTo": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseADateAndTimePriceAnd": "Choose a date and time. Price and availability depend on your selected time.",
+  "requestedTimeRiyadhTime": "Requested time: {arg0} · Riyadh time",
+  "@requestedTimeRiyadhTime": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "mudmarAssistant": "Mudmar assistant",
+  "tellMeWhatMattersToYouAnd": "Tell me what matters to you and I'll search for you.",
+  "newConversation": "New conversation",
+  "letSFindYourIdealPlace": "Let's find your ideal place",
+  "hiTellMeAboutThePlaceYou": "Hi! Tell me about the place you have in mind. Start with your budget, location, or must-have facilities, and I'll ask about anything else I need.",
+  "youCouldStartWith": "You could start with",
+  "aGymInAlYasminForAround": "A gym in Al Yasmin for around SAR 300 per month",
+  "aPoolAndSaunaAreMyTop": "A pool and sauna are my top priorities",
+  "iDLikeToBookACourt": "I'd like to book a court for a specific date and time",
+  "orDescribeWhatYouReLookingFor": "Or describe what you're looking for, and we'll take it from there.",
+  "searchingAndCheckingOptions": "Searching and checking options…",
+  "unableToSendRequest": "Unable to send request: {arg0}",
+  "@unableToSendRequest": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "directSearch": "Direct search",
+  "noMatchesForYourCurrentRequirementsTry": "No matches for your current requirements. Try adjusting your budget, location, or facilities.",
+  "allPlaces": "All places",
+  "clearAllFiltersAndShowEveryPlace": "Clear all filters and show every place without a distance limit",
+  "resultsMatchYourPreferencesFinalAvailabilityAnd": "Results match your preferences · Final availability and prices are shown when booking",
+  "viewPackages": "View packages",
+  "chooseDateAndTime2": "Choose date and time",
+  "reloadPlaces": "Reload places",
+  "scrollToSeeMore": "Scroll to see more",
+  "compareThemForMe": "Compare them for me",
+  "aLittleCheaper": "A little cheaper",
+  "iDLikeCheaperOptionsWhileKeeping": "I'd like cheaper options while keeping the facilities I requested",
+  "changeLocation2": "Change location",
+  "describeWhatYouHaveInMind": "Describe what you have in mind…",
+  "sendMessage": "Send message",
+  "whereDoYouPreferToTrain": "Where do you prefer to train?",
+  "searchForACityOrNeighbourhood": "Search for a city or neighbourhood",
+  "searchThisLocation": "Search this location",
+  "useMyCurrentLocation": "Use my current location",
+  "sportsVenuesNearYouWithinYourChosen": "Sports venues near you, within your chosen radius",
+  "imageUnavailable": "Image unavailable",
+  "helloIDLikeToFollowUp": "Hello, I'd like to follow up on membership request {arg0}",
+  "@helloIDLikeToFollowUp": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsappIsUnavailableForThisVenue": "WhatsApp is unavailable for this venue",
+  "contactTheVenueOnWhatsapp": "Contact the venue on WhatsApp",
+  "yourFitnessJourneyDeservesTheRightStart": "Your fitness journey deserves the right start",
+  "yourFitnessJourneyInOnePlace": "Your fitness journey, in one place",
+  "active": "Active",
+  "awaitingConfirmation": "Awaiting confirmation",
+  "expired": "Expired",
+  "tryAgain2": "{arg0} · Try again",
+  "@tryAgain2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "yourFirstMembershipAwaits": "Your first membership awaits",
+  "chooseTheRightPlaceAndPackageNyour": "Choose the right place and package.\nYour membership details will appear here.",
+  "discoverPlaces": "Discover places",
+  "noMembershipsWithThisStatus": "No memberships with this status",
+  "chooseAnotherStatusToViewYourRequests": "Choose another status to view your requests.",
+  "loadMore": "Load more",
+  "timedBooking": "{arg0} · Timed booking",
+  "@timedBooking": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "viewBookingDetails": "View booking details",
+  "viewEntryPass": "View entry pass",
+  "browsePackages": "Browse packages",
+  "trackRequest": "Track request",
+  "entryPass": "Entry pass",
+  "requestDetails": "Request details",
+  "yourRequestHasBeenSent": "Your request has been sent",
+  "yourFirstStepHasReachedTheClub": "Your first step has reached the club",
+  "awaitingVenueConfirmation": "Awaiting venue confirmation",
+  "yourRequestHasBeenSentYourMembership": "Your request has been sent. Your membership isn't active yet.",
+  "requestNumber": "Request number",
+  "confirmationMethod": "Confirmation method: {arg0}",
+  "@confirmationMethod": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "completeConfirmationWithTheVenueThenTrack": "Complete confirmation with the venue, then track the request in My bookings.",
+  "waitForVenueConfirmationBeforeVisitingAnd": "Wait for venue confirmation before visiting, and pay on arrival.",
+  "trackRequestStatus": "Track request status",
+  "membershipStartsAfterVenueConfirmation": "Membership starts after venue confirmation",
+  "bookingDetails": "Booking details",
+  "membershipDetails": "Membership details",
+  "allYourBookingDetailsInOnePlace": "All your booking details in one place",
+  "previousMembership": "Previous membership",
+  "trackTheNextStepForYourMembership": "Track the next step for your membership",
+  "booking": "Booking {arg0}",
+  "@booking": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "request": "Request {arg0}",
+  "@request": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "yourMembershipIsActive": "Your membership is active",
+  "yourMembershipHasExpired": "Your membership has expired",
+  "theRequestWasnTActivated": "The request wasn't activated",
+  "yourRequestHasBeenSentMembershipStarts": "Your request has been sent. Membership starts after confirmation.",
+  "yourMembershipHasExpiredAndTheEntry": "Your membership has expired and the entry code is no longer valid.",
+  "checkWithTheVenueBeforeSubmittingA": "Check with the venue before submitting a new request.",
+  "yourBookingIsConfirmed": "Your booking is confirmed",
+  "bookingStatus": "Booking status: {arg0}",
+  "@bookingStatus": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "payOnArrivalAtTheVenueKeep": "Pay on arrival at the venue. Keep your booking number for reference.",
+  "checkYourBookingStatusBeforeVisitingThe": "Check your booking status before visiting the venue.",
+  "requestSent": "Request sent",
+  "theVenueMayContactYouToComplete": "The venue may contact you to complete the details",
+  "membershipActivation": "Membership activation",
+  "datesAndEntryCodeAppearAfterActivation": "Dates and entry code appear after activation",
+  "beforeVisitingTheClub": "Before visiting the club",
+  "waitForConfirmationEntryCodesAreUnavailable": "Wait for confirmation. Entry codes are unavailable for pending requests.",
+  "readyToGetBackToTraining": "Ready to get back to training?",
+  "checkCurrentPricesAndPackagesBeforeRequesting": "Check current prices and packages before requesting a new membership.",
+  "whatSNext": "What's next?",
+  "contactTheVenueToUnderstandWhyYour": "Contact the venue to understand why your request wasn't accepted, or browse another package.",
+  "browseCurrentPackages": "Browse current packages",
+  "chooseAnotherPackage": "Choose another package",
+  "viewVenueDetails": "View venue details",
+  "membershipInactive": "Membership inactive",
+  "entryCodeUnavailable": "Entry code unavailable",
+  "makeSureYourMembershipIsActiveAnd": "Make sure your membership is active and valid before visiting.",
+  "refreshStatus": "Refresh status",
+  "showYourCodeWhenYouArriveAt": "Show your code when you arrive at the club",
+  "validUntil": "Valid until {arg0}",
+  "@validUntil": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToDisplayEntryCode": "Unable to display entry code",
+  "entryCode": "Entry code",
+  "showThisCodeAtReception": "Show this code at reception",
+  "startDate": "Start date",
+  "endDate": "End date",
+  "thePriceHasChangedGoBackAnd": "The price has changed. Go back and select a time again before confirming.",
+  "confirmBooking": "Confirm booking",
+  "checkTheVenueDateAndTimeBefore": "Check the venue, date, and time before confirming",
+  "total": "Total",
+  "confirming": "Confirming…",
+  "bookingTime": "Booking time",
+  "durationMinutes": "Duration: {arg0} minutes",
+  "@durationMinutes": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "payOnArrival": "Pay on arrival",
+  "yourBookingIsConfirmedAfterAvailabilityIs": "Your booking is confirmed after availability is checked. Payment is due on arrival at the venue.",
+  "notesOptional": "Notes · Optional",
+  "addAnyDetailsYouDLikeTo": "Add any details you'd like to share",
+  "goBackAndChooseAnotherTime": "Go back and choose another time",
+  "confirmMembership": "Confirm membership",
+  "reviewThePackageAndHowToConfirm": "Review the package and how to confirm your request",
+  "sending": "Sending…",
+  "sendRequest": "Send request",
+  "membershipDuration2": "Membership duration: {arg0}",
+  "@membershipDuration2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmationMethod2": "Confirmation method",
+  "viaWhatsapp": "Via WhatsApp",
+  "contactTheVenueToCompleteConfirmation": "Contact the venue to complete confirmation",
+  "payAtTheVenueAfterYourRequest": "Pay at the venue after your request is confirmed",
+  "yourRequestNeedsVenueConfirmation": "Your request needs venue confirmation",
+  "submittingARequestDoesnTActivateMembership": "Submitting a request doesn't activate membership or confirm payment. Membership begins after activation.",
+  "nyouCanSafelySubmitTheSameRequest": "{arg0}\nYou can safely submit the same request again.",
+  "@nyouCanSafelySubmitTheSameRequest": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "venue": "Venue",
+  "confirmed": "Confirmed",
+  "completed": "Completed",
+  "inactive": "Inactive",
+  "timedBooking2": "Timed booking",
+  "durationUnavailable": "Duration unavailable",
+  "requestSentMembershipHasnTStartedYet": "Request sent · Membership hasn't started yet",
+  "unavailable": "Unavailable",
+  "oneDay": "One day",
+  "oneWeek": "One week",
+  "oneMonth": "One month",
+  "oneYear": "One year",
+  "savesYouSar": "{arg0} saves you SAR {arg1}{arg2}",
+  "@savesYouSar": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "compareTheDetailsAndChooseWhatMatters": "Compare the details and choose what matters to you",
+  "chooseTwoClubsToCompare": "Choose two clubs to compare",
+  "compareYourNextPlace": "Compare your next place",
+  "addAClubOrQuicklyReplaceYour": "Add a club or quickly replace your choice",
+  "allTheDetailsThatMatterSideBy": "All the details that matter, side by side.",
+  "aClearerChoiceWithTwoClubs": "A clearer choice with two clubs",
+  "compareBeforeYouChoose": "Compare before you choose",
+  "pricesFacilitiesAndRatingsSideBySide": "Prices, facilities, and ratings side by side.\nAdd two clubs to start comparing.",
+  "chooseTheFirstPlace": "Choose the first place",
+  "addTheFirstPlace": "Add the first place",
+  "changeYourChoice": "Change your choice",
+  "addTheSecondPlace": "Add the second place",
+  "chooseThePlaceYouDLikeTo": "Choose the place you'd like to compare below.",
+  "yourChoiceIsSavedChooseTheOther": "Your choice is saved. Choose the other place below.",
+  "change2": "Change {arg0}",
+  "@change2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "searchByVenueOrNeighbourhood": "Search by venue or neighbourhood",
+  "clear": "Clear",
+  "suggestedAlternatives": "Suggested alternatives",
+  "unableToLoadPlaces3": "Unable to load places.",
+  "noMatchingPlacesTryAnotherSearch": "No matching places. Try another search.",
+  "choosingAPlaceOpensTheComparison": "Choosing a place opens the comparison.",
+  "replace": "Replace {arg0}",
+  "@replace": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "yourChoiceInTheOtherSlotWill": "Your choice in the other slot will be kept.",
+  "currentPlace": "Current place · {arg0}",
+  "@currentPlace": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToLoadComparisonDetails": "Unable to load comparison details.",
+  "packagePrice": "Package price",
+  "noReviews": "No reviews",
+  "outOf": "{arg0} out of 5",
+  "@outOf": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "numberOfBranches": "Number of branches",
+  "branches3": "{count, plural, one{{arg0} branch} other{{arg0} branches}}",
+  "@branches3": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "available": "Available",
+  "unavailable2": "Unavailable",
+  "pool2": "Pool",
+  "sauna2": "Sauna",
+  "personalTrainer": "Personal trainer",
+  "twoClubsTheRightChoiceForYou": "Two clubs, the right choice for you",
+  "changePlaces": "Change places",
+  "isRatedHigherCompareFacilitiesAndChoose": "{arg0} is rated higher. Compare facilities and choose what matters to you.",
+  "@isRatedHigherCompareFacilitiesAndChoose": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "comparePricesFacilitiesAndRatingsToFind": "Compare prices, facilities, and ratings to find your best fit.",
+  "detailedComparison": "Detailed comparison",
+  "view": "View {arg0}",
+  "@view": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "greenHighlightsTheAdvantageForEachCriterion": "Green highlights the advantage for each criterion. Prices reflect the packages available at each sports venue.",
+  "venueReviews": "Venue reviews",
+  "everyExperienceMakesADifference": "Every experience makes a difference",
+  "writeTheFirstReview": "Write the first review",
+  "membersExperiences": "Members' experiences",
+  "unableToLoadReviews": "Unable to load reviews",
+  "outOf2": "out of 5",
+  "reviews": "{count, plural, one{{arg0} review} other{{arg0} reviews}}",
+  "@reviews": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "report": "Report",
+  "venueResponse": "Venue response",
+  "solo": "Solo",
+  "group": "Group",
+  "family2": "Family",
+  "overallExperience": "Overall experience",
+  "staff": "Staff",
+  "cleanliness": "Cleanliness",
+  "facilities": "Facilities",
+  "valueForMoney": "Value for money",
+  "chooseARatingForEveryCategory": "Choose a rating for every category.",
+  "chooseYourVisitDate": "Choose your visit date.",
+  "weVeReceivedYourReview": "We've received your review",
+  "thanksForSharingYourExperience": "Thanks for sharing your experience",
+  "backToReviews": "Back to reviews",
+  "shareYourExperience": "Share your experience",
+  "yourOpinionHelpsOthersChoose": "Your opinion helps others choose",
+  "noCompletedBookingsAvailableToReviewYou": "No completed bookings available to review. You can add one review per booking.",
+  "chooseTheBookingYouDLikeTo": "Choose the booking you'd like to review",
+  "booking2": "Booking #{arg0} · {arg1}",
+  "@booking2": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewBooking": "Review booking #{arg0}",
+  "@reviewBooking": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewTitle": "Review title",
+  "anExperienceWorthRepeating": "An experience worth repeating",
+  "addATitleForYourReview": "Add a title for your review",
+  "yourExperience": "Your experience",
+  "whatDidYouLikeWhatCouldBe": "What did you like? What could be better?",
+  "describeYourExperience": "Describe your experience",
+  "visitDate": "Visit date",
+  "chooseDate": "Choose date",
+  "visitType": "Visit type",
+  "submitReview": "Submit review",
+  "outOf3": "{arg0}: {arg1} out of 5",
+  "@outOf3": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "yourExperienceHelpsOthers": "Your experience helps others",
+  "thankYouForYourTimeNyourReview": "Thank you for your time.\nYour review is pending moderation and will appear once approved.",
+  "noReviewsForThisVenueYetNyour": "No reviews for this venue yet.\nYour opinion helps others choose with confidence.",
+  "reportSentThankYou": "Report sent. Thank you.",
+  "reportAReview": "Report a review",
+  "inappropriateContent": "Inappropriate content",
+  "offensiveLanguageOrContentThatDoesnT": "Offensive language or content that doesn't suit the community",
+  "misleadingInformation": "Misleading information",
+  "incorrectInformationOrAnExperienceThatIsn": "Incorrect information or an experience that isn't genuine",
+  "advertisingOrRepeatedContent": "Advertising or repeated content",
+  "promotionalContentOrContentUnrelatedToThe": "Promotional content or content unrelated to the venue",
+  "additionalDetailsOptional": "Additional details · Optional",
+  "tellUsMore": "Tell us more",
+  "yourReportIsConfidentialYourIdentityWon": "Your report is confidential. Your identity won't be shared with the reviewer.",
+  "submitReport": "Submit report",
+  "signInToContinue2": "Sign in to continue.",
+  "youVeAlreadyReviewedThisBooking": "You've already reviewed this booking.",
+  "yourSessionHasExpiredPleaseSignIn2": "Your session has expired. Please sign in again.",
+  "unableToCompleteTheRequestPleaseTry": "Unable to complete the request. Please try again.",
+  "newLabel": "New",
+  "continueLabel": "Continue",
+  "photoPosition": "{arg0} of {arg1}{arg2}",
+  "@photoPosition": {
+    "placeholders": {
+      "arg0": {
+        "type": "String"
+      },
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "verifiedSuffix": " · Verified",
+  "firstPlace": "first",
+  "secondPlace": "second",
+  "packagesAndTimedBooking": "Packages and timed booking",
+  "packages": "Packages",
+  "sortedByDistanceSuffix": " · Sorted by distance",
+  "visitTypeSuffix": " · {type} visit",
+  "@visitTypeSuffix": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "monthlySuffix": " per month",
+  "aiBannerTitle": "Find your place",
+  "aiBannerSubtitle": "Let Mudmar AI help"
+}

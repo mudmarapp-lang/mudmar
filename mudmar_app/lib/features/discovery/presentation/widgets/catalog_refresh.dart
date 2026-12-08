@@ -1,3 +1,4 @@
+import '../../../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/design/app_theme.dart';
@@ -29,7 +30,7 @@ class CatalogRefresh extends StatelessWidget {
   Widget build(BuildContext context) => RefreshIndicator(
     color: AppColors.brand,
     backgroundColor: AppColors.paper,
-    semanticsLabel: 'تحديث الأماكن',
+    semanticsLabel: context.l10n.refreshPlaces,
     onRefresh: onRefresh,
     // Horizontal category/carousel scrolls must never trigger a refresh.
     notificationPredicate: (notification) =>

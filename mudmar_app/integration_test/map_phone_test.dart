@@ -417,7 +417,7 @@ void main() {
       }
       for (final rating in [3.0, 4.0, 4.5, 5.0]) {
         await reset();
-        await option('${arabicNumber(rating)}+ ☆');
+        await option('${formatNumber(rating)}+ ☆');
         await apply('rating $rating', {'min_rating': '$rating'});
       }
       for (final entry in {

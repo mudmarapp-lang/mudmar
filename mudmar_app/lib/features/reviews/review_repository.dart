@@ -1,3 +1,4 @@
+import '../../l10n/localization.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_config.dart';
@@ -17,10 +18,11 @@ class ReviewRepository {
   }) async {
     final session = authenticated ? await ref.read(authProvider.future) : null;
     if (authenticated && session == null) {
-      throw const AuthFailure('سجل الدخول للمتابعة.');
+      throw AuthFailure(ref.read(appLocalizationsProvider).signInToContinue2);
     }
     final headers = {
       'Accept': 'application/json',
+      'Accept-Language': ref.read(localeProvider).languageCode,
       'Content-Type': 'application/json',
       if (session != null) 'Authorization': 'Bearer ${session.token}',
     };
@@ -34,15 +36,24 @@ class ReviewRepository {
               .timeout(const Duration(seconds: 20));
       if (response.statusCode >= 400) {
         if (response.statusCode == 409) {
-          throw const AuthFailure('سبق أن أضفت تقييمًا لهذا الحجز.');
+          throw AuthFailure(
+            ref.read(appLocalizationsProvider).youVeAlreadyReviewedThisBooking,
+          );
         }
         if (response.statusCode == 401) {
-          throw const AuthFailure('انتهت الجلسة. سجل الدخول مجددًا.');
+          throw AuthFailure(
+            ref
+                .read(appLocalizationsProvider)
+                .yourSessionHasExpiredPleaseSignIn2,
+          );
         }
         final data =
             jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         throw AuthFailure(
-          data['message'] as String? ?? 'تعذر إكمال الطلب. حاول مجددًا.',
+          data['message'] as String? ??
+              ref
+                  .read(appLocalizationsProvider)
+                  .unableToCompleteTheRequestPleaseTry,
         );
       }
       return jsonDecode(utf8.decode(response.bodyBytes))
@@ -50,7 +61,9 @@ class ReviewRepository {
     } on AuthFailure {
       rethrow;
     } catch (_) {
-      throw const AuthFailure('تعذر الاتصال. حاول مرة أخرى.');
+      throw AuthFailure(
+        ref.read(appLocalizationsProvider).unableToConnectPleaseTryAgain,
+      );
     }
   }
 
