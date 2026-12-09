@@ -310,72 +310,61 @@ class _MembershipCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!booking.isSlot)
-            SizedBox(
-              height: 98,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  MembershipPhoto(booking.photo),
-                  const DecoratedBox(
+          SizedBox(
+            height: 98,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                MembershipPhoto(booking.photo),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x1A050D0A), Color(0xE6050D0A)],
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  end: 16,
+                  top: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x1A050D0A), Color(0xE6050D0A)],
-                      ),
+                      color: booking.active ? AppColors.lime : AppColors.soft,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  ),
-                  PositionedDirectional(
-                    end: 16,
-                    top: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: booking.active ? AppColors.lime : AppColors.soft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: DetailText(
-                        booking.status(context.l10n),
-                        size: 11,
-                        bold: true,
-                        color: AppColors.brand,
-                      ),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    start: 16,
-                    end: 16,
-                    bottom: 12,
                     child: DetailText(
-                      booking.name(context.l10n),
-                      size: 18,
+                      booking.status(context.l10n),
+                      size: 11,
                       bold: true,
-                      color: Colors.white,
+                      color: AppColors.brand,
                     ),
                   ),
-                ],
-              ),
+                ),
+                PositionedDirectional(
+                  start: 16,
+                  end: 16,
+                  bottom: 12,
+                  child: DetailText(
+                    booking.name(context.l10n),
+                    size: 18,
+                    bold: true,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 8,
               children: [
-                if (booking.isSlot) ...[
-                  DetailText(
-                    context.l10n.timedBooking(
-                      (booking.status(context.l10n)).toString(),
-                    ),
-                    size: 11,
-                    color: AppColors.brand,
-                  ),
-                  DetailText(booking.name(context.l10n), bold: true, size: 18),
-                ],
                 DetailText(
                   booking.packageName(context.l10n),
                   size: 13,

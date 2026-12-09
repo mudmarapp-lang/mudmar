@@ -1,5 +1,6 @@
 import '../../../l10n/localization.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -33,6 +34,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   List<PlaceSuggestion> _suggestions = [];
   GeoPoint? _cameraTarget;
   double? _radiusDraft;
+  bool _fittingRadius = false;
   bool _locating = true, _searching = false, _resolving = false;
   bool _showSuggestions = false;
   LocationFailure? _locationFailure;
@@ -108,6 +110,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   }
 
   void _cameraIdle() {
+    if (_fittingRadius) {
+      _fittingRadius = false;
+      _cameraTarget = ref.read(mapCenterProvider);
+      return;
+    }
     final target = _cameraTarget;
     if (target == null || _locating || _resolving) return;
     final current = ref.read(mapCenterProvider);
@@ -123,6 +130,39 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       ref.read(mapSelectionProvider.notifier).select(null);
       ref.read(mapCenterProvider.notifier).move(target);
     });
+  }
+
+  Future<void> _fitRadius(double radiusKm) async {
+    final controller = _map;
+    final center = ref.read(mapCenterProvider);
+    if (controller == null || center == null) return;
+    // Bounds of a spherical circle, with distance expressed in kilometres.
+    final angularRadius = radiusKm / 6371;
+    final latitude = center.latitude * math.pi / 180;
+    final latitudeDelta = angularRadius * 180 / math.pi;
+    final longitudeDelta =
+        math.asin(math.sin(angularRadius) / math.cos(latitude)) * 180 / math.pi;
+    _cameraDebounce?.cancel();
+    _fittingRadius = true;
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newLatLngBounds(
+          LatLngBounds(
+            southwest: LatLng(
+              center.latitude - latitudeDelta,
+              center.longitude - longitudeDelta,
+            ),
+            northeast: LatLng(
+              center.latitude + latitudeDelta,
+              center.longitude + longitudeDelta,
+            ),
+          ),
+          24,
+        ),
+      );
+    } catch (_) {
+      _fittingRadius = false;
+    }
   }
 
   void _onSearchChanged(String text) {
@@ -494,6 +534,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           onChangeEnd: (value) {
                             ref.read(mapRadiusProvider.notifier).update(value);
                             setState(() => _radiusDraft = null);
+                            unawaited(_fitRadius(value));
                           },
                         ),
                       ),
