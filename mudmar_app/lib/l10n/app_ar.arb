@@ -486,7 +486,7 @@
   "km5": "٣٠ كم",
   "applyRadius": "تطبيق النطاق",
   "viewWeeklyOpeningHours": "عرض ساعات العمل الأسبوعية",
-  "todaySHours": "ساعات اليوم · {arg0}",
+  "todaySHours": "ساعات العمل لليوم · {arg0}",
   "@todaySHours": {
     "placeholders": {
       "arg0": {

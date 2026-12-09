@@ -972,7 +972,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String todaySHours(String arg0) {
-    return 'ساعات اليوم · $arg0';
+    return 'ساعات العمل لليوم · $arg0';
   }
 
   @override

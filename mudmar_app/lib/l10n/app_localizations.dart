@@ -1799,7 +1799,7 @@ abstract class AppLocalizations {
   /// No description provided for @todaySHours.
   ///
   /// In ar, this message translates to:
-  /// **'ساعات اليوم · {arg0}'**
+  /// **'ساعات العمل لليوم · {arg0}'**
   String todaySHours(String arg0);
 
   /// No description provided for @openingHours.

@@ -9,6 +9,28 @@ class AmenitiesSeeder extends Seeder
 {
     public function run(): void
     {
+        $icons = [
+            'pool' => 'heroicon-o-sparkles',
+            'group-classes' => 'heroicon-o-user-group',
+            'personal-trainer' => 'heroicon-o-user',
+            'sauna' => 'heroicon-o-fire',
+            'parking' => 'heroicon-o-truck',
+            'showers' => 'heroicon-o-cloud',
+            'lockers' => 'heroicon-o-lock-closed',
+            'cafe' => 'heroicon-o-cake',
+            'wifi' => 'heroicon-o-wifi',
+            'women-section' => 'heroicon-o-user',
+            'men-section' => 'heroicon-o-user',
+            'family-section' => 'heroicon-o-users',
+            'prayer-room' => 'heroicon-o-moon',
+            'air-conditioning' => 'heroicon-o-sun',
+            'elevator' => 'heroicon-o-arrows-up-down',
+            'towels' => 'heroicon-o-squares-2x2',
+            'nutrition' => 'heroicon-o-heart',
+            'accessible' => 'heroicon-o-hand-raised',
+            'changing-rooms' => 'heroicon-o-arrow-path',
+            'equipment-rental' => 'heroicon-o-wrench-screwdriver',
+        ];
         $englishNames = [
             'pool' => 'Swimming pool',
             'group-classes' => 'Group classes',
@@ -40,7 +62,10 @@ class AmenitiesSeeder extends Seeder
             'towels' => 'مناشف', 'nutrition' => 'إرشاد غذائي', 'accessible' => 'وصول ميسّر',
             'changing-rooms' => 'غرف تبديل', 'equipment-rental' => 'تأجير أدوات',
         ] as $slug => $name) {
-            $amenity = Amenity::firstOrCreate(['slug' => $slug], ['name' => $name, 'name_en' => $englishNames[$slug]]);
+            $amenity = Amenity::firstOrCreate(['slug' => $slug], ['name' => $name, 'name_en' => $englishNames[$slug], 'icon' => $icons[$slug]]);
+            if (blank($amenity->icon)) {
+                $amenity->update(['icon' => $icons[$slug]]);
+            }
             if (blank($amenity->name_en)) {
                 $amenity->update(['name_en' => $englishNames[$slug]]);
             }

@@ -134,7 +134,7 @@ void main() {
     tester,
   ) async {
     final container = await launch(tester);
-    expect(find.text('ساعات اليوم · الثلاثاء'), findsOneWidget);
+    expect(find.text('ساعات العمل لليوم · الثلاثاء'), findsOneWidget);
     expect(find.text('٨:٠٠ ص – ١٢:٠٠ م\n٤:٠٠ م – ١١:٠٠ م'), findsOneWidget);
     await tester.tap(find.byType(PlaceIcon));
     await tester.pumpAndSettle();
@@ -164,7 +164,7 @@ void main() {
       ),
     ]);
     await tester.pumpAndSettle();
-    expect(find.text('ساعات اليوم · الأربعاء'), findsOneWidget);
+    expect(find.text('ساعات العمل لليوم · الأربعاء'), findsOneWidget);
     expect(find.text('مغلق الآن · يفتح ٨:٠٠ ص'), findsOneWidget);
     await tester.tap(find.text('إغلاق'));
     await tester.pumpAndSettle();
