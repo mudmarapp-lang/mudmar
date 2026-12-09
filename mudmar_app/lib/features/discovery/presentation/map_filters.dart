@@ -6,6 +6,7 @@ import '../../../core/design/app_theme.dart';
 import '../../../core/design/shimmer.dart';
 import '../domain/venue.dart';
 import 'discovery_controller.dart';
+import 'map_controller.dart';
 import 'widgets/radius_slider.dart';
 import 'widgets/discovery_shell.dart';
 
@@ -306,7 +307,11 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
     ),
     const SizedBox(height: 16),
     if (widget.fixedRadius)
-      Text(context.l10n.searchRadiusKm)
+      Text(
+        context.l10n.km2(
+          formatNumber(ref.watch(mapRadiusProvider), context.l10n.localeName),
+        ),
+      )
     else
       InformationRow(
         title: context.l10n.searchRadius,
@@ -554,7 +559,14 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
                   ], columns: 5),
                   heading(context.l10n.searchRadius),
                   if (widget.fixedRadius)
-                    Text(context.l10n.km3)
+                    Text(
+                      context.l10n.km2(
+                        formatNumber(
+                          ref.watch(mapRadiusProvider),
+                          context.l10n.localeName,
+                        ),
+                      ),
+                    )
                   else
                     RadiusSlider(
                       value: draft.radius.clamp(1, 30).toDouble(),

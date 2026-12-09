@@ -135,11 +135,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   Expanded(
                     child: Text(
                       venues.hasValue
-                          ? context.l10n.placesForYou(
-                              (formatNumber(
-                                venues.requireValue.total,
-                                context.l10n.localeName,
-                              )).toString(),
+                          ? context.l10n.searchResultCount(
+                              venues.requireValue.total,
                             )
                           : context.l10n.searchingForPlaces,
                       style: const TextStyle(

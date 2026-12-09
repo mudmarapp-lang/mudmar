@@ -4,7 +4,19 @@ import '../domain/venue.dart';
 import 'discovery_controller.dart';
 import 'pagination_controller.dart';
 
-const mapRadiusKm = 7.0;
+const mapRadiusKm = 5.0;
+final mapRadiusProvider =
+    NotifierProvider.autoDispose<MapRadiusController, double>(
+      MapRadiusController.new,
+    );
+
+class MapRadiusController extends Notifier<double> {
+  @override
+  double build() => mapRadiusKm;
+
+  void update(double radius) => state = radius.clamp(1.0, 10.0).toDouble();
+}
+
 final mapCenterProvider =
     NotifierProvider.autoDispose<MapCenterController, GeoPoint?>(
       MapCenterController.new,
@@ -31,6 +43,7 @@ class MapSelectionController extends Notifier<String?> {
   @override
   String? build() {
     ref.watch(mapCenterProvider);
+    ref.watch(mapRadiusProvider);
     ref.watch(queryProvider);
     return null;
   }
@@ -44,7 +57,7 @@ final mapFeedProvider =
       retry: (_, _) => null,
     );
 
-/// The map loads every result in its fixed radius, using bounded API pages.
+/// The map loads every result in its selected radius, using bounded API pages.
 class MapFeedController extends AsyncNotifier<VenueFeed> {
   int _generation = 0;
   late VenueQuery _query;
@@ -58,7 +71,7 @@ class MapFeedController extends AsyncNotifier<VenueFeed> {
     _query = VenueQuery(
       origin: center,
       nearby: true,
-      radius: mapRadiusKm,
+      radius: ref.watch(mapRadiusProvider),
       filters: filters.filters,
       openNow: filters.openNow,
     );

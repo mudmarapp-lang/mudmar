@@ -23,6 +23,27 @@ void main() {
   setUpAll(() => initializeDateFormatting());
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('search result counts follow the requested Arabic ranges', () async {
+    final ar = await AppLocalizations.delegate.load(const Locale('ar'));
+    expect(ar.searchResultCount(1), 'مكان واحد يناسبك');
+    expect(ar.searchResultCount(2), 'مكانين يناسبك');
+    for (var count = 3; count <= 10; count++) {
+      expect(
+        ar.searchResultCount(count),
+        '${formatNumber(count, 'ar')} أماكن تناسبك',
+      );
+    }
+    for (final count in [11, 99, 100, 101, 102, 103, 110, 111, 1000]) {
+      expect(
+        ar.searchResultCount(count),
+        '${formatNumber(count, 'ar')} مكاناً يناسبك',
+      );
+    }
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(en.searchResultCount(1), '1 place for you');
+    expect(en.searchResultCount(2), '2 places for you');
+  });
+
   test('language is persisted, restored, and validated', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);

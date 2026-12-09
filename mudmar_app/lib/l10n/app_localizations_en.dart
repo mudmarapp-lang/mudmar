@@ -723,8 +723,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String placesForYou(String arg0) {
-    return '$arg0 places for you';
+  String placesForYou(String arg0, String quantity) {
+    String _temp0 = intl.Intl.selectLogic(quantity, {
+      'one': '$arg0 place for you',
+      'other': '$arg0 places for you',
+    });
+    return '$_temp0';
   }
 
   @override

@@ -140,14 +140,14 @@ void main() {
   }
 
   testWidgets(
-    'map opens at GPS, loads every 7 km page and shows cards only on selection',
+    'map opens at GPS, loads every 5 km page and shows cards only on selection',
     (tester) async {
       final repository = MapRepository();
       final container = await launch(tester, '/map', repository);
       expect(container.read(mapCenterProvider)!.latitude, 24.9);
       expect(container.read(mapFeedProvider).requireValue.items, hasLength(10));
       final requests = repository.requests
-          .where((r) => r.$1.radius == 7)
+          .where((r) => r.$1.radius == 5)
           .toList();
       expect(requests.map((r) => r.$2), [1, 2, 3]);
       expect(find.byType(MapVenuePreview), findsNothing);
@@ -157,8 +157,18 @@ void main() {
       container.read(mapCenterProvider.notifier).move(const GeoPoint(25, 47));
       await tester.pumpAndSettle();
       expect(find.byType(MapVenuePreview), findsNothing);
-      expect(repository.requests.last.$1.radius, 7);
+      expect(repository.requests.last.$1.radius, 5);
       expect(repository.requests.last.$1.origin!.latitude, 25);
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.value, 5);
+      expect(slider.max, 10);
+      slider.onChanged!(10);
+      slider.onChangeEnd!(10);
+      await tester.pumpAndSettle();
+      expect(container.read(mapRadiusProvider), 10);
+      expect(repository.requests.last.$1.radius, 10);
+      expect(repository.requests.last.$2, 3);
+
       expect(tester.takeException(), isNull);
     },
   );
@@ -192,7 +202,7 @@ void main() {
       await tester.tap(find.text('برج المملكة').last);
       await tester.pumpAndSettle();
       expect(container.read(mapCenterProvider)!.latitude, 26.4);
-      expect(repository.requests.last.$1.radius, 7);
+      expect(repository.requests.last.$1.radius, 5);
       expect(repository.requests.last.$1.text, '');
       expect(find.byType(MapVenuePreview), findsNothing);
       expect(tester.takeException(), isNull);

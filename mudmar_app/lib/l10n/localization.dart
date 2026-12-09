@@ -57,3 +57,21 @@ String formatDate(DateTime date, String locale, String pattern) {
         )
       : value;
 }
+
+extension SearchResultLocalization on AppLocalizations {
+  String searchResultCount(int count) {
+    final digits = count.toString();
+    final formattedCount = localeName.startsWith('ar')
+        ? digits.replaceAllMapped(
+            RegExp(r'[0-9]'),
+            (match) => '٠١٢٣٤٥٦٧٨٩'[int.parse(match[0]!)],
+          )
+        : digits;
+    return placesForYou(formattedCount, switch (count) {
+      1 => 'one',
+      2 => 'two',
+      >= 3 && <= 10 => 'few',
+      _ => 'other',
+    });
+  }
+}

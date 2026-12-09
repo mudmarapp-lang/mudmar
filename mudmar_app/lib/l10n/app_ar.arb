@@ -367,10 +367,13 @@
       }
     }
   },
-  "placesForYou": "{arg0} مكانًا يناسبك",
+  "placesForYou": "{quantity, select, one {مكان واحد يناسبك} two {مكانين يناسبك} few {{arg0} أماكن تناسبك} other {{arg0} مكاناً يناسبك}}",
   "@placesForYou": {
     "placeholders": {
       "arg0": {
+        "type": "String"
+      },
+      "quantity": {
         "type": "String"
       }
     }

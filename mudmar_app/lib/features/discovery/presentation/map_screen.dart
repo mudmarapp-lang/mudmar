@@ -32,6 +32,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Timer? _searchDebounce, _cameraDebounce;
   List<PlaceSuggestion> _suggestions = [];
   GeoPoint? _cameraTarget;
+  double? _radiusDraft;
   bool _locating = true, _searching = false, _resolving = false;
   bool _showSuggestions = false;
   LocationFailure? _locationFailure;
@@ -197,6 +198,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   @override
   Widget build(BuildContext context) {
     final center = ref.watch(mapCenterProvider);
+    final selectedRadius = ref.watch(mapRadiusProvider);
+    final double radius = _radiusDraft ?? selectedRadius;
+    final centerIcon = ref.watch(mapCenterMarkerProvider).asData?.value;
     final feed = ref.watch(mapFeedProvider);
     final venues = feed.asData?.value.items ?? <Venue>[];
     final selected = venues
@@ -279,6 +283,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                               bottom: 166,
                             ),
                             markers: {
+                              if (center != null && centerIcon != null)
+                                Marker(
+                                  markerId: const MarkerId('search-center'),
+                                  position: _latLng(center),
+                                  anchor: const Offset(.5, .5),
+                                  icon: centerIcon,
+                                  zIndexInt: 3,
+                                  consumeTapEvents: true,
+                                ),
                               for (final venue in venues)
                                 if (markerIcons[venue.id] case final icon?)
                                   Marker(
@@ -298,6 +311,21 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                       });
                                     },
                                   ),
+                            },
+                            circles: {
+                              if (center != null)
+                                Circle(
+                                  circleId: const CircleId('search-radius'),
+                                  center: _latLng(center),
+                                  radius: radius * 1000,
+                                  fillColor: AppColors.brand.withValues(
+                                    alpha: .08,
+                                  ),
+                                  strokeColor: AppColors.brand.withValues(
+                                    alpha: .6,
+                                  ),
+                                  strokeWidth: 2,
+                                ),
                             },
                           ),
                   ),
@@ -437,6 +465,44 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 child: LinearProgressIndicator(),
               ),
             PositionedDirectional(
+              start: 16,
+              end: 80,
+              bottom: selected == null ? 24 : 160,
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+                  child: Row(
+                    children: [
+                      Text(
+                        context.l10n.km2(
+                          formatNumber(radius, context.l10n.localeName),
+                        ),
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: radius,
+                          min: 1,
+                          max: 10,
+                          divisions: 9,
+                          label: context.l10n.km2(
+                            formatNumber(radius, context.l10n.localeName),
+                          ),
+                          onChanged: (value) =>
+                              setState(() => _radiusDraft = value),
+                          onChangeEnd: (value) {
+                            ref.read(mapRadiusProvider.notifier).update(value);
+                            setState(() => _radiusDraft = null);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
               end: 16,
               bottom: selected == null ? 24 : 160,
               child: FloatingActionButton.small(
@@ -451,7 +517,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               PositionedDirectional(
                 end: 72,
                 start: 16,
-                bottom: 24,
+                bottom: 88,
                 child: _message(
                   _locationFailure?.message(context.l10n) ??
                       context.l10n.allowLocationAccessOrSearchForA,
@@ -467,7 +533,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               PositionedDirectional(
                 end: 72,
                 start: 16,
-                bottom: 24,
+                bottom: 88,
                 child: _message(
                   context.l10n.unableToLoadPlaces,
                   () => ref.invalidate(mapFeedProvider),
@@ -509,7 +575,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               PositionedDirectional(
                 end: 72,
                 start: 16,
-                bottom: 24,
+                bottom: 88,
                 child: _message(
                   context.l10n.noPlacesMatchYourSearchWithinKm,
                   () => showMapFilters(context, ref, fixedRadius: true),

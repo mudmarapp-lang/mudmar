@@ -724,8 +724,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String placesForYou(String arg0) {
-    return '$arg0 مكانًا يناسبك';
+  String placesForYou(String arg0, String quantity) {
+    String _temp0 = intl.Intl.selectLogic(quantity, {
+      'one': 'مكان واحد يناسبك',
+      'two': 'مكانين يناسبك',
+      'few': '$arg0 أماكن تناسبك',
+      'other': '$arg0 مكاناً يناسبك',
+    });
+    return '$_temp0';
   }
 
   @override

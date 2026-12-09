@@ -1355,8 +1355,8 @@ abstract class AppLocalizations {
   /// No description provided for @placesForYou.
   ///
   /// In ar, this message translates to:
-  /// **'{arg0} مكانًا يناسبك'**
-  String placesForYou(String arg0);
+  /// **'{quantity, select, one {مكان واحد يناسبك} two {مكانين يناسبك} few {{arg0} أماكن تناسبك} other {{arg0} مكاناً يناسبك}}'**
+  String placesForYou(String arg0, String quantity);
 
   /// No description provided for @searchingForPlaces.
   ///

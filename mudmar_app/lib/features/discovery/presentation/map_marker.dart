@@ -8,6 +8,32 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../core/design/app_theme.dart';
 import '../domain/venue.dart';
 
+final mapCenterMarkerProvider = FutureProvider.autoDispose<BitmapDescriptor>((
+  ref,
+) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..scale(3);
+  const center = Offset(20, 20);
+  canvas.drawCircle(
+    center,
+    20,
+    Paint()..color = AppColors.brand.withValues(alpha: .16),
+  );
+  canvas.drawCircle(center, 12, Paint()..color = Colors.white);
+  canvas.drawCircle(center, 9, Paint()..color = AppColors.brand);
+  canvas.drawCircle(center, 3, Paint()..color = Colors.white);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(120, 120);
+  picture.dispose();
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return BitmapDescriptor.bytes(
+    bytes!.buffer.asUint8List(),
+    width: 40,
+    height: 40,
+  );
+});
+
 final mapMarkerProvider = FutureProvider.autoDispose
     .family<BitmapDescriptor, (Venue, bool)>((ref, input) async {
       final l10n = ref.watch(appLocalizationsProvider);

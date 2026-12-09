@@ -367,10 +367,13 @@
       }
     }
   },
-  "placesForYou": "{arg0} places for you",
+  "placesForYou": "{quantity, select, one {{arg0} place for you} other {{arg0} places for you}}",
   "@placesForYou": {
     "placeholders": {
       "arg0": {
+        "type": "String"
+      },
+      "quantity": {
         "type": "String"
       }
     }
