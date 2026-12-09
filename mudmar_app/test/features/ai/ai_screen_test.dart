@@ -422,6 +422,8 @@ void main() {
     state.catalog.empty = true;
     await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
     await tester.pumpAndSettle();
+    expect(find.text('وش النشاط اللي تفضّله؟'), findsNothing);
+    expect(find.text('وين تفضّل تتمرّن؟'), findsNothing);
     await tester.ensureVisible(find.text('زيادة الميزانية ٢٠٪'));
     await tester.tap(find.text('زيادة الميزانية ٢٠٪'));
     await tester.pumpAndSettle();

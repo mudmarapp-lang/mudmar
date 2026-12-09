@@ -105,7 +105,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       final mustLocate =
           current.point == null ||
           resolvedLocationRequest != null ||
-          ref.read(locationCacheProvider).isSelected;
+          ref.read(locationCacheProvider).isSelected ||
+          !ref.read(locationCacheProvider).isFresh;
       if (mustLocate) await ref.read(locationProvider.notifier).locate();
       if (!mounted || request != generation) return false;
       final located = ref.read(locationProvider);
@@ -1115,9 +1116,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                   ),
                 ),
                 IconButton(
-                  tooltip: context.l10n.newConversation,
+                  tooltip: tr('مسح المحادثة', 'Clear chat'),
                   onPressed: busy || paging ? null : clearConversation,
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(Icons.delete_outline_rounded),
                 ),
               ],
             ),
