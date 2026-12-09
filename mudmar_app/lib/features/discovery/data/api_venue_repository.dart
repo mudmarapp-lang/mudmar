@@ -140,6 +140,7 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
             id: '${row['id']}',
             name: row['name'] as String,
             slug: row['slug'] as String,
+            icon: row['icon'] as String?,
           ),
         )
         .toList();
@@ -315,6 +316,16 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
       distance: (row['distance_km'] as num?)?.toDouble(),
       openNow: _isOpen(row['opening_hours'] as List<dynamic>? ?? []),
       image: path == null ? '' : _imageUrl(path),
+      amenityDetails: (row['amenities'] as List<dynamic>? ?? [])
+          .map(
+            (a) => VenueAmenity(
+              id: '${a['id'] ?? ''}',
+              name: a['name'] as String,
+              slug: a['slug'] as String? ?? '',
+              icon: a['icon'] as String?,
+            ),
+          )
+          .toList(),
       amenities: (row['amenities'] as List<dynamic>? ?? [])
           .map((a) => a['name'] as String)
           .toList(),

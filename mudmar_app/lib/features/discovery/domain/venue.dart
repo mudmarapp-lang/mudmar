@@ -21,6 +21,7 @@ class Venue {
     this.priceDurationDays,
     this.priceUnit = 'شهر',
     this.amenities = const [],
+    this.amenityDetails = const [],
     this.reviewCount = 0,
     this.description = '',
     this.visitCount = 0,
@@ -74,6 +75,7 @@ class Venue {
             ),
   };
   final List<String> amenities;
+  final List<VenueAmenity> amenityDetails;
   final bool openNow;
   String ratingLabel(AppLocalizations l10n) =>
       rating == null ? l10n.noReviewsYet : rating!.toStringAsFixed(1);
@@ -253,6 +255,8 @@ class VenueAmenity {
     required this.id,
     required this.name,
     required this.slug,
+    this.icon,
   });
   final String id, name, slug;
+  final String? icon;
 }

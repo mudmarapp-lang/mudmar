@@ -29,7 +29,7 @@ Map<String, dynamic> place(int id, {int? price = 299}) => {
       },
   ],
   'amenities': [
-    {'name': 'مسبح'},
+    {'id': 1, 'slug': 'pool', 'name': 'مسبح', 'icon': 'heroicon-o-sparkles'},
   ],
   'opening_hours': [
     {'weekday': 2, 'opens_at': '08:00:00', 'closes_at': '23:00:00'},
@@ -393,6 +393,8 @@ void main() {
       expect(venue.price, 299);
       expect(venue.openNow, isTrue);
       expect(venue.amenities, ['مسبح']);
+      expect(venue.amenityDetails.single.icon, 'heroicon-o-sparkles');
+      expect(venue.amenityDetails.single.slug, 'pool');
       expect(venue.image, 'http://127.0.0.1:8000/storage/demo/gym.png');
       expect(page.nextPage, isNull);
     },

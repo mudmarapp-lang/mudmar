@@ -1,3 +1,4 @@
+import 'widgets/amenity_icon.dart';
 import '../../../l10n/localization.dart';
 import '../../auth/auth_sheet.dart';
 import 'package:flutter/material.dart';
@@ -727,11 +728,24 @@ class PlaceFacilitiesScreen extends StatelessWidget {
                         spacing: 4,
                         children: [
                           DetailText(labels[group.key]!, size: 15, bold: true),
-                          DetailText(
-                            group.value.join(' · '),
-                            size: 12,
-                            color: AppColors.muted,
-                          ),
+                          for (final amenity in group.value)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                spacing: 10,
+                                children: [
+                                  AmenityIcon(
+                                    place.amenityDetails
+                                        .where((a) => a.name == amenity)
+                                        .firstOrNull
+                                        ?.icon,
+                                  ),
+                                  Expanded(
+                                    child: DetailText(amenity, size: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                     ),

@@ -1,3 +1,4 @@
+import 'widgets/amenity_icon.dart';
 import '../../../l10n/localization.dart';
 import '../../favorites/favorite_controller.dart';
 import '../../compare/compare_controller.dart';
@@ -633,7 +634,12 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                             child: Column(
                               spacing: 7,
                               children: [
-                                PlaceIcon(amenityIcon(amenity), size: 22),
+                                AmenityIcon(
+                                  p.amenityDetails
+                                      .where((a) => a.name == amenity)
+                                      .firstOrNull
+                                      ?.icon,
+                                ),
                                 DetailText(
                                   amenity,
                                   size: 10,
@@ -981,14 +987,4 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
       ),
     ),
   );
-}
-
-String amenityIcon(String name) {
-  final value = name.toLowerCase();
-  if (['مسبح', 'ساونا', 'pool', 'sauna'].any(value.contains)) {
-    return 'IconWaves';
-  }
-  if (['ساعة', 'hour'].any(value.contains)) return 'IconClock1';
-  if (['مدرب', 'trainer'].any(value.contains)) return 'IconUserRound1';
-  return 'IconDumbbell';
 }
