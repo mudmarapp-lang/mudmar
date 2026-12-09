@@ -80,6 +80,7 @@ Venue venue({bool timed = false}) => Venue(
 class DetailsFake implements PlaceDetailsRepository {
   final packagePages = <int>[];
   int slotRequests = 0;
+  List<PlaceSlot>? customSlots;
   @override
   Future<DetailPage<PlacePackage>> packages(String id, {int page = 1}) async {
     packagePages.add(page);
@@ -115,6 +116,9 @@ class DetailsFake implements PlaceDetailsRepository {
     int page = 1,
   }) async {
     slotRequests++;
+    if (customSlots != null) {
+      return DetailPage(customSlots!, customSlots!.length, null);
+    }
     return DetailPage(
       [
         for (var i = 0; i < 6; i++)
@@ -132,6 +136,32 @@ class DetailsFake implements PlaceDetailsRepository {
 }
 
 void main() {
+  test(
+    'slot periods use Riyadh time at noon, 5 PM and midnight boundaries',
+    () {
+      final cases = {
+        '2026-12-10T08:59:00Z': PlaceSlotPeriod.morning,
+        '2026-12-10T09:00:00Z': PlaceSlotPeriod.afternoon,
+        '2026-12-10T13:59:00Z': PlaceSlotPeriod.afternoon,
+        '2026-12-10T14:00:00Z': PlaceSlotPeriod.evening,
+        '2026-12-10T20:59:00Z': PlaceSlotPeriod.evening,
+        '2026-12-10T21:00:00Z': PlaceSlotPeriod.morning,
+      };
+      for (final entry in cases.entries) {
+        final start = DateTime.parse(entry.key);
+        expect(
+          PlaceSlot(
+            start,
+            start.add(const Duration(hours: 1)),
+            100,
+            true,
+          ).period,
+          entry.value,
+        );
+      }
+    },
+  );
+
   setUpAll(() async {
     final loader = FontLoader('ThmanyahSans')
       ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
@@ -145,6 +175,7 @@ void main() {
     double height = 844,
     double width = 390,
     Locale locale = const Locale('ar'),
+    DetailsFake? repository,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -152,7 +183,7 @@ void main() {
     addTearDown(tester.view.resetPadding);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final repo = DetailsFake();
+    final repo = repository ?? DetailsFake();
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -366,6 +397,66 @@ void main() {
       expect(requests, [1, 2, 2]);
       expect(feed.items, [1, 2]);
       feed.dispose();
+    },
+  );
+  testWidgets(
+    'time picker groups loaded slots into morning, afternoon and evening',
+    (tester) async {
+      PlaceSlot slot(int hour, int minute, {bool available = true}) {
+        final start = DateTime.utc(2026, 12, 10, hour, minute);
+        return PlaceSlot(
+          start,
+          start.add(const Duration(hours: 1)),
+          100,
+          available,
+        );
+      }
+
+      final repo = DetailsFake()
+        ..customSlots = [
+          slot(8, 30),
+          slot(9, 0),
+          slot(13, 30, available: false),
+          slot(14, 0),
+        ];
+      await launch(tester, null, timed: true, height: 2600, repository: repo);
+      final morning = find.byKey(const ValueKey('booking-period-morning'));
+      final afternoon = find.byKey(const ValueKey('booking-period-afternoon'));
+      final evening = find.byKey(const ValueKey('booking-period-evening'));
+      expect(
+        find.descendant(of: morning, matching: find.text('الفترة الصباحية')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: morning, matching: find.text('١١:٣٠')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: afternoon, matching: find.text('الفترة العصرية')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: afternoon, matching: find.text('١٢:٠٠')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: afternoon, matching: find.text('محجوز')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: evening, matching: find.text('الفترة المسائية')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: evening, matching: find.text('١٧:٠٠')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('١٢:٠٠'));
+      await tester.tap(find.text('١٢:٠٠'));
+      await tester.pumpAndSettle();
+      expect(find.text('متابعة الحجز'), findsNWidgets(2));
+      expect(repo.slotRequests, 1);
+      expect(tester.takeException(), isNull);
     },
   );
 }

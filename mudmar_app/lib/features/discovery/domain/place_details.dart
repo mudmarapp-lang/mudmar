@@ -49,13 +49,31 @@ class PlaceResource {
   final List<int> durations;
 }
 
+enum PlaceSlotPeriod {
+  morning,
+  afternoon,
+  evening;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    morning => l10n.morningBookingPeriod,
+    afternoon => l10n.afternoonBookingPeriod,
+    evening => l10n.eveningBookingPeriod,
+  };
+}
+
 class PlaceSlot {
   const PlaceSlot(this.start, this.end, this.price, this.available);
   final DateTime start, end;
   final int price;
   final bool available;
+  DateTime get riyadhStart => start.toUtc().add(const Duration(hours: 3));
+  PlaceSlotPeriod get period => riyadhStart.hour < 12
+      ? PlaceSlotPeriod.morning
+      : riyadhStart.hour < 17
+      ? PlaceSlotPeriod.afternoon
+      : PlaceSlotPeriod.evening;
   String timeLabel(AppLocalizations l10n) {
-    final local = start.toUtc().add(const Duration(hours: 3));
+    final local = riyadhStart;
     return '${formatNumber(local.hour, l10n.localeName).padLeft(2, l10n.localeName == 'ar' ? '٠' : '0')}:${formatNumber(local.minute, l10n.localeName).padLeft(2, l10n.localeName == 'ar' ? '٠' : '0')}';
   }
 }

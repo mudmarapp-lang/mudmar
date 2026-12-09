@@ -78,7 +78,7 @@ class _AiLocationSheetState extends ConsumerState<AiLocationSheet> {
       setState(() {
         suggestions = results;
         searching = false;
-        error = results.isEmpty ? context.l10n.weCouldnTFindThisPlaceIn : null;
+        error = null;
       });
     } catch (_) {
       if (!mounted || request != revision) return;
@@ -116,6 +116,70 @@ class _AiLocationSheetState extends ConsumerState<AiLocationSheet> {
         error = context.l10n.unableToLocateThisPlaceChooseA;
       });
     }
+  }
+
+  Widget emptyPlaceholder({required bool noResults}) {
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
+    return Center(
+      child: SingleChildScrollView(
+        key: ValueKey(
+          noResults ? 'ai-location-no-results' : 'ai-location-empty',
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(
+                  color: AppColors.soft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  noResults
+                      ? Icons.search_off_rounded
+                      : Icons.location_on_outlined,
+                  size: 30,
+                  color: AppColors.brand,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                noResults
+                    ? (ar ? 'ما لقينا موقع بهذا الاسم' : 'No locations found')
+                    : (ar
+                          ? 'وين تبي تبحث؟'
+                          : 'Where would you like to search?'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                noResults
+                    ? (ar
+                          ? 'جرّب اسم مدينة أو حي آخر، أو استخدم موقعك الحالي.'
+                          : 'Try another city or neighborhood, or use your current location.')
+                    : (ar
+                          ? 'اكتب اسم مدينة أو حي، ثم اختر موقع البحث.'
+                          : 'Enter a city or neighborhood, then choose a search location.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.muted,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -251,15 +315,7 @@ class _AiLocationSheetState extends ConsumerState<AiLocationSheet> {
                             ),
                         ],
                       )
-                    : Center(
-                        child: Text(
-                          ar
-                              ? 'ابحث واختر موقعًا من اقتراحات Google Places'
-                              : 'Search and choose a location from Google Places',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppColors.muted),
-                        ),
-                      ),
+                    : emptyPlaceholder(noResults: text.text.trim().isNotEmpty),
               ),
               if (suggestions.isNotEmpty && !searching && !resolving)
                 const Align(

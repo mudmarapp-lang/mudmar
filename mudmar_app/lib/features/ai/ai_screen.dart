@@ -214,7 +214,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
 
   void revealLatest({bool whileBusy = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (whileBusy && !busy) return;
+      if (whileBusy && !busy && !paging) return;
       if (mounted && scroll.hasClients) {
         scroll.animateTo(
           scroll.position.maxScrollExtent,
@@ -1000,20 +1000,47 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     return '${tr('ما لقينا أماكن تطابق هالشروط مع بعض:', 'No places matched these combined requirements:')} ${parts.join(' · ')}. ${tr('جرّب تعديل شرط واحد.', 'Try changing one requirement.')}';
   }
 
+  Future<void> increaseBudget() async {
+    if (busy || paging) return;
+    final current = preferences['max_price'];
+    if (current is! num || current <= 0 || current >= 1000000) return;
+    final next = ((current.toInt() * 6 + 4) ~/ 5).clamp(0, 1000000);
+    final amount = formatNumber(next, context.l10n.localeName);
+    final previous = formatNumber(current, context.l10n.localeName);
+    final updated = Map<String, dynamic>.of(preferences)..['max_price'] = next;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      input.clear();
+      messages.add((
+        user: true,
+        text: tr(
+          'زيادة الميزانية ٢٠٪ من $previous إلى $amount ريال',
+          'Increase budget 20% from $previous to SAR $amount',
+        ),
+      ));
+      addAssistant(
+        tr(
+          'أبحث الآن من جديد بميزانية حتى $amount ريال، مع الحفاظ على باقي الشروط.',
+          'Searching again now with a budget up to SAR $amount, keeping the other requirements.',
+        ),
+      );
+    });
+    final search = searchPreferences(updated);
+    revealLatest(whileBusy: true);
+    await search;
+    if (mounted) revealLatest();
+  }
+
   Widget recoveryActions() => Wrap(
     spacing: 8,
     runSpacing: 8,
     children: [
       if (preferences['max_price'] is num &&
+          (preferences['max_price'] as num) > 0 &&
           (preferences['max_price'] as num) < 1000000)
         ActionChip(
           label: Text(tr('زيادة الميزانية ٢٠٪', 'Increase budget 20%')),
-          onPressed: () => searchPreferences(
-            Map.of(preferences)
-              ..['max_price'] = ((preferences['max_price'] as num) * 1.2)
-                  .ceil()
-                  .clamp(0, 1000000),
-          ),
+          onPressed: busy || paging ? null : increaseBudget,
         ),
       if (preferences['use_location'] == true &&
           aiSearchRadius(preferences) < aiMaxRadiusKm)

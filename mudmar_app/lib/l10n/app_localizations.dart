@@ -3877,6 +3877,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'نادي قريب مني بحدود ٣٠٠ ريال'**
   String get gymNearbyForAround;
+
+  /// No description provided for @morningBookingPeriod.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفترة الصباحية'**
+  String get morningBookingPeriod;
+
+  /// No description provided for @afternoonBookingPeriod.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفترة العصرية'**
+  String get afternoonBookingPeriod;
+
+  /// No description provided for @eveningBookingPeriod.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفترة المسائية'**
+  String get eveningBookingPeriod;
 }
 
 class _AppLocalizationsDelegate

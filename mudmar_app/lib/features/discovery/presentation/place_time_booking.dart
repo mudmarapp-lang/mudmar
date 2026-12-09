@@ -239,70 +239,108 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 12,
                 children: [
-                  if (feed.items.isNotEmpty)
-                    LayoutBuilder(
-                      builder: (context, constraints) => Wrap(
-                        spacing: 8,
-                        runSpacing: 16,
+                  for (final period in PlaceSlotPeriod.values)
+                    if (feed.items.any((slot) => slot.period == period))
+                      Column(
+                        key: ValueKey('booking-period-${period.name}'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
                         children: [
-                          for (final slot in feed.items)
-                            SizedBox(
-                              width: (constraints.maxWidth - 16) / 3,
-                              height: 66,
-                              child: Semantics(
-                                button: true,
-                                enabled: slot.available,
-                                selected: identical(slot, _selected),
-                                child: Opacity(
-                                  opacity: slot.available ? 1 : .45,
-                                  child: Material(
-                                    color: identical(slot, _selected)
-                                        ? AppColors.lime
-                                        : Colors.white,
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: InkWell(
-                                      onTap: !slot.available
-                                          ? null
-                                          : () {
-                                              setState(() => _selected = slot);
-                                              widget.onSelectionChanged?.call(
-                                                _resource,
-                                                slot,
-                                              );
-                                            },
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        spacing: 3,
-                                        children: [
-                                          DetailText(
-                                            slot.timeLabel(context.l10n),
-                                            size: 13,
-                                            bold: true,
+                          Row(
+                            children: [
+                              Icon(
+                                switch (period) {
+                                  PlaceSlotPeriod.morning =>
+                                    Icons.wb_sunny_outlined,
+                                  PlaceSlotPeriod.afternoon =>
+                                    Icons.wb_twilight,
+                                  PlaceSlotPeriod.evening =>
+                                    Icons.nightlight_outlined,
+                                },
+                                size: 18,
+                                color: AppColors.brand,
+                              ),
+                              const SizedBox(width: 8),
+                              DetailText(
+                                period.label(context.l10n),
+                                size: 15,
+                                bold: true,
+                              ),
+                            ],
+                          ),
+                          LayoutBuilder(
+                            builder: (context, constraints) => Wrap(
+                              spacing: 8,
+                              runSpacing: 16,
+                              children: [
+                                for (final slot in feed.items.where(
+                                  (slot) => slot.period == period,
+                                ))
+                                  SizedBox(
+                                    width: (constraints.maxWidth - 16) / 3,
+                                    height: 66,
+                                    child: Semantics(
+                                      button: true,
+                                      enabled: slot.available,
+                                      selected: identical(slot, _selected),
+                                      child: Opacity(
+                                        opacity: slot.available ? 1 : .45,
+                                        child: Material(
+                                          color: identical(slot, _selected)
+                                              ? AppColors.lime
+                                              : Colors.white,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
                                           ),
-                                          DetailText(
-                                            slot.available
-                                                ? context.l10n.sar2(
-                                                    (formatNumber(
-                                                      slot.price,
-                                                      context.l10n.localeName,
-                                                    )).toString(),
-                                                  )
-                                                : context.l10n.booked,
-                                            size: 10,
-                                            color: AppColors.muted,
+                                          child: InkWell(
+                                            onTap: !slot.available
+                                                ? null
+                                                : () {
+                                                    setState(
+                                                      () => _selected = slot,
+                                                    );
+                                                    widget.onSelectionChanged
+                                                        ?.call(_resource, slot);
+                                                  },
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            child: Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              spacing: 3,
+                                              children: [
+                                                DetailText(
+                                                  slot.timeLabel(context.l10n),
+                                                  size: 13,
+                                                  bold: true,
+                                                ),
+                                                DetailText(
+                                                  slot.available
+                                                      ? context.l10n.sar2(
+                                                          (formatNumber(
+                                                            slot.price,
+                                                            context
+                                                                .l10n
+                                                                .localeName,
+                                                          )).toString(),
+                                                        )
+                                                      : context.l10n.booked,
+                                                  size: 10,
+                                                  color: AppColors.muted,
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
+                              ],
                             ),
+                          ),
                         ],
                       ),
-                    ),
                   if (feed.loading)
                     const Center(child: CircularProgressIndicator()),
                   if (feed.failed)

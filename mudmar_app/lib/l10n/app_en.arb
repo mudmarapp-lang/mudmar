@@ -1123,5 +1123,8 @@
       }
     }
   },
-  "gymNearbyForAround": "A gym near me for around SAR 300"
+  "gymNearbyForAround": "A gym near me for around SAR 300",
+  "morningBookingPeriod": "Morning",
+  "afternoonBookingPeriod": "Afternoon",
+  "eveningBookingPeriod": "Evening"
 }

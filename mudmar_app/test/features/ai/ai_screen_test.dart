@@ -12,6 +12,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mudmar_app/features/discovery/data/api_venue_repository.dart';
 import 'package:mudmar_app/core/design/app_theme.dart';
 import 'package:mudmar_app/core/location/address_service.dart';
 import 'package:mudmar_app/core/location/location_service.dart';
@@ -87,6 +90,20 @@ class PagedCatalog extends DemoVenueRepository {
   }
 }
 
+class HttpBudgetCatalog extends PagedCatalog {
+  HttpBudgetCatalog(this.repository);
+  final ApiVenueRepository repository;
+  @override
+  Future<VenuePage> searchPage(
+    VenueQuery query, {
+    int page = 1,
+    int perPage = 10,
+  }) {
+    calls.add((page: page, query: query));
+    return repository.searchPage(query, page: page, perPage: perPage);
+  }
+}
+
 class AiTestLocation extends LocationController {
   AiTestLocation({this.available = true});
   final bool available;
@@ -158,6 +175,7 @@ void main() {
     bool navigation = false,
     PlaceSearchService? places,
     AiTestLocation? location,
+    PagedCatalog? catalogOverride,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -165,7 +183,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
     late FakeAssistant ai;
-    final catalog = PagedCatalog();
+    final catalog = catalogOverride ?? PagedCatalog();
     bool routerInitialized = false;
     await tester.pumpWidget(
       ProviderScope(
@@ -1034,6 +1052,93 @@ void main() {
       expect(state.catalog.calls.single.query.filters.maxPrice, 500);
       expect(state.catalog.calls.single.query.filters.amenities, {'pool'});
       expect(state.catalog.calls.single.query.radius, 15);
+    },
+  );
+  testWidgets(
+    '20 percent budget button immediately sends the increased amount over HTTP',
+    (tester) async {
+      final requests = <Uri>[];
+      final client = MockClient((request) async {
+        requests.add(request.url);
+        return http.Response(
+          jsonEncode({
+            'data': [],
+            'total': 0,
+            'current_page': 1,
+            'last_page': 1,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      addTearDown(client.close);
+      final catalog = HttpBudgetCatalog(
+        ApiVenueRepository(
+          client: client,
+          baseUrl: 'https://example.test/api/v1',
+        ),
+      );
+      final state = await mount(tester, catalogOverride: catalog);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      for (final budget in [360, 432]) {
+        final increase = find.text('زيادة الميزانية ٢٠٪');
+        await tester.scrollUntilVisible(
+          increase,
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(increase);
+        await tester.pumpAndSettle();
+        await tester.tap(increase);
+        await tester.pumpAndSettle();
+        expect(requests.last.queryParameters['max_price'], '$budget');
+        expect(requests.last.queryParameters['page'], '1');
+        expect(requests.last.queryParameters['duration_days'], '30');
+        expect(requests.last.queryParameters['amenities[0]'], 'pool');
+        expect(requests.last.queryParameters['radius_km'], '15.0');
+      }
+      expect(requests.map((r) => r.queryParameters['max_price']), [
+        '300',
+        '360',
+        '432',
+      ]);
+      expect(state.ai.sent, hasLength(1));
+      expect(
+        find.textContaining('أبحث الآن من جديد بميزانية حتى ٤٣٢ ريال'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'location sheet has idle and no-results placeholders without technical instructions',
+    (tester) async {
+      final places = AiPlaces();
+      places.pending['غير موجود'] = Completer<List<PlaceSuggestion>>()
+        ..complete([]);
+      await mount(tester, places: places);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      await openLocation(tester);
+      expect(find.byKey(const ValueKey('ai-location-empty')), findsOneWidget);
+      expect(
+        find.text('ابحث واختر موقعًا من اقتراحات Google Places'),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-location-search')),
+        'غير موجود',
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('ai-location-no-results')),
+        findsOneWidget,
+      );
+      expect(find.text('ما لقينا موقع بهذا الاسم'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'تأكيد الموقع'), findsNothing);
     },
   );
 }

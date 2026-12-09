@@ -1123,5 +1123,8 @@
       }
     }
   },
-  "gymNearbyForAround": "نادي قريب مني بحدود ٣٠٠ ريال"
+  "gymNearbyForAround": "نادي قريب مني بحدود ٣٠٠ ريال",
+  "morningBookingPeriod": "الفترة الصباحية",
+  "afternoonBookingPeriod": "الفترة العصرية",
+  "eveningBookingPeriod": "الفترة المسائية"
 }

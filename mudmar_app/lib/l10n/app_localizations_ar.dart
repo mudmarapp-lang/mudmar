@@ -2185,4 +2185,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get gymNearbyForAround => 'نادي قريب مني بحدود ٣٠٠ ريال';
+
+  @override
+  String get morningBookingPeriod => 'الفترة الصباحية';
+
+  @override
+  String get afternoonBookingPeriod => 'الفترة العصرية';
+
+  @override
+  String get eveningBookingPeriod => 'الفترة المسائية';
 }

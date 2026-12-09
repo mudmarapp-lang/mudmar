@@ -2200,4 +2200,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gymNearbyForAround => 'A gym near me for around SAR 300';
+
+  @override
+  String get morningBookingPeriod => 'Morning';
+
+  @override
+  String get afternoonBookingPeriod => 'Afternoon';
+
+  @override
+  String get eveningBookingPeriod => 'Evening';
 }

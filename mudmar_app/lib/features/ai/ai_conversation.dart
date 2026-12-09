@@ -160,13 +160,14 @@ Map<String, dynamic>? aiLocalRefinement(
           )
           .firstOrNull
           ?.key;
-      if (slug != null)
+      if (slug != null) {
         return {
           ...preferences,
           'amenities': (preferences['amenities'] as List? ?? [])
               .where((a) => a != slug)
               .toList(),
         };
+      }
     }
   }
   final digits = message.trim().replaceAllMapped(
@@ -180,8 +181,9 @@ Map<String, dynamic>? aiLocalRefinement(
       caseSensitive: false,
     ).firstMatch(digits);
     final price = int.tryParse(explicitBudget?.group(1) ?? '');
-    if (price != null && price <= 1000000)
+    if (price != null && price <= 1000000) {
       return {...preferences, 'max_price': price};
+    }
   }
   // A bare amount is meaningful only in response to an explicit budget question.
   if (pendingQuestion?.field == 'max_price' &&
