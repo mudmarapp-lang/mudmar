@@ -1,5 +1,11 @@
 import 'package:mudmar_app/l10n/localization.dart';
+import 'package:mudmar_app/app/app.dart';
+import 'package:mudmar_app/features/compare/compare_controller.dart';
+import 'package:mudmar_app/features/compare/compare_screen.dart';
 import 'dart:io';
+import 'dart:async';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,8 +13,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudmar_app/core/design/app_theme.dart';
+import 'package:mudmar_app/core/location/address_service.dart';
+import 'package:mudmar_app/core/location/location_service.dart';
+import 'package:mudmar_app/core/location/place_search_service.dart';
+import 'package:mudmar_app/features/ai/ai_location_sheet.dart';
 import 'package:mudmar_app/features/ai/ai_assistant.dart';
 import 'package:mudmar_app/features/ai/ai_screen.dart';
+import 'package:mudmar_app/features/ai/ai_feedback.dart';
 import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
 import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
@@ -23,27 +34,33 @@ class SignedIn extends AuthController {
 class FakeAssistant extends AiAssistant {
   FakeAssistant(super.ref);
   bool fail = false;
+  AiReply? response;
+  Completer<void>? pending;
   final sent = <Map<String, dynamic>>[];
   @override
   Future<AiReply> send(String message, Map<String, dynamic> preferences) async {
     sent.add(Map.of(preferences));
+    await pending?.future;
     if (fail) {
       fail = false;
       throw Exception('offline');
     }
-    return AiReply('أبحث لك الآن', true, {
-      'search': 'الياسمين',
-      'max_price': 300,
-      'duration_days': 30,
-      'amenities': ['pool'],
-      'sort': 'price',
-      'use_location': false,
-    });
+    return response ??
+        AiReply('أبحث لك الآن', true, {
+          'search': '',
+          'max_price': 300,
+          'duration_days': 30,
+          'amenities': ['pool'],
+          'sort': 'price',
+          'use_location': false,
+        });
   }
 }
 
 class PagedCatalog extends DemoVenueRepository {
   final calls = <({int page, VenueQuery query})>[];
+  bool empty = false;
+  Completer<void>? pending;
   @override
   Future<VenuePage> searchPage(
     VenueQuery query, {
@@ -51,15 +68,74 @@ class PagedCatalog extends DemoVenueRepository {
     int perPage = 10,
   }) async {
     calls.add((page: page, query: query));
+    await pending?.future;
     return VenuePage(
-      items: DemoVenueRepository.venues.skip((page - 1) * 5).take(5).toList(),
+      items: empty
+          ? []
+          : DemoVenueRepository.venues.skip((page - 1) * 5).take(5).toList(),
       total: 10,
-      nextPage: page == 1 ? 2 : null,
+      nextPage: !empty && page == 1 ? 2 : null,
     );
   }
 }
 
+class AiTestLocation extends LocationController {
+  AiTestLocation({this.available = true});
+  final bool available;
+  int calls = 0;
+  @override
+  LocationState build() => available
+      ? const LocationState(
+          point: GeoPoint(24.75, 46.65),
+          address: AreaAddress(city: 'الرياض'),
+        )
+      : const LocationState();
+  @override
+  Future<void> locate({bool preserveSelection = false}) async {
+    calls++;
+    state = available
+        ? const LocationState(point: GeoPoint(24.75, 46.65))
+        : const LocationState(failure: LocationFailure(LocationProblem.denied));
+  }
+}
+
+class AiPlaces implements PlaceSearchService {
+  final searches = <String>[];
+  final pending = <String, Completer<List<PlaceSuggestion>>>{};
+  bool failSearch = false, failResolve = false;
+  int ended = 0;
+  static const destination = ResolvedLocation(
+    GeoPoint(24.82, 46.63),
+    AreaAddress(city: 'الرياض', neighborhood: 'النرجس', placeName: 'حي النرجس'),
+  );
+  @override
+  Future<List<PlaceSuggestion>> search(String query) async {
+    searches.add(query);
+    if (failSearch) throw Exception('offline');
+    return pending[query]?.future ??
+        [
+          PlaceSuggestion(
+            id: query,
+            title: query,
+            subtitle: 'الرياض، السعودية',
+          ),
+        ];
+  }
+
+  @override
+  Future<ResolvedLocation> resolve(PlaceSuggestion suggestion) async {
+    if (failResolve) throw Exception('resolve failed');
+    return destination;
+  }
+
+  @override
+  Future<void> endSession() async {
+    ended++;
+  }
+}
+
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   setUpAll(() async {
     await (FontLoader(
       'MaterialIcons',
@@ -70,8 +146,11 @@ void main() {
         .load();
   });
   Future<({FakeAssistant ai, PagedCatalog catalog})> mount(
-    WidgetTester tester,
-  ) async {
+    WidgetTester tester, {
+    bool navigation = false,
+    PlaceSearchService? places,
+    AiTestLocation? location,
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -79,23 +158,49 @@ void main() {
     addTearDown(tester.view.resetViewInsets);
     late FakeAssistant ai;
     final catalog = PagedCatalog();
+    bool routerInitialized = false;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           authProvider.overrideWith(SignedIn.new),
           aiAssistantProvider.overrideWith((ref) => ai = FakeAssistant(ref)),
           venueRepositoryProvider.overrideWithValue(catalog),
+          locationProvider.overrideWith(() => location ?? AiTestLocation()),
+          if (places != null)
+            placeSearchServiceProvider.overrideWithValue(places),
+          for (final venue in DemoVenueRepository.venues)
+            comparisonDetailsProvider(
+              venue.id,
+            ).overrideWith((_) async => (place: venue, branches: 1)),
         ],
-        child: MaterialApp(
-          theme: AppTheme.light,
-          locale: const Locale('ar'),
-          supportedLocales: const [Locale('ar')],
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: const RepaintBoundary(
-            key: ValueKey('screen'),
-            child: AiScreen(),
-          ),
-        ),
+        child: navigation
+            ? Consumer(
+                builder: (context, ref, child) {
+                  final router = ref.watch(routerProvider);
+                  if (!routerInitialized) {
+                    routerInitialized = true;
+                    router.go('/ai');
+                  }
+                  return MaterialApp.router(
+                    theme: AppTheme.light,
+                    locale: const Locale('ar'),
+                    supportedLocales: const [Locale('ar')],
+                    localizationsDelegates:
+                        AppLocalizations.localizationsDelegates,
+                    routerConfig: router,
+                  );
+                },
+              )
+            : MaterialApp(
+                theme: AppTheme.light,
+                locale: const Locale('ar'),
+                supportedLocales: const [Locale('ar')],
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                home: const RepaintBoundary(
+                  key: ValueKey('screen'),
+                  child: AiScreen(),
+                ),
+              ),
       ),
     );
     await tester.pumpAndSettle();
@@ -103,6 +208,22 @@ void main() {
     final context = tester.element(find.byType(AiScreen));
     ProviderScope.containerOf(context).read(aiAssistantProvider);
     return (ai: ai, catalog: catalog);
+  }
+
+  Future<void> openLocation(WidgetTester tester) async {
+    final action = find.text(
+      lookupAppLocalizations(const Locale('ar')).changeLocation2,
+    );
+    await tester.scrollUntilVisible(
+      action,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
   }
 
   testWidgets('starter fits RTL and keeps composer visible with keyboard', (
@@ -128,19 +249,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('gym starter follows the selected neighborhood', (tester) async {
+    await mount(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AiScreen)),
+    );
+    container
+        .read(locationProvider.notifier)
+        .selectLocation(
+          const ResolvedLocation(
+            GeoPoint(24.8, 46.6),
+            AreaAddress(city: 'الرياض', neighborhood: 'النرجس'),
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(find.text('نادي بالنرجس بحدود ٣٠٠ ريال'), findsOneWidget);
+    expect(find.text('نادي قريب مني بحدود ٣٠٠ ريال'), findsNothing);
+    container
+        .read(locationProvider.notifier)
+        .selectLocation(
+          const ResolvedLocation(
+            GeoPoint(24.7, 46.6),
+            AreaAddress(city: 'الرياض', neighborhood: 'الملقا'),
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(find.text('نادي بالملقا بحدود ٣٠٠ ريال'), findsOneWidget);
+    expect(find.text('نادي بالنرجس بحدود ٣٠٠ ريال'), findsNothing);
+  });
+
   testWidgets(
     'search pages on user scroll and preserves filters on refinement',
     (tester) async {
       final state = await mount(tester);
-      await tester.tap(find.text('نادي بالياسمين بحدود ٣٠٠ ريال شهريًا'));
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
       await tester.pumpAndSettle();
       expect(state.catalog.calls.map((c) => c.page), [1]);
+      final carousel = find.byWidgetPredicate(
+        (w) =>
+            w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+      );
+      await tester.ensureVisible(carousel);
       for (var i = 0; i < 9 && state.catalog.calls.length == 1; i++) {
-        await tester.drag(find.byType(ListView), const Offset(0, -650));
+        await tester.drag(carousel, const Offset(600, 0));
         await tester.pumpAndSettle();
       }
       expect(state.catalog.calls.map((c) => c.page), [1, 2]);
-      expect(state.catalog.calls.last.query.text, 'الياسمين');
+      expect(state.catalog.calls.last.query.text, '');
       expect(state.catalog.calls.last.query.filters.amenities, {'pool'});
       await tester.enterText(find.byType(TextField), 'أرخص');
       await tester.tap(find.byTooltip('إرسال الرسالة'));
@@ -173,4 +328,445 @@ void main() {
     expect(state.ai.sent.length, 2);
     expect(state.catalog.calls.length, 1);
   });
+  testWidgets(
+    'refinement keeps previous results while loading and on failure',
+    (tester) async {
+      final state = await mount(tester);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      state.ai.pending = Completer<void>();
+      state.ai.fail = true;
+      await tester.enterText(find.byType(TextField), 'خيارات أرخص');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pump(const Duration(milliseconds: 300));
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.scrollUntilVisible(
+        find.text(DemoVenueRepository.venues.first.name),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text(DemoVenueRepository.venues.first.name, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(state.catalog.calls.length, 1);
+      state.ai.pending!.complete();
+      await tester.pumpAndSettle();
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.scrollUntilVisible(
+        find.text(DemoVenueRepository.venues.first.name),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text(DemoVenueRepository.venues.first.name, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Exception:'), findsNothing);
+    },
+  );
+
+  testWidgets('removing amenity queries only first page and preserves budget', (
+    tester,
+  ) async {
+    final state = await mount(tester);
+    await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+    await tester.pumpAndSettle();
+    final chip = tester
+        .widgetList<InputChip>(find.byType(InputChip))
+        .firstWhere((chip) => (chip.label as Text).data == 'مسبح');
+    chip.onDeleted!();
+    await tester.pumpAndSettle();
+    expect(state.catalog.calls.length, 2);
+    expect(state.catalog.calls.last.page, 1);
+    expect(state.catalog.calls.last.query.filters.amenities, isEmpty);
+    expect(state.catalog.calls.last.query.filters.maxPrice, 300);
+    await tester.enterText(find.byType(TextField), 'الأقرب');
+    await tester.tap(find.byTooltip('إرسال الرسالة'));
+    await tester.pumpAndSettle();
+    expect(state.ai.sent.last['amenities'], isEmpty);
+    expect(state.ai.sent.last.containsKey('date'), isTrue);
+  });
+
+  testWidgets(
+    'opening AI starts fresh and ignores previously saved conversation',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'ai_conversation_v1_test%40test.com': jsonEncode({
+          'messages': [
+            {'user': true, 'text': 'محادثتي المحفوظة'},
+            {'user': false, 'text': 'رد محفوظ'},
+          ],
+          'preferences': {'search': 'الياسمين', 'max_price': 300},
+        }),
+      });
+      final state = await mount(tester);
+      expect(find.text('محادثتي المحفوظة'), findsNothing);
+      expect(find.text('رد محفوظ'), findsNothing);
+      expect(find.text('خلّنا نلقى مكانك المناسب'), findsOneWidget);
+      expect(state.ai.sent, isEmpty);
+      expect(state.catalog.calls, isEmpty);
+    },
+  );
+
+  testWidgets('no match alternatives change only the chosen requirement', (
+    tester,
+  ) async {
+    final state = await mount(tester);
+    state.catalog.empty = true;
+    await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('زيادة الميزانية ٢٠٪'));
+    await tester.tap(find.text('زيادة الميزانية ٢٠٪'));
+    await tester.pumpAndSettle();
+    expect(state.catalog.calls.last.query.filters.maxPrice, 360);
+    expect(state.catalog.calls.last.query.filters.amenities, {'pool'});
+    expect(state.ai.sent.length, 1);
+  });
+  testWidgets(
+    'comparison lets user choose two venues and limits further selection',
+    (tester) async {
+      await mount(tester);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      final carousel = find.byWidgetPredicate(
+        (w) =>
+            w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+      );
+      await tester.ensureVisible(carousel);
+      for (final index in [0, 2, 3]) {
+        final name = find.text(DemoVenueRepository.venues[index].name);
+        await tester.scrollUntilVisible(
+          name,
+          180,
+          scrollable: find.descendant(
+            of: carousel,
+            matching: find.byType(Scrollable),
+          ),
+        );
+        final card = find.ancestor(of: name, matching: find.byType(Card));
+        final checkbox = tester.widget<CheckboxListTile>(
+          find.descendant(of: card, matching: find.byType(CheckboxListTile)),
+        );
+        if (index == 3) {
+          expect(checkbox.onChanged, isNull);
+        } else {
+          expect(checkbox.value, isFalse);
+          checkbox.onChanged!(true);
+          await tester.pumpAndSettle();
+        }
+      }
+    },
+  );
+  testWidgets('recommendations show a partial next card without prefetching', (
+    tester,
+  ) async {
+    final state = await mount(tester);
+    await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+    await tester.pumpAndSettle();
+    final carousel = find.byWidgetPredicate(
+      (w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+    );
+    await tester.ensureVisible(carousel);
+    await tester.pumpAndSettle();
+    final viewport = tester.getRect(carousel);
+    final first = tester.getRect(
+      find.byKey(const ValueKey('ai-venue-venue-0')),
+    );
+    final second = tester.getRect(
+      find.byKey(const ValueKey('ai-venue-venue-1')),
+    );
+    expect(first.width, lessThan(viewport.width));
+    expect(first.height, lessThan(370));
+    expect(second.right, greaterThan(viewport.left));
+    expect(second.right, lessThan(viewport.right));
+    expect(second.left, lessThan(viewport.left));
+    expect(state.catalog.calls.map((c) => c.page), [1]);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('AI choices survive route navigation into comparison results', (
+    tester,
+  ) async {
+    await mount(tester, navigation: true);
+    await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+    await tester.pumpAndSettle();
+    for (final index in [0, 2]) {
+      final name = find.text(DemoVenueRepository.venues[index].name);
+      final card = find.ancestor(of: name, matching: find.byType(Card));
+      final checkbox = tester.widget<CheckboxListTile>(
+        find.descendant(of: card, matching: find.byType(CheckboxListTile)),
+      );
+      checkbox.onChanged!(true);
+      await tester.pumpAndSettle();
+    }
+    final compare = find.text('قارن اختياراتي (2/2)');
+    await tester.scrollUntilVisible(
+      compare,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(compare);
+    await tester.pumpAndSettle();
+    expect(find.byType(CompareScreen), findsOneWidget);
+    expect(find.byType(ComparisonResults), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CompareScreen)),
+    );
+    expect(container.read(comparisonProvider).map((v) => v.id), [
+      'venue-0',
+      'venue-2',
+    ]);
+    expect(find.text('قارن قبل ما تختار'), findsNothing);
+    container.read(routerProvider).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(AiScreen), findsOneWidget);
+    expect(find.text('خلّنا نلقى مكانك المناسب'), findsOneWidget);
+    expect(find.byType(InputChip), findsNothing);
+    expect(find.byKey(const ValueKey('ai-venue-venue-0')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('loading bubble follows request then catalog stage', (
+    tester,
+  ) async {
+    final state = await mount(tester);
+    state.ai.pending = Completer<void>();
+    state.catalog.pending = Completer<void>();
+    await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+    await tester.pump();
+    expect(find.text('دقايق، خلّيني أفكّر…'), findsOneWidget);
+    if (Platform.environment['AI_LOADING_SCREENSHOT'] case final path?) {
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() async {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('screen')),
+        );
+        final image = await boundary.toImage(pixelRatio: 1);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        File(path).writeAsBytesSync(bytes!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+
+    expect(find.byKey(const ValueKey('ai-result-skeleton')), findsNothing);
+    expect(state.catalog.calls, isEmpty);
+    state.ai.pending!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('قاعد أشوف لك الخيارات…'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-result-skeleton')), findsNothing);
+    state.catalog.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AiSearchFeedback), findsNothing);
+    expect(find.byKey(const ValueKey('ai-result-skeleton')), findsNothing);
+    expect(state.catalog.calls.map((c) => c.page), [1]);
+  });
+
+  testWidgets(
+    'cancelling a slow search discards its late reply and permits retry',
+    (tester) async {
+      final state = await mount(tester);
+      state.ai.pending = Completer<void>();
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 12));
+      await tester.ensureVisible(find.text('إلغاء البحث'));
+      await tester.tap(find.text('إلغاء البحث'));
+      await tester.pumpAndSettle();
+      state.ai.pending!.complete();
+      await tester.pumpAndSettle();
+      expect(state.catalog.calls, isEmpty);
+      expect(find.byType(AiSearchFeedback), findsNothing);
+      expect(find.text('أبحث لك الآن'), findsNothing);
+      await tester.ensureVisible(find.text('إعادة المحاولة'));
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pumpAndSettle();
+      expect(state.catalog.calls.map((c) => c.page), [1]);
+      expect(state.ai.sent, hasLength(2));
+    },
+  );
+  testWidgets(
+    'Google location choice searches its coordinates and preserves filters',
+    (tester) async {
+      final places = AiPlaces();
+      final state = await mount(tester, places: places);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      await openLocation(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-location-search')),
+        'النرجس',
+      );
+      await tester.pump(const Duration(milliseconds: 349));
+      expect(places.searches, isEmpty);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
+      expect(places.searches, ['النرجس']);
+      expect(state.catalog.calls, hasLength(1));
+      await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الموقع'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiLocationSheet), findsNothing);
+      expect(state.ai.sent, hasLength(1));
+      expect(state.catalog.calls, hasLength(2));
+      final query = state.catalog.calls.last.query;
+      expect(query.origin, AiPlaces.destination.point);
+      expect(query.nearby, isTrue);
+      expect(query.text, isEmpty);
+      expect(query.filters.maxPrice, 300);
+      expect(query.filters.amenities, {'pool'});
+      expect(state.catalog.calls.last.page, 1);
+      expect(places.ended, 1);
+    },
+  );
+
+  testWidgets(
+    'Google suggestions ignore stale queries and sheet fits the keyboard',
+    (tester) async {
+      final places = AiPlaces();
+      final old = Completer<List<PlaceSuggestion>>();
+      places.pending['قديم'] = old;
+      await mount(tester, places: places);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      await openLocation(tester);
+      final field = find.byKey(const ValueKey('ai-location-search'));
+      await tester.enterText(field, 'قديم');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.enterText(field, 'جديد');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      old.complete([const PlaceSuggestion(id: 'old', title: 'نتيجة قديمة')]);
+      await tester.pumpAndSettle();
+      expect(find.text('نتيجة قديمة'), findsNothing);
+      expect(find.text('جديد'), findsNWidgets(2));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+      expect(places.ended, 1);
+    },
+  );
+
+  testWidgets(
+    'Google search and resolution failures can retry without applying location',
+    (tester) async {
+      final places = AiPlaces()..failSearch = true;
+      final state = await mount(tester, places: places);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      await openLocation(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-location-search')),
+        'النرجس',
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          lookupAppLocalizations(
+            const Locale('ar'),
+          ).unableToSearchForPlacesPleaseTry,
+        ),
+        findsOneWidget,
+      );
+      places.failSearch = false;
+      places.failResolve = true;
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الموقع'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiLocationSheet), findsOneWidget);
+      expect(state.catalog.calls, hasLength(1));
+      places.failResolve = false;
+      await tester.tap(find.text('إعادة المحاولة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الموقع'));
+      await tester.pumpAndSettle();
+      expect(state.catalog.calls, hasLength(2));
+    },
+  );
+  testWidgets(
+    'AI defaults to current origin, cannot disable radius, and pages preserve the boundary',
+    (tester) async {
+      final state = await mount(tester);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      expect(state.catalog.calls.single.query.nearby, isTrue);
+      expect(state.catalog.calls.single.query.radius, 15);
+      expect(state.catalog.calls.single.query.origin?.latitude, 24.75);
+      state.ai.response = const AiReply('أبحث لك', true, {
+        'use_location': false,
+        'radius_km': 200,
+      });
+      await tester.enterText(find.byType(TextField), 'كل الأماكن');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(state.catalog.calls.last.query.nearby, isTrue);
+      expect(state.catalog.calls.last.query.radius, 15);
+      expect(state.catalog.calls.last.query.origin, isNotNull);
+    },
+  );
+
+  testWidgets('unavailable location prevents unbounded catalog requests', (
+    tester,
+  ) async {
+    final gps = AiTestLocation(available: false);
+    final state = await mount(tester, location: gps);
+    await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+    await tester.pumpAndSettle();
+    expect(gps.calls, 1);
+    expect(state.catalog.calls, isEmpty);
+    expect(find.textContaining('ما لقيت تطابق'), findsNothing);
+  });
+
+  testWidgets(
+    'named location is confirmed with Google before any AI or catalog request',
+    (tester) async {
+      final places = AiPlaces();
+      final state = await mount(tester, places: places);
+      await tester.enterText(
+        find.byType(TextField),
+        'نادي في جدة بحدود ٣٠٠ ريال',
+      );
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(places.searches, ['جدة']);
+      expect(find.widgetWithText(Card, 'جدة'), findsOneWidget);
+      expect(state.ai.sent, isEmpty);
+      expect(state.catalog.calls, isEmpty);
+      await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الموقع'));
+      await tester.pumpAndSettle();
+      expect(state.ai.sent, hasLength(1));
+      expect(state.ai.sent.single['location'], isNotNull);
+      expect(state.catalog.calls, hasLength(1));
+      expect(
+        state.catalog.calls.single.query.origin,
+        AiPlaces.destination.point,
+      );
+      expect(state.catalog.calls.single.query.radius, lessThanOrEqualTo(15));
+    },
+  );
+
+  testWidgets(
+    'clarification does not trigger a catalog search or no-match message',
+    (tester) async {
+      final state = await mount(tester);
+      state.ai.response = const AiReply('أي رياضة تفضّل؟', true, {
+        'booking_type': 'slots',
+      });
+      await tester.enterText(find.byType(TextField), 'أبي أحجز ملعب');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(find.text('أي رياضة تفضّل؟'), findsOneWidget);
+      expect(state.catalog.calls, isEmpty);
+      expect(find.textContaining('ما لقيت تطابق'), findsNothing);
+      expect(find.text('وين تفضّل تتمرّن؟'), findsNothing);
+    },
+  );
 }

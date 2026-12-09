@@ -2189,4 +2189,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get englishLanguageName => 'English';
+
+  @override
+  String gymInNeighborhoodForAround(String neighborhood) {
+    return 'A gym in $neighborhood for around SAR 300';
+  }
+
+  @override
+  String get gymNearbyForAround => 'A gym near me for around SAR 300';
 }

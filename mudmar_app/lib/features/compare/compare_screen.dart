@@ -12,16 +12,39 @@ import '../discovery/presentation/widgets/place_widgets.dart';
 import 'compare_controller.dart';
 
 class CompareScreen extends ConsumerStatefulWidget {
-  const CompareScreen({super.key});
+  const CompareScreen({super.key, this.initialVenues = const []});
+  final List<Venue> initialVenues;
   @override
   ConsumerState<CompareScreen> createState() => _CompareScreenState();
 }
 
 class _CompareScreenState extends ConsumerState<CompareScreen> {
   bool choosing = false;
+  bool initializing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    initializing = widget.initialVenues.isNotEmpty;
+    if (initializing) {
+      // Seed after the destination has subscribed, so auto-disposal cannot
+      // discard selections during the navigation transition.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(comparisonProvider.notifier).replace(widget.initialVenues);
+        setState(() => initializing = false);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = ref.watch(comparisonProvider);
+    if (initializing) {
+      return const DiscoveryShell(
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
     final picker = choosing || items.length == 1;
     return DiscoveryShell(
       child: Column(

@@ -2174,4 +2174,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get englishLanguageName => 'الإنجليزية';
+
+  @override
+  String gymInNeighborhoodForAround(String neighborhood) {
+    return 'نادي ب$neighborhood بحدود ٣٠٠ ريال';
+  }
+
+  @override
+  String get gymNearbyForAround => 'نادي قريب مني بحدود ٣٠٠ ريال';
 }

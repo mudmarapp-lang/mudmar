@@ -45,7 +45,7 @@ class AiAssistantTest extends TestCase
         $this->postJson('/api/v1/ai/assistant', ['message' => 'نادي حتى ٣٠٠ ريال شهريًا'])
             ->assertOk()->assertJsonPath('preferences.max_price', 300)
             ->assertJsonPath('preferences.duration_days', 30)->assertJsonPath('preferences.search', null)
-            ->assertJsonPath('search_ready', true)->assertJsonPath('timezone', 'Asia/Riyadh');
+            ->assertJsonPath('search_ready', true)->assertJsonPath('preferences.use_location', true)->assertJsonPath('timezone', 'Asia/Riyadh');
         $this->assertDatabaseCount('bookings', 0);
     }
 
@@ -100,9 +100,10 @@ class AiAssistantTest extends TestCase
         $rules = JsonSchema::rules(
             JsonSchema::object(['radius_km' => $schema['radius_km']]),
         );
-        foreach ([0, 201] as $radius) {
+        foreach ([0, 15.1, 16, 201] as $radius) {
             $this->assertTrue(Validator::make(['radius_km' => $radius], $rules)->fails());
         }
         $this->assertTrue(Validator::make(['radius_km' => 5], $rules)->passes());
+        $this->assertTrue(Validator::make(['radius_km' => 15], $rules)->passes());
     }
 }

@@ -1113,5 +1113,14 @@
   "aiBannerTitle": "وين ودّك تروح اليوم؟",
   "aiBannerSubtitle": "خلي مساعد مضمار الذكي يساعدك",
   "arabicLanguageName": "العربية",
-  "englishLanguageName": "الإنجليزية"
+  "englishLanguageName": "الإنجليزية",
+  "gymInNeighborhoodForAround": "نادي ب{neighborhood} بحدود ٣٠٠ ريال",
+  "@gymInNeighborhoodForAround": {
+    "placeholders": {
+      "neighborhood": {
+        "type": "String"
+      }
+    }
+  },
+  "gymNearbyForAround": "نادي قريب مني بحدود ٣٠٠ ريال"
 }

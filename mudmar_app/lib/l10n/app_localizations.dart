@@ -3859,6 +3859,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الإنجليزية'**
   String get englishLanguageName;
+
+  /// No description provided for @gymInNeighborhoodForAround.
+  ///
+  /// In ar, this message translates to:
+  /// **'نادي ب{neighborhood} بحدود ٣٠٠ ريال'**
+  String gymInNeighborhoodForAround(String neighborhood);
+
+  /// No description provided for @gymNearbyForAround.
+  ///
+  /// In ar, this message translates to:
+  /// **'نادي قريب مني بحدود ٣٠٠ ريال'**
+  String get gymNearbyForAround;
 }
 
 class _AppLocalizationsDelegate

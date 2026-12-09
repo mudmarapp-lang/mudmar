@@ -1,18 +1,21 @@
 import '../../l10n/localization.dart';
+import '../../core/location/location_service.dart';
+import '../auth/auth_controller.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/design/design_asset.dart';
 import '../auth/auth_sheet.dart';
-import '../compare/compare_controller.dart';
+import '../favorites/favorite_controller.dart';
 import '../discovery/domain/venue.dart';
 import '../discovery/presentation/discovery_controller.dart';
 import '../discovery/presentation/place_time_booking.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
-import '../discovery/presentation/widgets/venue_card.dart';
+
 import 'ai_assistant.dart';
+import 'ai_feedback.dart';
+import 'ai_location_sheet.dart';
 
 class AiScreen extends ConsumerStatefulWidget {
   const AiScreen({super.key});
@@ -31,26 +34,154 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   bool busy = false, paging = false;
   String? error, pageError, retryMessage;
   int generation = 0;
+  int resultsRevision = 0;
+  final animatedReplies = <int>{};
+  final selected = <String, Venue>{};
+  String? owner;
+  GoRouter? observedRouter;
+  String? previousPath;
+  bool previousResults = false;
+  GeoPoint? searchOrigin;
+  String? resolvedLocationRequest;
+  Map<String, dynamic> normalized(Map<String, dynamic> values) => {
+    'search': null,
+    'category': null,
+    'amenities': <String>[],
+    'max_price': null,
+    'duration_days': null,
+    'section': null,
+    'sort': 'rating',
+    'location': null,
+    'booking_type': null,
+    'date': null,
+    'time': null,
+    ...values,
+    'radius_km': aiSearchRadius(values),
+    'use_location': true,
+  };
+  String tr(String ar, String en) =>
+      Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+
+  Future<void> searchPreferences(Map<String, dynamic> updated) async {
+    if (busy || paging) return;
+    final request = ++generation;
+    setState(() {
+      preferences = normalized(updated);
+      busy = true;
+      query = null;
+      nextPage = null;
+      pageError = null;
+      error = null;
+      previousResults = venues.isNotEmpty;
+    });
+    final ready = await prepareQuery(request);
+    if (!mounted || request != generation) return;
+    setState(() => busy = false);
+    if (ready) await more();
+  }
+
+  Future<bool> prepareQuery(int request) async {
+    final requested = (preferences['location'] as String? ?? '').trim();
+    if (requested.isNotEmpty && requested != resolvedLocationRequest) {
+      final chosen = await location(initialQuery: requested, preparing: true);
+      if (!mounted || request != generation) return false;
+      if (!chosen) {
+        setState(() {
+          query = null;
+          nextPage = null;
+          messages.add((
+            user: false,
+            text: tr(
+              'اختر الموقع المطلوب عشان أبحث حوله ضمن ١٥ كم.',
+              'Choose the requested location so I can search within 15 km of it.',
+            ),
+          ));
+        });
+        return false;
+      }
+    } else if (searchOrigin == null ||
+        (requested.isEmpty && resolvedLocationRequest != null)) {
+      final current = ref.read(locationProvider);
+      final mustLocate =
+          current.point == null ||
+          resolvedLocationRequest != null ||
+          ref.read(locationCacheProvider).isSelected;
+      if (mustLocate) await ref.read(locationProvider.notifier).locate();
+      if (!mounted || request != generation) return false;
+      final located = ref.read(locationProvider);
+      if (located.point == null || (mustLocate && located.failure != null)) {
+        setState(() {
+          query = null;
+          nextPage = null;
+          messages.add((
+            user: false,
+            text: context.l10n.setYourLocationUsingChangeLocationSo,
+          ));
+        });
+        return false;
+      }
+      searchOrigin = located.point;
+      resolvedLocationRequest = null;
+    }
+    if (!mounted || request != generation || searchOrigin == null) return false;
+    setState(() {
+      query = AiReply('', true, preferences).query(searchOrigin);
+      nextPage = 1;
+    });
+    return true;
+  }
 
   @override
   void initState() {
     super.initState();
-    scroll.addListener(onScroll);
+
+    owner = ref.read(authProvider).value?.email;
   }
 
-  void onScroll() {
-    if (scroll.position.userScrollDirection == ScrollDirection.idle) return;
-    if (scroll.position.extentAfter < 250 &&
-        nextPage != null &&
-        !busy &&
-        !paging &&
-        pageError == null) {
-      more();
-    }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (router == observedRouter) return;
+    observedRouter?.routeInformationProvider.removeListener(routeChanged);
+    observedRouter = router;
+    previousPath = router?.routeInformationProvider.value.uri.path;
+    router?.routeInformationProvider.addListener(routeChanged);
+  }
+
+  void routeChanged() {
+    final path = observedRouter?.routeInformationProvider.value.uri.path;
+    final reopening = path == '/ai' && previousPath != '/ai';
+    previousPath = path;
+    if (mounted && reopening) clearConversation();
+  }
+
+  void clearConversation() {
+    ++generation;
+    setState(() {
+      animatedReplies.clear();
+      messages.clear();
+      preferences = {};
+      venues.clear();
+      selected.clear();
+      input.clear();
+      query = null;
+      nextPage = null;
+      busy = false;
+      paging = false;
+      error = null;
+      pageError = null;
+      retryMessage = null;
+      previousResults = false;
+      searchOrigin = null;
+      resolvedLocationRequest = null;
+      ++resultsRevision;
+    });
   }
 
   @override
   void dispose() {
+    observedRouter?.routeInformationProvider.removeListener(routeChanged);
     input.dispose();
     scroll.dispose();
     super.dispose();
@@ -71,7 +202,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
 
   Future<void> send(String text, {bool retry = false}) async {
     text = text.trim();
-    if (busy || text.isEmpty) return;
+    if (busy || paging || text.isEmpty) return;
     if (text.length > 2000) return;
     await requireAuth(context, () async {
       if (!mounted || busy) return;
@@ -80,45 +211,79 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         busy = true;
         error = null;
         retryMessage = text;
+        animatedReplies.clear();
         if (!retry) messages.add((user: true, text: text));
-        venues.clear();
-        query = null;
-        nextPage = null;
         pageError = null;
-        paging = false;
+        previousResults = venues.isNotEmpty;
         input.clear();
       });
+      if (!mounted || request != generation) return;
       revealLatest(whileBusy: true);
       try {
-        final reply = await ref
-            .read(aiAssistantProvider)
-            .send(text, preferences);
-        if (!mounted || request != generation) return;
-        setState(() {
-          preferences = reply.preferences;
-          messages.add((user: false, text: reply.text));
-          if (reply.ready) {
-            final origin = ref.read(locationPointProvider);
-            if (preferences['use_location'] == true && origin == null) {
+        final namedLocation = requestedAiLocation(text);
+        final knownArea = ref.read(locationProvider).address;
+        final alreadyHere =
+            namedLocation != null &&
+            [
+              knownArea?.neighborhood,
+              resolvedLocationRequest,
+            ].contains(namedLocation);
+        if (alreadyHere && searchOrigin == null) {
+          searchOrigin = ref.read(locationPointProvider);
+          resolvedLocationRequest = namedLocation;
+        }
+        if (namedLocation != null && !alreadyHere) {
+          final confirmed = await location(
+            initialQuery: namedLocation,
+            preparing: true,
+          );
+          if (!mounted || request != generation) return;
+          if (!confirmed) {
+            setState(() {
+              busy = false;
+              retryMessage = null;
               messages.add((
                 user: false,
-                text: context.l10n.setYourLocationUsingChangeLocationSo,
+                text: tr(
+                  'ما راح أبحث لين تأكّد الموقع. تقدر تغيّره من زر الموقع.',
+                  'I will wait for location confirmation before searching. You can use Change location.',
+                ),
               ));
-            } else {
-              query = reply.query(origin);
-              nextPage = 1;
-            }
+            });
+            return;
           }
-          busy = false;
+        }
+        final reply = await ref
+            .read(aiAssistantProvider)
+            .send(text, preferences)
+            .timeout(const Duration(seconds: 45));
+        if (!mounted || request != generation) return;
+        setState(() {
+          preferences = normalized({
+            ...reply.preferences,
+            if (namedLocation != null) 'location': resolvedLocationRequest,
+          });
+          animatedReplies.add(messages.length);
+          messages.add((user: false, text: reply.text));
+          if (!reply.canSearch) {
+            query = null;
+            nextPage = null;
+          }
           retryMessage = null;
         });
-        if (reply.ready) await more();
-        if (!reply.ready) revealLatest();
+        final ready = reply.canSearch && await prepareQuery(request);
+        if (!mounted || request != generation) return;
+        setState(() => busy = false);
+        if (ready) await more();
+        if (!reply.canSearch) revealLatest();
       } catch (e) {
         if (mounted && request == generation) {
           setState(() {
             busy = false;
-            error = '$e';
+            error = tr(
+              'تعذّر الوصول للمساعد. جرّب مرة ثانية، أو استخدم البحث المباشر.',
+              'Could not reach the assistant. Try again or use direct search.',
+            );
           });
           revealLatest();
         }
@@ -136,9 +301,16 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     try {
       final result = await ref
           .read(venueRepositoryProvider)
-          .searchPage(search, page: page, perPage: 5);
+          .searchPage(search, page: page, perPage: 5)
+          .timeout(const Duration(seconds: 30));
       if (!mounted || generation != request) return;
       setState(() {
+        if (page == 1) {
+          ++resultsRevision;
+          venues.clear();
+          selected.clear();
+          previousResults = false;
+        }
         final ids = venues.map((v) => v.id).toSet();
         venues.addAll(result.items.where((v) => ids.add(v.id)));
         nextPage = result.nextPage;
@@ -154,28 +326,59 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     }
   }
 
-  Future<void> location() async {
-    final value = await showModalBottomSheet<String>(
+  Future<bool> location({
+    String initialQuery = '',
+    bool preparing = false,
+  }) async {
+    final request = generation;
+    final value = await showModalBottomSheet<AiLocationChoice>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: AppColors.paper,
-      builder: (_) => const _LocationSheet(),
+      builder: (_) => AiLocationSheet(initialQuery: initialQuery),
     );
-    if (!mounted || value == null) return;
-    if (value == '__current') {
+    if (!mounted ||
+        value == null ||
+        request != generation ||
+        (!preparing && (busy || paging))) {
+      return false;
+    }
+    String? label;
+    if (value.place case final place?) {
+      ref.read(locationProvider.notifier).selectLocation(place);
+      searchOrigin = place.point;
+      label = place.address.label.characters.take(100).join();
+      resolvedLocationRequest = label;
+    } else {
       await ref.read(locationProvider.notifier).locate();
-      if (!mounted) return;
-      if (ref.read(locationPointProvider) == null) {
+      if (!mounted || request != generation) return false;
+      final location = ref.read(locationProvider);
+      if (location.point == null || location.failure != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.unableToFindYourLocationEnterA)),
         );
-        return;
+        return false;
       }
-      await send(context.l10n.changeTheLocationToMyCurrentLocation);
-    } else {
-      await send(context.l10n.changeTheSearchLocationTo((value).toString()));
+      searchOrigin = location.point;
+      resolvedLocationRequest = null;
     }
+    setState(() {
+      // Cards from a previous center must not remain under the newly selected location.
+      venues.clear();
+      selected.clear();
+      query = null;
+      nextPage = null;
+      preferences = normalized(Map.of(preferences)..['location'] = label);
+      messages.add((
+        user: true,
+        text: label == null || label.isEmpty
+            ? context.l10n.changeTheLocationToMyCurrentLocation
+            : context.l10n.changeTheSearchLocationTo(label),
+      ));
+    });
+    if (!preparing) await searchPreferences(Map.of(preferences));
+    return true;
   }
 
   Future<void> book(Venue venue) async {
@@ -216,7 +419,602 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     );
   }
 
-  Widget bubble(bool user, String text) => Align(
+  Future<void> editPreference(String key, String label) async {
+    final controller = TextEditingController(text: '${preferences[key] ?? ''}');
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(label),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: key == 'max_price' || key == 'radius_km'
+              ? TextInputType.number
+              : TextInputType.text,
+          decoration: InputDecoration(hintText: label),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () {
+              final text = controller.text.trim().replaceAllMapped(
+                RegExp('[٠-٩]'),
+                (m) => '٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!).toString(),
+              );
+              if ((key == 'max_price' || key == 'radius_km') &&
+                  (int.tryParse(text) == null ||
+                      int.parse(text) < 1 ||
+                      int.parse(text) >
+                          (key == 'radius_km' ? aiMaxRadiusKm : 1000000))) {
+                return;
+              }
+              Navigator.pop(ctx, text);
+            },
+            child: Text(tr('تطبيق', 'Apply')),
+          ),
+        ],
+      ),
+    );
+    // The dialog route may still be animating out and using its controller.
+    Future<void>.delayed(const Duration(seconds: 1), controller.dispose);
+    if (!mounted || value == null) return;
+    final updated = Map<String, dynamic>.of(preferences);
+    updated[key] = key == 'max_price' || key == 'radius_km'
+        ? int.parse(value)
+        : value;
+
+    await searchPreferences(updated);
+  }
+
+  String preferenceValue(String key) {
+    final value = preferences[key];
+    if (key == 'section') {
+      return switch (value) {
+        'men' => tr('رجال', 'Men'),
+        'women' => tr('نساء', 'Women'),
+        _ => tr('رجال ونساء', 'Men and women'),
+      };
+    }
+    if (key == 'booking_type') {
+      return value == 'packages'
+          ? tr('اشتراك', 'Membership')
+          : tr('حجز بالوقت', 'Timed booking');
+    }
+    if (key == 'max_price') {
+      return '${formatNumber(value as num, context.l10n.localeName)} ${tr('ريال', 'SAR')}';
+    }
+    if (value is num) return formatNumber(value, context.l10n.localeName);
+    return '$value';
+  }
+
+  String amenityLabel(String slug) =>
+      ref
+          .read(amenitiesProvider)
+          .value
+          ?.where((a) => a.slug == slug)
+          .firstOrNull
+          ?.name ??
+      switch (slug) {
+        'pool' => tr('مسبح', 'Pool'),
+        'sauna' => tr('ساونا', 'Sauna'),
+        _ => slug,
+      };
+
+  Future<void> choosePreference(String key, String label) async {
+    if (key == 'max_price' || key == 'radius_km') {
+      await editPreference(key, label);
+      return;
+    }
+    if (key == 'date') {
+      final now = DateTime.now().toUtc().add(const Duration(hours: 3));
+      final today = DateTime(now.year, now.month, now.day);
+      final date = await showDatePicker(
+        context: context,
+        firstDate: today,
+        lastDate: today.add(const Duration(days: 90)),
+        initialDate: today,
+      );
+      if (!mounted || date == null) return;
+      await searchPreferences(
+        Map.of(preferences)
+          ..['date'] =
+              '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+      );
+      return;
+    }
+    if (key == 'time') {
+      final time = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.now(),
+      );
+      if (!mounted || time == null) return;
+      await searchPreferences(
+        Map.of(preferences)
+          ..['time'] =
+              '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+      );
+      return;
+    }
+    final options = <String, String>{
+      if (key == 'section') ...{
+        'men': tr('رجال', 'Men'),
+        'women': tr('نساء', 'Women'),
+        'both': tr('رجال ونساء', 'Men and women'),
+      },
+      if (key == 'booking_type') ...{
+        'packages': tr('اشتراك', 'Membership'),
+        'slots': tr('حجز بالوقت', 'Timed booking'),
+      },
+      if (key == 'duration_days')
+        for (final days in [1, 7, 30, 90, 365])
+          '$days':
+              '${formatNumber(days, context.l10n.localeName)} ${tr('يوم', 'days')}',
+      if (key == 'category')
+        for (final category
+            in ref.read(categoriesProvider).value ?? <VenueCategory>[])
+          category.name: category.name,
+    };
+    if (options.isEmpty) {
+      await send(
+        tr(
+          'أريد تغيير $label، اسألني عن القيمة الجديدة',
+          'I want to change $label. Ask me for the new value.',
+        ),
+      );
+      return;
+    }
+    final value = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            for (final option in options.entries)
+              ListTile(
+                title: Text(option.value),
+                onTap: () => Navigator.pop(ctx, option.key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || value == null) return;
+    final updated = Map<String, dynamic>.of(preferences)
+      ..[key] = key == 'duration_days' ? int.parse(value) : value;
+    if (key == 'booking_type' && value == 'slots') {
+      updated['max_price'] = null;
+      updated['duration_days'] = null;
+    }
+    await searchPreferences(updated);
+  }
+
+  Widget preferenceChips() {
+    final labels = <String, String>{
+      'search': tr('البحث', 'Search'),
+      'category': tr('النشاط', 'Activity'),
+      'section': tr('القسم', 'Section'),
+      'max_price': tr('الميزانية', 'Budget'),
+      'duration_days': tr('مدة الباقة بالأيام', 'Package days'),
+      'date': tr('التاريخ', 'Date'),
+      'time': tr('الوقت', 'Time'),
+      'booking_type': tr('نوع الحجز', 'Booking type'),
+      'radius_km': tr('المسافة كم', 'Radius km'),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('تفضيلاتك — اضغط للتعديل', 'Your preferences — tap to edit')),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final entry in labels.entries)
+                if (preferences[entry.key] != null &&
+                    '${preferences[entry.key]}'.isNotEmpty &&
+                    (entry.key != 'radius_km' ||
+                        preferences['use_location'] == true))
+                  InputChip(
+                    label: Text(
+                      '${entry.value}: ${preferenceValue(entry.key)}',
+                    ),
+                    onPressed: busy || paging
+                        ? null
+                        : () {
+                            if (entry.key == 'search') {
+                              location();
+                            } else {
+                              choosePreference(entry.key, entry.value);
+                            }
+                          },
+                    onDeleted: busy || paging
+                        ? null
+                        : () => searchPreferences(
+                            Map.of(preferences)
+                              ..[entry.key] = entry.key == 'radius_km'
+                                  ? aiMaxRadiusKm
+                                  : null,
+                          ),
+                  ),
+              for (final amenity in (preferences['amenities'] as List? ?? []))
+                InputChip(
+                  label: Text(amenityLabel('$amenity')),
+                  onPressed: busy || paging
+                      ? null
+                      : () => send(
+                          tr(
+                            'أريد تغيير المرفق $amenity',
+                            'I want to change amenity $amenity',
+                          ),
+                        ),
+                  onDeleted: busy || paging
+                      ? null
+                      : () => searchPreferences(
+                          Map.of(preferences)
+                            ..['amenities'] = (preferences['amenities'] as List)
+                                .where((a) => a != amenity)
+                                .toList(),
+                        ),
+                ),
+              if (preferences['use_location'] == true)
+                InputChip(
+                  label: Text(
+                    resolvedLocationRequest ??
+                        tr('موقعي الحالي', 'Current location'),
+                  ),
+                  onPressed: busy || paging ? null : location,
+                  onDeleted: busy || paging
+                      ? null
+                      : () => searchPreferences(
+                          Map.of(preferences)..['location'] = null,
+                        ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget contextualActions() {
+    final (question, options) = preferences['category'] == null
+        ? (
+            tr('وش النشاط اللي تفضّله؟', 'Which activity do you prefer?'),
+            [
+              tr('نادي رياضي', 'Gym'),
+              tr('ملعب بادل', 'Padel court'),
+              tr('مسبح', 'Pool'),
+            ],
+          )
+        : preferences['search'] == null && preferences['use_location'] != true
+        ? (
+            tr('وين تفضّل تتمرّن؟', 'Where would you like to train?'),
+            <String>[],
+          )
+        : preferences['max_price'] == null
+        ? (
+            tr(
+              'كم ميزانيتك؟ اكتب المبلغ ومدة الباقة أو الحجز.',
+              'What is your budget? Include the package or booking duration.',
+            ),
+            <String>[],
+          )
+        : (
+            tr('وش تحب نعدّل؟', 'What would you like to refine?'),
+            [
+              context.l10n.aLittleCheaper,
+              tr('الأعلى تقييمًا', 'Highest rated'),
+            ],
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (query != null) Text(question),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final option in options)
+              ActionChip(
+                label: Text(option),
+                onPressed: () => send(
+                  option == context.l10n.aLittleCheaper
+                      ? context.l10n.iDLikeCheaperOptionsWhileKeeping
+                      : option,
+                ),
+              ),
+            ActionChip(
+              label: Text(context.l10n.changeLocation2),
+              onPressed: location,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget recoveryActions() => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      if (preferences['max_price'] is num &&
+          (preferences['max_price'] as num) < 1000000)
+        ActionChip(
+          label: Text(tr('زيادة الميزانية ٢٠٪', 'Increase budget 20%')),
+          onPressed: () => searchPreferences(
+            Map.of(preferences)
+              ..['max_price'] = ((preferences['max_price'] as num) * 1.2)
+                  .ceil()
+                  .clamp(0, 1000000),
+          ),
+        ),
+      if (preferences['use_location'] == true &&
+          aiSearchRadius(preferences) < aiMaxRadiusKm)
+        ActionChip(
+          label: Text(tr('توسيع المسافة', 'Expand distance')),
+          onPressed: () => searchPreferences(
+            Map.of(preferences)
+              ..['radius_km'] = (aiSearchRadius(preferences) * 2).clamp(
+                .1,
+                aiMaxRadiusKm,
+              ),
+          ),
+        ),
+      if ((preferences['amenities'] as List? ?? []).isNotEmpty)
+        ActionChip(
+          label: Text(tr('بدون شرط المرافق', 'Remove amenity requirements')),
+          onPressed: () => searchPreferences(
+            Map.of(preferences)..['amenities'] = <String>[],
+          ),
+        ),
+      ActionChip(
+        label: Text(context.l10n.changeLocation2),
+        onPressed: location,
+      ),
+    ],
+  );
+
+  Widget recommendations() => LayoutBuilder(
+    builder: (context, constraints) {
+      final cardWidth = constraints.maxWidth * .88;
+      return NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0 &&
+              notification is ScrollUpdateNotification &&
+              notification.dragDetails != null &&
+              notification.metrics.extentAfter < cardWidth &&
+              !busy &&
+              !paging &&
+              pageError == null &&
+              nextPage != null) {
+            more();
+          }
+          return false;
+        },
+        child: SingleChildScrollView(
+          key: ValueKey('ai-recommendations-$resultsRevision'),
+          primary: false,
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < venues.length; index++)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    end: index == venues.length - 1 ? 0 : 12,
+                  ),
+                  child: SizedBox(
+                    width: cardWidth,
+                    child: KeyedSubtree(
+                      key: ValueKey('ai-venue-${venues[index].id}'),
+                      child: recommendation(venues[index]),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget recommendation(Venue venue) {
+    final reasons = <String>[
+      if (venue.price != null &&
+          preferences['max_price'] is num &&
+          venue.price! <= (preferences['max_price'] as num) &&
+          preferences['duration_days'] != null &&
+          '${preferences['duration_days']}' == venue.pricePeriod)
+        tr('ضمن ميزانيتك', 'Within your budget'),
+      if (venue.amenities.isNotEmpty) venue.amenities.take(3).join(' · '),
+      if (venue.distance != null)
+        tr(
+          'يبعد ${venue.distance!.toStringAsFixed(1)} كم',
+          '${venue.distance!.toStringAsFixed(1)} km away',
+        ),
+    ];
+    final checked = selected.containsKey(venue.id);
+    final favorite = ref.watch(favoriteProvider(venue.id)).value ?? false;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () => context.push('/places/${venue.id}'),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: SizedBox(
+                            width: 64,
+                            height: 72,
+                            child: venue.image.startsWith('assets/')
+                                ? Image.asset(
+                                    venue.image,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, error, stack) =>
+                                        const Icon(Icons.place_outlined),
+                                  )
+                                : Image.network(
+                                    venue.image,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, error, stack) =>
+                                        const Icon(Icons.place_outlined),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                venue.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                venue.locationLabel(context.l10n),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              Text(
+                                '★ ${venue.ratingLabel(context.l10n)}',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: favorite
+                      ? context.l10n.removeFromFavourites
+                      : context.l10n.addToFavourites2,
+                  icon: Icon(
+                    favorite ? Icons.favorite : Icons.favorite_border,
+                    color: AppColors.brand,
+                  ),
+                  onPressed: () => togglePlaceFavorite(context, ref, venue.id),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              venue.priceLabel(context.l10n),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            if (reasons.isNotEmpty && !previousResults)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  '${tr('ليش يناسبك', 'Why it fits')}: ${reasons.join(' · ')}',
+                ),
+              ),
+            Text(
+              tr(
+                'التوفر والسعر النهائي يتأكدون عند اختيار الباقة أو الموعد.',
+                'Availability and final price are checked when you choose a package or time.',
+              ),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(tr('اختيار للمقارنة', 'Select to compare')),
+              value: checked,
+              onChanged: busy || paging || (!checked && selected.length >= 2)
+                  ? null
+                  : (value) => setState(() {
+                      if (value == true) {
+                        selected[venue.id] = venue;
+                      } else {
+                        selected.remove(venue.id);
+                      }
+                    }),
+            ),
+            FilledButton(
+              onPressed: busy || paging ? null : () => book(venue),
+              child: Text(
+                venue.bookingType == 'packages'
+                    ? context.l10n.viewPackages
+                    : context.l10n.chooseDateAndTime2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void cancelSearch() {
+    final wasBusy = busy;
+    ++generation;
+    setState(() {
+      busy = false;
+      paging = false;
+      if (wasBusy) {
+        error = tr(
+          'تم إلغاء البحث. تقدر تعيد المحاولة.',
+          'Search cancelled. You can try again.',
+        );
+      } else {
+        pageError = tr(
+          'تم إلغاء تحميل الأماكن. تقدر تعيد المحاولة.',
+          'Loading cancelled. You can try again.',
+        );
+      }
+    });
+  }
+
+  Widget resultArea() {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    return AnimatedSize(
+      duration: duration,
+      alignment: AlignmentDirectional.topStart,
+      child: AnimatedSwitcher(
+        duration: duration,
+        child: venues.isNotEmpty
+            ? KeyedSubtree(
+                key: ValueKey('ai-results-$resultsRevision'),
+                child: recommendations(),
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  Widget bubble(bool user, String text, {int? messageIndex}) => Align(
     alignment: user
         ? AlignmentDirectional.centerStart
         : AlignmentDirectional.centerEnd,
@@ -248,14 +1046,29 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                   ),
                 ],
               ),
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.55,
-                color: user ? Colors.white : AppColors.ink,
+            if (!user &&
+                messageIndex != null &&
+                animatedReplies.contains(messageIndex))
+              AiTypewriterText(
+                key: ValueKey('ai-reply-$messageIndex'),
+                text: text,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.55,
+                  color: AppColors.ink,
+                ),
+                animate: animatedReplies.contains(messageIndex),
+                onComplete: () => animatedReplies.remove(messageIndex),
+              )
+            else
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.55,
+                  color: user ? Colors.white : AppColors.ink,
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -275,275 +1088,276 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: PageHeading(
-                  context.l10n.mudmarAssistant,
-                  subtitle: context.l10n.tellMeWhatMattersToYouAnd,
-                ),
-              ),
-              IconButton(
-                tooltip: context.l10n.newConversation,
-                onPressed: busy || paging
-                    ? null
-                    : () {
-                        setState(() {
-                          ++generation;
-                          input.clear();
-                          messages.clear();
-                          venues.clear();
-                          preferences = {};
-                          query = null;
-                          nextPage = null;
-                          error = null;
-                          pageError = null;
-                          retryMessage = null;
-                        });
-                      },
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          Expanded(
-            child: ListView(
-              controller: scroll,
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+  Widget build(BuildContext context) {
+    final neighborhood =
+        ref.watch(locationProvider).address?.neighborhood.trim() ?? '';
+    final gymStarter = neighborhood.isEmpty
+        ? context.l10n.gymNearbyForAround
+        : context.l10n.gymInNeighborhoodForAround(neighborhood);
+    ref.watch(categoriesProvider);
+    ref.watch(amenitiesProvider);
+    ref.listen(authProvider, (previous, next) {
+      final email = next.value?.email;
+      if (next.isLoading || email == owner) return;
+      owner = email;
+      clearConversation();
+    });
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Row(
               children: [
-                if (messages.isEmpty) ...[
-                  Text(
-                    context.l10n.letSFindYourIdealPlace,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                Expanded(
+                  child: PageHeading(
+                    context.l10n.mudmarAssistant,
+                    subtitle: context.l10n.tellMeWhatMattersToYouAnd,
                   ),
-                  const SizedBox(height: 14),
-                  bubble(false, context.l10n.hiTellMeAboutThePlaceYou),
-                  const SizedBox(height: 14),
-                  Text(
-                    context.l10n.youCouldStartWith,
-                    style: TextStyle(color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 14),
-                  for (final starter in [
-                    context.l10n.aGymInAlYasminForAround,
-                    context.l10n.aPoolAndSaunaAreMyTop,
-                    context.l10n.iDLikeToBookACourt,
-                  ]) ...[
-                    reply(starter, () => send(starter)),
-                    const SizedBox(height: 14),
-                  ],
-                  Text(
-                    context.l10n.orDescribeWhatYouReLookingFor,
-                    style: TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-                ],
-                for (final message in messages) ...[
-                  bubble(message.user, message.text),
-                  const SizedBox(height: 14),
-                ],
-                if (busy || paging)
-                  Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        SizedBox(width: 12),
-                        Text(context.l10n.searchingAndCheckingOptions),
-                      ],
-                    ),
-                  ),
-                if (error != null) ...[
-                  Text(
-                    error!,
-                    semanticsLabel: context.l10n.unableToSendRequest(
-                      (error).toString(),
-                    ),
-                  ),
-                  reply(
-                    context.l10n.tryAgain,
-                    () => send(retryMessage!, retry: true),
-                  ),
-                  TextButton(
-                    onPressed: () => context.push('/search'),
-                    child: Text(context.l10n.directSearch),
-                  ),
-                ],
-                if (query != null &&
-                    !paging &&
-                    pageError == null &&
-                    venues.isEmpty) ...[
-                  bubble(
-                    false,
-                    context.l10n.noMatchesForYourCurrentRequirementsTry,
-                  ),
-                  const SizedBox(height: 14),
-                  reply(
-                    context.l10n.allPlaces,
-                    () => send(context.l10n.clearAllFiltersAndShowEveryPlace),
-                  ),
-                ],
-                if (query != null) ...[
-                  Text(
-                    context
-                        .l10n
-                        .resultsMatchYourPreferencesFinalAvailabilityAnd,
-                    style: TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 14),
-                  for (final venue in venues) ...[
-                    VenueCard(venue),
-                    const SizedBox(height: 8),
-                    reply(
-                      venue.bookingType == 'packages'
-                          ? context.l10n.viewPackages
-                          : context.l10n.chooseDateAndTime2,
-                      () => book(venue),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                ],
-                if (pageError != null) ...[
-                  Text(pageError!),
-                  reply(context.l10n.reloadPlaces, more),
-                ],
-                if (nextPage != null && !paging && pageError == null)
-                  Text(
-                    context.l10n.scrollToSeeMore,
-                    textAlign: TextAlign.center,
-                  ),
-                if (venues.length >= 2)
-                  reply(context.l10n.compareThemForMe, () {
-                    ref
-                        .read(comparisonProvider.notifier)
-                        .replace(venues.take(2).toList());
-                    context.push('/compare');
-                  }),
-                if (messages.isNotEmpty && !busy) ...[
-                  const SizedBox(height: 10),
-                  reply(
-                    context.l10n.aLittleCheaper,
-                    () => send(context.l10n.iDLikeCheaperOptionsWhileKeeping),
-                  ),
-                  const SizedBox(height: 10),
-                  reply(context.l10n.changeLocation2, location),
-                ],
+                ),
+                IconButton(
+                  tooltip: context.l10n.newConversation,
+                  onPressed: busy || paging ? null : clearConversation,
+                  icon: const Icon(Icons.refresh),
+                ),
               ],
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: AppColors.line),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Row(
+            Expanded(
+              child: ListView(
+                key: const ValueKey('ai-conversation'),
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: input,
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: 2000,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: send,
-                      decoration: InputDecoration(
-                        hintText: context.l10n.describeWhatYouHaveInMind,
-                        counterText: '',
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
+                  if (messages.isEmpty) ...[
+                    Text(
+                      context.l10n.letSFindYourIdealPlace,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                  IconButton.filled(
-                    tooltip: context.l10n.sendMessage,
-                    onPressed: busy ? null : () => send(input.text),
-                    icon: const DesignAsset('ai_imgChatSend', size: 20),
-                  ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final option in [
+                          (
+                            Icons.fitness_center,
+                            tr('ألقى نادي', 'Find a gym'),
+                            tr('أبحث عن نادي رياضي', 'Find me a gym'),
+                          ),
+                          (
+                            Icons.sports_tennis,
+                            tr('أحجز ملعب', 'Book a court'),
+                            tr('أبي أحجز ملعب', 'I want to book a court'),
+                          ),
+                          (
+                            Icons.pool,
+                            tr('ألقى مسبح', 'Find a pool'),
+                            tr(
+                              'أبحث عن مكان فيه مسبح',
+                              'Find a venue with a pool',
+                            ),
+                          ),
+                          (
+                            Icons.auto_awesome,
+                            tr('ساعدني أختار', 'Help me choose'),
+                            tr(
+                              'ساعدني أختار مكان مناسب، اسألني سؤال واحد كل مرة',
+                              'Help me choose a venue. Ask one question at a time',
+                            ),
+                          ),
+                        ])
+                          ActionChip(
+                            avatar: Icon(option.$1, size: 18),
+                            label: Text(option.$2),
+                            onPressed: () => send(option.$3),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    bubble(false, context.l10n.hiTellMeAboutThePlaceYou),
+                    const SizedBox(height: 14),
+                    Text(
+                      context.l10n.youCouldStartWith,
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 14),
+                    for (final starter in [
+                      gymStarter,
+                      context.l10n.aPoolAndSaunaAreMyTop,
+                      context.l10n.iDLikeToBookACourt,
+                    ]) ...[
+                      reply(starter, () => send(starter)),
+                      const SizedBox(height: 14),
+                    ],
+                    Text(
+                      context.l10n.orDescribeWhatYouReLookingFor,
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  ],
+                  if (preferences.isNotEmpty) preferenceChips(),
+                  for (var index = 0; index < messages.length; index++) ...[
+                    bubble(
+                      messages[index].user,
+                      messages[index].text,
+                      messageIndex: index,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (busy || paging)
+                    AiSearchFeedback(
+                      key: ValueKey('ai-progress-$generation'),
+                      stage: busy
+                          ? AiSearchStage.interpreting
+                          : nextPage == 1
+                          ? AiSearchStage.searching
+                          : AiSearchStage.loadingMore,
+                      refining: venues.isNotEmpty && previousResults,
+                      onCancel: cancelSearch,
+                    ),
+                  if (error != null) ...[
+                    Text(
+                      error!,
+                      semanticsLabel: context.l10n.unableToSendRequest(
+                        (error).toString(),
+                      ),
+                    ),
+                    reply(
+                      context.l10n.tryAgain,
+                      () => send(retryMessage!, retry: true),
+                    ),
+                    TextButton(
+                      onPressed: () => context.push('/search'),
+                      child: Text(context.l10n.directSearch),
+                    ),
+                  ],
+                  if (query != null &&
+                      !paging &&
+                      pageError == null &&
+                      venues.isEmpty) ...[
+                    bubble(
+                      false,
+                      context.l10n.noMatchesForYourCurrentRequirementsTry,
+                    ),
+                    const SizedBox(height: 14),
+                    recoveryActions(),
+                  ],
+                  if (previousResults && venues.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        tr(
+                          'النتائج السابقة — لم يتم تحديثها لتفضيلاتك الجديدة بعد.',
+                          'Previous results — these have not yet been updated for your new preferences.',
+                        ),
+                      ),
+                    ),
+                  if (venues.isNotEmpty) ...[
+                    Text(
+                      previousResults
+                          ? tr(
+                              'نتائج بحثك السابق',
+                              'Results from your previous search',
+                            )
+                          : context
+                                .l10n
+                                .resultsMatchYourPreferencesFinalAvailabilityAnd,
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  resultArea(),
+                  if (venues.isNotEmpty || busy || paging)
+                    const SizedBox(height: 14),
+                  if (pageError != null) ...[
+                    Text(pageError!),
+                    reply(context.l10n.reloadPlaces, more),
+                  ],
+                  if (nextPage != null && !paging && pageError == null)
+                    Text(
+                      tr('اسحب لعرض أماكن أكثر', 'Swipe to see more places'),
+                      textAlign: TextAlign.center,
+                    ),
+                  if (venues.length >= 2)
+                    reply(
+                      '${tr('قارن اختياراتي', 'Compare my choices')} (${selected.length}/2)',
+                      () {
+                        if (selected.length != 2) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                tr(
+                                  'اختر مكانين من النتائج للمقارنة',
+                                  'Select two venues to compare',
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        context.push(
+                          '/compare',
+                          extra: selected.values.toList(),
+                        );
+                      },
+                    ),
+                  if (messages.isNotEmpty &&
+                      !busy &&
+                      !paging &&
+                      !(query != null &&
+                          venues.isEmpty &&
+                          pageError == null)) ...[
+                    const SizedBox(height: 10),
+                    contextualActions(),
+                  ],
                 ],
               ),
             ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _LocationSheet extends StatefulWidget {
-  const _LocationSheet();
-  @override
-  State<_LocationSheet> createState() => _LocationSheetState();
-}
-
-class _LocationSheetState extends State<_LocationSheet> {
-  final text = TextEditingController();
-  @override
-  void dispose() {
-    text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        MediaQuery.viewInsetsOf(context).bottom + 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          Text(
-            context.l10n.whereDoYouPreferToTrain,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          TextField(
-            controller: text,
-            maxLength: 100,
-            decoration: InputDecoration(
-              hintText: context.l10n.searchForACityOrNeighbourhood,
-              prefixIcon: Icon(Icons.search),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: AppColors.line),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: input,
+                        minLines: 1,
+                        maxLines: 4,
+                        maxLength: 2000,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: send,
+                        decoration: InputDecoration(
+                          hintText: context.l10n.describeWhatYouHaveInMind,
+                          counterText: '',
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                        ),
+                      ),
+                    ),
+                    IconButton.filled(
+                      tooltip: context.l10n.sendMessage,
+                      onPressed: busy || paging ? null : () => send(input.text),
+                      icon: const DesignAsset('ai_imgChatSend', size: 20),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            onSubmitted: (v) {
-              if (v.trim().isNotEmpty) Navigator.pop(context, v.trim());
-            },
-          ),
-          FilledButton(
-            onPressed: () {
-              if (text.text.trim().isNotEmpty) {
-                Navigator.pop(context, text.text.trim());
-              }
-            },
-            child: Text(context.l10n.searchThisLocation),
-          ),
-          InformationRow(
-            title: context.l10n.useMyCurrentLocation,
-            detail: context.l10n.sportsVenuesNearYouWithinYourChosen,
-            onTap: () => Navigator.pop(context, '__current'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.l10n.cancel),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

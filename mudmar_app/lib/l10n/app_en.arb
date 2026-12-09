@@ -1113,5 +1113,14 @@
   "aiBannerTitle": "Find your place",
   "aiBannerSubtitle": "Let Mudmar AI help",
   "arabicLanguageName": "Arabic",
-  "englishLanguageName": "English"
+  "englishLanguageName": "English",
+  "gymInNeighborhoodForAround": "A gym in {neighborhood} for around SAR 300",
+  "@gymInNeighborhoodForAround": {
+    "placeholders": {
+      "neighborhood": {
+        "type": "String"
+      }
+    }
+  },
+  "gymNearbyForAround": "A gym near me for around SAR 300"
 }

@@ -88,7 +88,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
         ],
       ),
-      GoRoute(path: '/compare', builder: (_, _) => const CompareScreen()),
+      GoRoute(
+        path: '/compare',
+        builder: (_, state) => CompareScreen(
+          initialVenues: state.extra is List<Venue>
+              ? state.extra as List<Venue>
+              : const [],
+        ),
+      ),
       GoRoute(path: '/map', builder: (_, _) => const MapScreen()),
       GoRoute(path: '/filters', builder: (_, _) => const MapFiltersScreen()),
       GoRoute(
