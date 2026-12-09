@@ -1,3 +1,4 @@
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mudmar_app/l10n/localization.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -315,7 +316,13 @@ void main() {
         status == 'confirmed' ? findsOneWidget : findsNothing,
       );
       expect(tester.takeException(), isNull);
-      if (status == 'confirmed') await capture(tester, 'access');
+      expect(
+        find.byType(QrImageView),
+        status == 'confirmed' ? findsOneWidget : findsNothing,
+      );
+      if (status == 'confirmed') {
+        await capture(tester, 'access');
+      }
     }
   });
   testWidgets(

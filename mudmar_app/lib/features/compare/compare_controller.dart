@@ -1,12 +1,14 @@
+import 'dart:async';
 import '../../l10n/localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../discovery/domain/venue.dart';
 import '../discovery/presentation/discovery_controller.dart';
 import '../discovery/domain/place_details.dart';
 
-final comparisonProvider = NotifierProvider<ComparisonController, List<Venue>>(
-  ComparisonController.new,
-);
+final comparisonProvider =
+    NotifierProvider.autoDispose<ComparisonController, List<Venue>>(
+      ComparisonController.new,
+    );
 
 class ComparisonController extends Notifier<List<Venue>> {
   @override
@@ -34,6 +36,10 @@ final comparisonDetailsProvider = FutureProvider.autoDispose
         repository.openPlace(id),
         details.branches(id),
       ).wait;
+      // Keep successful details independently of the screen's selected pair.
+      final cache = ref.keepAlive();
+      final expiry = Timer(const Duration(minutes: 15), cache.close);
+      ref.onDispose(expiry.cancel);
       return (place: place, branches: branches.total);
     }, retry: (_, _) => null);
 

@@ -85,6 +85,23 @@ void main() {
       expect(container.read(comparisonProvider).map((p) => p.id), ['c', 'a']);
     },
   );
+  test(
+    'selection clears after leaving while details remain independent',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final screen = container.listen(comparisonProvider, (_, _) {});
+      container.read(comparisonProvider.notifier).replace([
+        place('a'),
+        place('b'),
+      ]);
+      expect(container.read(comparisonProvider), hasLength(2));
+      screen.close();
+      await container.pump();
+      expect(container.read(comparisonProvider), isEmpty);
+    },
+  );
+
   test('summary uses selected names and comparable billing periods', () {
     expect(
       comparisonSummary(place('c', price: 249), place('a'), testL10n),

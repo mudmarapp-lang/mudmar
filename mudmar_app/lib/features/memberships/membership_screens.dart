@@ -1,3 +1,4 @@
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -852,6 +853,13 @@ class _Access extends ConsumerWidget {
               spacing: 8,
               children: [
                 DetailText(context.l10n.entryCode, color: AppColors.muted),
+                QrImageView(
+                  data: '${data['code']}',
+                  size: 200,
+                  padding: const EdgeInsets.all(24),
+                  backgroundColor: Colors.white,
+                  semanticsLabel: context.l10n.entryCode,
+                ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: SelectableText(
