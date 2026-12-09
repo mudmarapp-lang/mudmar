@@ -37,8 +37,16 @@ class FakeAssistant extends AiAssistant {
   AiReply? response;
   Completer<void>? pending;
   final sent = <Map<String, dynamic>>[];
+  final contexts = <AiRequestContext>[];
+  final texts = <String>[];
   @override
-  Future<AiReply> send(String message, Map<String, dynamic> preferences) async {
+  Future<AiReply> send(
+    String message,
+    Map<String, dynamic> preferences, {
+    AiRequestContext context = const AiRequestContext(),
+  }) async {
+    contexts.add(context);
+    texts.add(message);
     sent.add(Map.of(preferences));
     await pending?.future;
     if (fail) {
@@ -73,7 +81,7 @@ class PagedCatalog extends DemoVenueRepository {
       items: empty
           ? []
           : DemoVenueRepository.venues.skip((page - 1) * 5).take(5).toList(),
-      total: 10,
+      total: empty ? 0 : 10,
       nextPage: !empty && page == 1 ? 2 : null,
     );
   }
@@ -300,8 +308,9 @@ void main() {
       await tester.enterText(find.byType(TextField), 'أرخص');
       await tester.tap(find.byTooltip('إرسال الرسالة'));
       await tester.pumpAndSettle();
-      expect(state.ai.sent.last['max_price'], 300);
-      expect(state.ai.sent.last['duration_days'], 30);
+      expect(state.ai.sent, hasLength(1));
+      expect(state.catalog.calls.last.query.filters.maxPrice, 300);
+      expect(state.catalog.calls.last.query.filters.durationDays, 30);
       expect(state.catalog.calls.last.page, 1);
       expect(tester.takeException(), isNull);
     },
@@ -336,7 +345,10 @@ void main() {
       await tester.pumpAndSettle();
       state.ai.pending = Completer<void>();
       state.ai.fail = true;
-      await tester.enterText(find.byType(TextField), 'خيارات أرخص');
+      await tester.enterText(
+        find.byType(TextField),
+        'أماكن تناسب تمارين السباحة',
+      );
       await tester.tap(find.byTooltip('إرسال الرسالة'));
       await tester.pump(const Duration(milliseconds: 300));
       tester
@@ -759,9 +771,13 @@ void main() {
     'clarification does not trigger a catalog search or no-match message',
     (tester) async {
       final state = await mount(tester);
-      state.ai.response = const AiReply('أي رياضة تفضّل؟', true, {
-        'booking_type': 'slots',
-      });
+      state.ai.response = const AiReply(
+        'أي رياضة تفضّل؟',
+        false,
+        {'booking_type': 'slots'},
+        action: AiAction.askQuestion,
+        questionField: 'category',
+      );
       await tester.enterText(find.byType(TextField), 'أبي أحجز ملعب');
       await tester.tap(find.byTooltip('إرسال الرسالة'));
       await tester.pumpAndSettle();
@@ -769,6 +785,255 @@ void main() {
       expect(state.catalog.calls, isEmpty);
       expect(find.textContaining('ما لقيت تطابق'), findsNothing);
       expect(find.text('وين تفضّل تتمرّن؟'), findsNothing);
+    },
+  );
+  testWidgets(
+    'short answers carry session history and the exact pending question',
+    (tester) async {
+      final state = await mount(tester);
+      state.ai.response = const AiReply(
+        'هل تفضّل قسم النساء',
+        false,
+        {'section': null},
+        action: AiAction.askQuestion,
+        questionField: 'section',
+      );
+      await tester.enterText(find.byType(TextField), 'أبي نادي');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      state.ai.response = const AiReply(
+        'تم فهم تفضيلك',
+        false,
+        {},
+        action: AiAction.showResults,
+      );
+      await tester.enterText(find.byType(TextField), 'نعم');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      final context = state.ai.contexts.last;
+      expect(context.pendingQuestion?.field, 'section');
+      expect(context.pendingQuestion?.text, 'هل تفضّل قسم النساء');
+      expect(context.history.last['content'], 'هل تفضّل قسم النساء');
+      expect(context.history.first['content'], 'أبي نادي');
+      expect(state.catalog.calls, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'a numeric budget answer updates filters directly and preserves period',
+    (tester) async {
+      final state = await mount(tester);
+      state.ai.response = const AiReply(
+        'كم ميزانيتك الشهرية',
+        false,
+        {
+          'duration_days': 30,
+          'booking_type': 'packages',
+          'amenities': ['pool'],
+        },
+        action: AiAction.askQuestion,
+        questionField: 'max_price',
+      );
+      await tester.enterText(find.byType(TextField), 'أبي اشتراك مع مسبح');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '٣٠٠');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(state.ai.sent, hasLength(1));
+      expect(state.catalog.calls.single.query.filters.maxPrice, 300);
+      expect(state.catalog.calls.single.query.filters.durationDays, 30);
+      expect(state.catalog.calls.single.query.filters.amenities, {'pool'});
+    },
+  );
+
+  testWidgets(
+    'cancelled location request resumes its original message after confirmation',
+    (tester) async {
+      final places = AiPlaces();
+      final state = await mount(tester, places: places);
+      const original = 'نادي في جدة بحدود ٣٠٠ ريال';
+      await tester.enterText(find.byType(TextField), original);
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+      expect(state.ai.sent, isEmpty);
+      final resume = find.text('تأكيد الموقع وإكمال الطلب');
+      await tester.ensureVisible(resume);
+      await tester.tap(resume);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الموقع'));
+      await tester.pumpAndSettle();
+      expect(state.ai.texts, [original]);
+      expect(state.catalog.calls.single.query.filters.maxPrice, 300);
+      expect(
+        state.catalog.calls.single.query.origin,
+        AiPlaces.destination.point,
+      );
+      expect(find.text(original), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'confirmed Google identity is retained across alternate spellings',
+    (tester) async {
+      final places = AiPlaces();
+      final state = await mount(tester, places: places);
+      await tester.enterText(find.byType(TextField), 'نادي في جدة');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الموقع'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'خله في مدينة جدة');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiLocationSheet), findsNothing);
+      expect(places.searches, ['جدة']);
+      expect(state.ai.contexts.last.location?.id, 'جدة');
+      expect(state.ai.contexts.last.location?.source, 'google');
+      expect(state.catalog.calls.last.query.origin, AiPlaces.destination.point);
+    },
+  );
+
+  testWidgets(
+    'result-aware compare uses exact displayed positions without searching again',
+    (tester) async {
+      final state = await mount(tester, navigation: true);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      state.ai.response = const AiReply(
+        'أقارن لك الثالث والأول',
+        false,
+        {},
+        action: AiAction.comparePlaces,
+        placeIds: ['venue-2', 'venue-0'],
+      );
+      await tester.enterText(find.byType(TextField), 'قارن الثالث والأول');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(state.ai.contexts.last.places[2].id, 'venue-2');
+      expect(state.ai.contexts.last.total, 10);
+      expect(find.byType(ComparisonResults), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(CompareScreen)),
+      );
+      expect(container.read(comparisonProvider).map((v) => v.id), [
+        'venue-2',
+        'venue-0',
+      ]);
+      expect(state.catalog.calls, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'factual result answers retain pagination and refinements bypass the model',
+    (tester) async {
+      final state = await mount(tester);
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      state.ai.response = const AiReply(
+        'سعر الثاني ظاهر في بطاقته',
+        false,
+        {},
+        action: AiAction.showResults,
+      );
+      await tester.enterText(find.byType(TextField), 'كم سعر الثاني');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(state.catalog.calls, hasLength(1));
+      expect(
+        state.ai.contexts.last.places[1].price,
+        DemoVenueRepository.venues[1].price,
+      );
+      await tester.enterText(find.byType(TextField), 'الأعلى تقييمًا');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(state.ai.sent, hasLength(2));
+      expect(state.catalog.calls.last.query.sort, VenueSort.rating);
+      expect(state.catalog.calls.last.query.filters.maxPrice, 300);
+      expect(state.catalog.calls.last.query.radius, 15);
+    },
+  );
+
+  testWidgets(
+    'no-match recovery removes one facility while preserving the rest',
+    (tester) async {
+      final state = await mount(tester);
+      state.catalog.empty = true;
+      state.ai.response = const AiReply('أبحث لك', true, {
+        'max_price': 300,
+        'duration_days': 30,
+        'amenities': ['pool', 'sauna'],
+      });
+      await tester.tap(find.text('نادي قريب مني بحدود ٣٠٠ ريال'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('هالشروط مع بعض'), findsOneWidget);
+      final removePool = find.text('بدون مسبح');
+      await tester.ensureVisible(removePool);
+      await tester.tap(removePool);
+      await tester.pumpAndSettle();
+      expect(state.catalog.calls.last.query.filters.amenities, {'sauna'});
+      expect(state.catalog.calls.last.query.filters.maxPrice, 300);
+      expect(state.catalog.calls.last.query.radius, 15);
+      expect(state.ai.sent, hasLength(1));
+    },
+  );
+
+  testWidgets('court discovery runs before date and time selection', (
+    tester,
+  ) async {
+    final state = await mount(tester);
+    state.ai.response = const AiReply(
+      'أبحث عن ملاعب قريبة أول',
+      true,
+      {'booking_type': 'slots'},
+      action: AiAction.searchPlaces,
+      intent: 'book',
+    );
+    await tester.enterText(find.byType(TextField), 'أبي أحجز ملعب');
+    await tester.tap(find.byTooltip('إرسال الرسالة'));
+    await tester.pumpAndSettle();
+    expect(state.catalog.calls.single.query.bookingType, 'slots');
+    expect(find.byType(DatePickerDialog), findsNothing);
+    expect(
+      find.text('كم ميزانيتك؟ اكتب المبلغ ومدة الباقة أو الحجز.'),
+      findsNothing,
+    );
+  });
+  testWidgets(
+    'a parsed location request resumes after cancel without another model call',
+    (tester) async {
+      final places = AiPlaces();
+      final state = await mount(tester, places: places);
+      state.ai.response = const AiReply(
+        'أكّد موقع جدة',
+        false,
+        {
+          'location': 'جدة',
+          'max_price': 500,
+          'duration_days': 30,
+          'amenities': ['pool'],
+        },
+        action: AiAction.confirmLocation,
+        locationMode: 'named',
+      );
+      await tester.enterText(find.byType(TextField), 'خل البحث هناك');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(state.ai.sent, hasLength(1));
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+      final resume = find.text('تأكيد الموقع وإكمال الطلب');
+      await tester.ensureVisible(resume);
+      await tester.tap(resume);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الموقع'));
+      await tester.pumpAndSettle();
+      expect(state.ai.sent, hasLength(1));
+      expect(state.catalog.calls.single.query.filters.maxPrice, 500);
+      expect(state.catalog.calls.single.query.filters.amenities, {'pool'});
+      expect(state.catalog.calls.single.query.radius, 15);
     },
   );
 }

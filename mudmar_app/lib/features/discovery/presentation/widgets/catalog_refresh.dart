@@ -10,6 +10,8 @@ Future<void> refreshCatalog(
   Future<void> Function() reload,
 ) async {
   ref.read(venueRepositoryProvider).clearCache();
+  ref.invalidate(amenitiesProvider);
+  ref.invalidate(categoriesProvider);
   try {
     await ref.read(locationProvider.notifier).locate();
     if (!ref.context.mounted) return;

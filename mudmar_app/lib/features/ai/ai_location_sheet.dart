@@ -8,7 +8,8 @@ import '../../l10n/localization.dart';
 import '../discovery/presentation/discovery_controller.dart';
 
 class AiLocationChoice {
-  const AiLocationChoice({this.place});
+  const AiLocationChoice({this.place, this.placeId, this.name});
+  final String? placeId, name;
   // A null place means the user explicitly chose current GPS location.
   final ResolvedLocation? place;
 }
@@ -100,7 +101,14 @@ class _AiLocationSheetState extends ConsumerState<AiLocationSheet> {
     try {
       final result = await places.resolve(suggestion);
       if (!mounted || request != revision) return;
-      Navigator.pop(context, AiLocationChoice(place: result));
+      Navigator.pop(
+        context,
+        AiLocationChoice(
+          place: result,
+          placeId: suggestion.id,
+          name: suggestion.title,
+        ),
+      );
     } catch (_) {
       if (!mounted || request != revision) return;
       setState(() {

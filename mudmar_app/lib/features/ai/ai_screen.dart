@@ -43,6 +43,12 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   bool previousResults = false;
   GeoPoint? searchOrigin;
   String? resolvedLocationRequest;
+  AiConfirmedLocation? confirmedLocation;
+  AiPendingQuestion? pendingQuestion;
+  String? pendingLocationMessage, pendingLocationQuery;
+  int? resultTotal;
+  String? resultLocationLabel;
+  Map<String, dynamic> resultFilters = {};
   Map<String, dynamic> normalized(Map<String, dynamic> values) => {
     'search': null,
     'category': null,
@@ -67,6 +73,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     final request = ++generation;
     setState(() {
       preferences = normalized(updated);
+      pendingQuestion = null;
       busy = true;
       query = null;
       nextPage = null;
@@ -82,7 +89,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
 
   Future<bool> prepareQuery(int request) async {
     final requested = (preferences['location'] as String? ?? '').trim();
-    if (requested.isNotEmpty && requested != resolvedLocationRequest) {
+    if (requested.isNotEmpty &&
+        !(confirmedLocation?.matches(requested) ?? false)) {
+      pendingLocationQuery = requested;
       final chosen = await location(initialQuery: requested, preparing: true);
       if (!mounted || request != generation) return false;
       if (!chosen) {
@@ -123,6 +132,14 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       }
       searchOrigin = located.point;
       resolvedLocationRequest = null;
+      confirmedLocation = AiConfirmedLocation(
+        id: 'current',
+        label: located.address?.areaLabel.isNotEmpty == true
+            ? located.address!.areaLabel
+            : tr('موقعي الحالي', 'Current location'),
+        point: searchOrigin!,
+        source: 'gps',
+      );
     }
     if (!mounted || request != generation || searchOrigin == null) return false;
     setState(() {
@@ -176,6 +193,13 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       previousResults = false;
       searchOrigin = null;
       resolvedLocationRequest = null;
+      confirmedLocation = null;
+      pendingQuestion = null;
+      pendingLocationMessage = null;
+      pendingLocationQuery = null;
+      resultTotal = null;
+      resultLocationLabel = null;
+      resultFilters = {};
       ++resultsRevision;
     });
   }
@@ -201,12 +225,70 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     });
   }
 
-  Future<void> send(String text, {bool retry = false}) async {
+  void addAssistant(String text) {
+    animatedReplies.add(messages.length);
+    messages.add((user: false, text: text));
+  }
+
+  AiRequestContext requestContext(String currentMessage) {
+    final current = messages.lastIndexWhere(
+      (m) => m.user && m.text == currentMessage,
+    );
+    final history = (current < 0 ? messages : messages.take(current))
+        .map((m) => {'role': m.user ? 'user' : 'assistant', 'content': m.text})
+        .toList();
+    return AiRequestContext(
+      history: history,
+      pendingQuestion: pendingQuestion,
+      location: confirmedLocation,
+      places: List.of(venues.take(10)),
+      total: resultTotal,
+      filters: Map.of(resultFilters),
+    );
+  }
+
+  Future<void> send(
+    String text, {
+    bool retry = false,
+    bool locationConfirmed = false,
+  }) async {
     text = text.trim();
-    if (busy || paging || text.isEmpty) return;
-    if (text.length > 2000) return;
+    if (busy || paging || text.isEmpty || text.length > 2000) return;
     await requireAuth(context, () async {
       if (!mounted || busy) return;
+      if (!retry && pendingLocationQuery != null) {
+        preferences = normalized(
+          Map.of(preferences)
+            ..['location'] = confirmedLocation?.source == 'google'
+                ? confirmedLocation?.label
+                : null,
+        );
+        pendingLocationMessage = null;
+        pendingLocationQuery = null;
+      }
+      final local = aiLocalRefinement(
+        text,
+        preferences,
+        pendingQuestion: pendingQuestion,
+        amenityNames: {
+          for (final slug in preferences['amenities'] as List? ?? [])
+            '$slug': amenityLabel('$slug'),
+        },
+      );
+      if (local != null && pendingLocationQuery == null) {
+        setState(() {
+          if (!retry) messages.add((user: true, text: text));
+          input.clear();
+          addAssistant(
+            tr(
+              'أحدّث الخيارات مع الحفاظ على باقي تفضيلاتك.',
+              'Updating the options while keeping your other preferences.',
+            ),
+          );
+        });
+        await searchPreferences(local);
+        return;
+      }
       final request = ++generation;
       setState(() {
         busy = true;
@@ -218,22 +300,35 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         previousResults = venues.isNotEmpty;
         input.clear();
       });
-      if (!mounted || request != generation) return;
       revealLatest(whileBusy: true);
       try {
-        final namedLocation = requestedAiLocation(text);
+        final namedLocation = locationConfirmed
+            ? null
+            : requestedAiLocation(text) ??
+                  (pendingQuestion?.field == 'location' && text.length <= 100
+                      ? text
+                      : null);
         final knownArea = ref.read(locationProvider).address;
         final alreadyHere =
             namedLocation != null &&
-            [
-              knownArea?.neighborhood,
-              resolvedLocationRequest,
-            ].contains(namedLocation);
+            ((confirmedLocation?.matches(namedLocation) ?? false) ||
+                namedLocation == knownArea?.neighborhood);
         if (alreadyHere && searchOrigin == null) {
           searchOrigin = ref.read(locationPointProvider);
           resolvedLocationRequest = namedLocation;
+          if (searchOrigin != null) {
+            confirmedLocation = AiConfirmedLocation(
+              id: 'current',
+              label: namedLocation,
+              point: searchOrigin!,
+              source: 'gps',
+              aliases: [namedLocation],
+            );
+          }
         }
         if (namedLocation != null && !alreadyHere) {
+          pendingLocationMessage = text;
+          pendingLocationQuery = namedLocation;
           final confirmed = await location(
             initialQuery: namedLocation,
             preparing: true,
@@ -243,41 +338,107 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             setState(() {
               busy = false;
               retryMessage = null;
-              messages.add((
-                user: false,
-                text: tr(
-                  'ما راح أبحث لين تأكّد الموقع. تقدر تغيّره من زر الموقع.',
-                  'I will wait for location confirmation before searching. You can use Change location.',
+              query = null;
+              nextPage = null;
+              addAssistant(
+                tr(
+                  'طلبك محفوظ هنا. أكّد الموقع عشان أكمل البحث بنفس التفضيلات.',
+                  'Your request is waiting here. Confirm the location to continue with the same preferences.',
                 ),
-              ));
+              );
             });
             return;
           }
         }
+        final contextSnapshot = requestContext(text);
         final reply = await ref
             .read(aiAssistantProvider)
-            .send(text, preferences)
+            .send(text, preferences, context: contextSnapshot)
             .timeout(const Duration(seconds: 45));
         if (!mounted || request != generation) return;
+        final action = reply.nextAction;
         setState(() {
-          preferences = normalized({
-            ...reply.preferences,
-            if (namedLocation != null) 'location': resolvedLocationRequest,
-          });
-          animatedReplies.add(messages.length);
-          messages.add((user: false, text: reply.text));
-          if (!reply.canSearch) {
+          pendingQuestion = action == AiAction.askQuestion
+              ? AiPendingQuestion(reply.questionField, reply.text)
+              : null;
+          if ([
+            AiAction.askQuestion,
+            AiAction.searchPlaces,
+            AiAction.confirmLocation,
+          ].contains(action)) {
+            preferences = normalized({
+              ...reply.preferences,
+              if ((namedLocation != null ||
+                      locationConfirmed ||
+                      (reply.locationMode == 'keep' &&
+                          action != AiAction.confirmLocation)) &&
+                  confirmedLocation != null)
+                'location': confirmedLocation!.source == 'google'
+                    ? confirmedLocation!.label
+                    : null,
+              if (reply.locationMode == 'current') 'location': null,
+            });
+          } else {
+            previousResults = false;
+          }
+          addAssistant(reply.text);
+          if (action == AiAction.askQuestion ||
+              action == AiAction.confirmLocation) {
             query = null;
             nextPage = null;
           }
           retryMessage = null;
         });
-        final ready = reply.canSearch && await prepareQuery(request);
-        if (!mounted || request != generation) return;
-        setState(() => busy = false);
-        if (ready) await more();
-        if (!reply.canSearch) revealLatest();
-      } catch (e) {
+        if (action == AiAction.confirmLocation) {
+          pendingLocationQuery = preferences['location'] as String?;
+          final ready = await prepareQuery(request);
+          if (!mounted || request != generation) return;
+          setState(() => busy = false);
+          if (ready) await more();
+        } else if (action == AiAction.searchPlaces) {
+          final ready = await prepareQuery(request);
+          if (!mounted || request != generation) return;
+          setState(() => busy = false);
+          if (ready) await more();
+        } else {
+          setState(() => busy = false);
+          if (action == AiAction.comparePlaces ||
+              action == AiAction.selectPlace) {
+            final ids = reply.placeIds;
+            final available = {
+              for (final venue in contextSnapshot.places) venue.id: venue,
+            };
+            final valid =
+                ids.toSet().length == ids.length &&
+                ids.every(available.containsKey);
+            if (valid && action == AiAction.comparePlaces && ids.length == 2) {
+              context.push(
+                '/compare',
+                extra: ids.map((id) => available[id]!).toList(),
+              );
+            } else if (valid &&
+                action == AiAction.selectPlace &&
+                ids.length == 1) {
+              final venue = available[ids.single]!;
+              if (reply.intent == 'book') {
+                await book(venue);
+              } else {
+                context.push('/places/${venue.id}');
+              }
+            } else {
+              setState(
+                () => addAssistant(
+                  tr(
+                    'حدّد الأماكن من البطاقات المعروضة عشان أقدر أختارها لك.',
+                    'Choose from the displayed cards so I can identify the places.',
+                  ),
+                ),
+              );
+            }
+          }
+          revealLatest();
+        }
+      } catch (_) {
         if (mounted && request == generation) {
           setState(() {
             busy = false;
@@ -308,6 +469,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       setState(() {
         if (page == 1) {
           ++resultsRevision;
+          resultTotal = result.total;
+          resultLocationLabel = confirmedLocation?.label;
+          resultFilters = Map.of(preferences);
           venues.clear();
           selected.clear();
           previousResults = false;
@@ -337,7 +501,11 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: AppColors.paper,
-      builder: (_) => AiLocationSheet(initialQuery: initialQuery),
+      builder: (_) => AiLocationSheet(
+        initialQuery: initialQuery.isEmpty
+            ? pendingLocationQuery ?? ''
+            : initialQuery,
+      ),
     );
     if (!mounted ||
         value == null ||
@@ -351,6 +519,17 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       searchOrigin = place.point;
       label = place.address.label.characters.take(100).join();
       resolvedLocationRequest = label;
+      confirmedLocation = AiConfirmedLocation(
+        id: value.placeId!,
+        label: label,
+        point: place.point,
+        source: 'google',
+        aliases: [
+          if (initialQuery.isNotEmpty) initialQuery,
+          ?pendingLocationQuery,
+          if (value.name != null) value.name!,
+        ],
+      );
     } else {
       await ref.read(locationProvider.notifier).locate();
       if (!mounted || request != generation) return false;
@@ -363,11 +542,22 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       }
       searchOrigin = location.point;
       resolvedLocationRequest = null;
+      confirmedLocation = AiConfirmedLocation(
+        id: 'current',
+        label: location.address?.areaLabel.isNotEmpty == true
+            ? location.address!.areaLabel
+            : tr('موقعي الحالي', 'Current location'),
+        point: searchOrigin!,
+        source: 'gps',
+      );
     }
     setState(() {
       // Cards from a previous center must not remain under the newly selected location.
       venues.clear();
       selected.clear();
+      resultTotal = null;
+      resultLocationLabel = null;
+      resultFilters = {};
       query = null;
       nextPage = null;
       preferences = normalized(Map.of(preferences)..['location'] = label);
@@ -378,7 +568,16 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             : context.l10n.changeTheSearchLocationTo(label),
       ));
     });
-    if (!preparing) await searchPreferences(Map.of(preferences));
+    final resumeMessage = pendingLocationMessage;
+    pendingLocationMessage = null;
+    pendingLocationQuery = null;
+    if (!preparing) {
+      if (resumeMessage != null) {
+        await send(resumeMessage, retry: true, locationConfirmed: true);
+      } else {
+        await searchPreferences(Map.of(preferences));
+      }
+    }
     return true;
   }
 
@@ -690,59 +889,115 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   }
 
   Widget contextualActions() {
-    final (question, options) = preferences['category'] == null
-        ? (
-            tr('وش النشاط اللي تفضّله؟', 'Which activity do you prefer?'),
-            [
-              tr('نادي رياضي', 'Gym'),
-              tr('ملعب بادل', 'Padel court'),
-              tr('مسبح', 'Pool'),
-            ],
-          )
-        : preferences['search'] == null && preferences['use_location'] != true
-        ? (
-            tr('وين تفضّل تتمرّن؟', 'Where would you like to train?'),
-            <String>[],
-          )
-        : preferences['max_price'] == null
-        ? (
-            tr(
-              'كم ميزانيتك؟ اكتب المبلغ ومدة الباقة أو الحجز.',
-              'What is your budget? Include the package or booking duration.',
-            ),
-            <String>[],
-          )
-        : (
-            tr('وش تحب نعدّل؟', 'What would you like to refine?'),
-            [
-              context.l10n.aLittleCheaper,
-              tr('الأعلى تقييمًا', 'Highest rated'),
-            ],
-          );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (query != null) Text(question),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final option in options)
-              ActionChip(
-                label: Text(option),
-                onPressed: () => send(
-                  option == context.l10n.aLittleCheaper
-                      ? context.l10n.iDLikeCheaperOptionsWhileKeeping
-                      : option,
+    if (pendingLocationQuery != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          reply(
+            tr('تأكيد الموقع وإكمال الطلب', 'Confirm location and resume'),
+            () => location(initialQuery: pendingLocationQuery!),
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              pendingLocationMessage = null;
+              pendingLocationQuery = null;
+              preferences = normalized(
+                Map.of(preferences)
+                  ..['location'] = confirmedLocation?.source == 'google'
+                      ? confirmedLocation?.label
+                      : null,
+              );
+              addAssistant(
+                tr(
+                  'تم إلغاء الطلب المعلّق. وش تبي تبحث عنه؟',
+                  'Pending request cancelled. What would you like to find?',
                 ),
-              ),
+              );
+            }),
+            child: Text(tr('إلغاء الطلب', 'Cancel request')),
+          ),
+        ],
+      );
+    }
+    if (pendingQuestion != null) {
+      final options = switch (pendingQuestion!.field) {
+        'category' => [
+          tr('نادي رياضي', 'Gym'),
+          tr('ملعب بادل', 'Padel court'),
+          tr('مسبح', 'Pool'),
+        ],
+        'section' => [
+          tr('رجال', 'Men'),
+          tr('نساء', 'Women'),
+          tr('رجال ونساء', 'Men and women'),
+        ],
+        'booking_type' => [
+          tr('اشتراك', 'Membership'),
+          tr('حجز ملعب', 'Court booking'),
+        ],
+        _ => <String>[],
+      };
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final option in options)
+            ActionChip(label: Text(option), onPressed: () => send(option)),
+          if (pendingQuestion!.field == 'location')
             ActionChip(
               label: Text(context.l10n.changeLocation2),
               onPressed: location,
             ),
-          ],
+        ],
+      );
+    }
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (venues.isNotEmpty) ...[
+          ActionChip(
+            label: Text(context.l10n.aLittleCheaper),
+            onPressed: () =>
+                searchPreferences(Map.of(preferences)..['sort'] = 'price'),
+          ),
+          ActionChip(
+            label: Text(tr('الأعلى تقييمًا', 'Highest rated')),
+            onPressed: () =>
+                searchPreferences(Map.of(preferences)..['sort'] = 'rating'),
+          ),
+          if (preferences['booking_type'] != 'slots')
+            ActionChip(
+              label: Text(tr('تغيير الميزانية', 'Change budget')),
+              onPressed: () =>
+                  editPreference('max_price', tr('الميزانية', 'Budget')),
+            ),
+        ],
+        ActionChip(
+          label: Text(context.l10n.changeLocation2),
+          onPressed: location,
         ),
       ],
     );
+  }
+
+  String get noMatchSummary {
+    final filters = resultFilters;
+    final parts = <String>[
+      '${tr('ضمن', 'Within')} ${formatNumber(aiSearchRadius(filters), context.l10n.localeName)} ${tr('كم من', 'km of')} ${resultLocationLabel ?? tr('الموقع المحدد', 'the selected location')}',
+      if (filters['category'] != null) '${filters['category']}',
+      if (filters['max_price'] is num)
+        '${tr('حتى', 'Up to')} ${formatNumber(filters['max_price'] as num, context.l10n.localeName)} ${tr('ريال', 'SAR')}${filters['duration_days'] == null ? '' : ' / ${filters['duration_days']} ${tr('يوم', 'days')}'}',
+      if (filters['section'] != null)
+        switch (filters['section']) {
+          'men' => tr('رجال', 'Men'),
+          'women' => tr('نساء', 'Women'),
+          _ => tr('رجال ونساء', 'Men and women'),
+        },
+      for (final amenity in filters['amenities'] as List? ?? [])
+        amenityLabel('$amenity'),
+    ];
+    return '${tr('ما لقينا أماكن تطابق هالشروط مع بعض:', 'No places matched these combined requirements:')} ${parts.join(' · ')}. ${tr('جرّب تعديل شرط واحد.', 'Try changing one requirement.')}';
   }
 
   Widget recoveryActions() => Wrap(
@@ -772,11 +1027,19 @@ class _AiScreenState extends ConsumerState<AiScreen> {
               ),
           ),
         ),
-      if ((preferences['amenities'] as List? ?? []).isNotEmpty)
+      for (final amenity in preferences['amenities'] as List? ?? [])
         ActionChip(
-          label: Text(tr('بدون شرط المرافق', 'Remove amenity requirements')),
+          label: Text(
+            tr(
+              'بدون ${amenityLabel('$amenity')}',
+              'Without ${amenityLabel('$amenity')}',
+            ),
+          ),
           onPressed: () => searchPreferences(
-            Map.of(preferences)..['amenities'] = <String>[],
+            Map.of(preferences)
+              ..['amenities'] = (preferences['amenities'] as List)
+                  .where((a) => a != amenity)
+                  .toList(),
           ),
         ),
       ActionChip(
@@ -1237,10 +1500,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                       !paging &&
                       pageError == null &&
                       venues.isEmpty) ...[
-                    bubble(
-                      false,
-                      context.l10n.noMatchesForYourCurrentRequirementsTry,
-                    ),
+                    bubble(false, noMatchSummary),
                     const SizedBox(height: 14),
                     recoveryActions(),
                   ],
@@ -1255,6 +1515,14 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                       ),
                     ),
                   if (venues.isNotEmpty) ...[
+                    if (!previousResults && resultTotal != null)
+                      Text(
+                        tr(
+                          'لقينا ${formatNumber(resultTotal!, context.l10n.localeName)} مكان ضمن ${formatNumber(aiSearchRadius(resultFilters), context.l10n.localeName)} كم',
+                          '${formatNumber(resultTotal!, context.l10n.localeName)} places within ${formatNumber(aiSearchRadius(resultFilters), context.l10n.localeName)} km',
+                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     Text(
                       previousResults
                           ? tr(
@@ -1306,9 +1574,11 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                   if (messages.isNotEmpty &&
                       !busy &&
                       !paging &&
-                      !(query != null &&
-                          venues.isEmpty &&
-                          pageError == null)) ...[
+                      error == null &&
+                      pageError == null &&
+                      (pendingLocationQuery != null ||
+                          query == null ||
+                          venues.isNotEmpty)) ...[
                     const SizedBox(height: 10),
                     contextualActions(),
                   ],

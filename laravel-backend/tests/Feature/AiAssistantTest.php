@@ -24,7 +24,7 @@ class AiAssistantTest extends TestCase
     private function agentOutput(array $overrides = []): array
     {
         return array_replace([
-            'reply' => 'أبحث لك عن الخيارات المناسبة.', 'search_ready' => true,
+            'reply' => 'أبحث لك عن الخيارات المناسبة.', 'action' => 'search_places', 'question_field' => '', 'intent' => 'discover', 'location_mode' => 'keep', 'selected_place_ids' => [],
             'search' => '', 'category' => '', 'amenities' => [], 'max_price' => 300,
             'duration_days' => 30, 'section' => '', 'sort' => 'rating', 'radius_km' => 5, 'use_location' => false,
             'booking_type' => 'packages', 'date' => '', 'time' => '',

@@ -2084,6 +2084,12 @@ abstract class AppLocalizations {
   /// **'تسجيل الخروج'**
   String get signOut;
 
+  /// No description provided for @signOutConfirmation.
+  ///
+  /// In ar, this message translates to:
+  /// **'هل أنت متأكد من رغبتك في تسجيل الخروج؟'**
+  String get signOutConfirmation;
+
   /// No description provided for @signOutOfYourAccountOnThis.
   ///
   /// In ar, this message translates to:

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import '../../../l10n/localization.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/venue.dart';
 import '../domain/place_details.dart';
 import '../domain/opening_hours.dart';
@@ -30,9 +31,28 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
   final DateTime Function() now;
   Future<List<VenueCategory>>? _categoryRequest;
 
+  Future<void>? _cacheReset;
+  int _cacheGeneration = 0;
+
   @override
   void clearCache() {
     _categoryRequest = null;
+    _cacheGeneration++;
+    final previous = _cacheReset;
+    _cacheReset = () async {
+      await previous;
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        final prefix = 'taxonomy.v1.${base.toString()}.';
+        for (final key in preferences.getKeys().where(
+          (key) => key.startsWith(prefix),
+        )) {
+          await preferences.remove(key);
+        }
+      } catch (_) {
+        // Storage failures must not prevent catalog refresh.
+      }
+    }();
   }
 
   Future<dynamic> _get(String path, [Map<String, String>? parameters]) async {
@@ -67,10 +87,53 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
     return payload;
   }
 
+  /// Taxonomy survives app restarts for a week unless explicitly refreshed.
+  Future<dynamic> _taxonomy(String path) async {
+    await _cacheReset;
+    final generation = _cacheGeneration;
+    final key = 'taxonomy.v1.${base.toString()}.${l10n.localeName}.$path';
+    SharedPreferences? preferences;
+    try {
+      preferences = await SharedPreferences.getInstance();
+      final stored = preferences.getString(key);
+      if (stored != null) {
+        final cached = jsonDecode(stored) as Map<String, dynamic>;
+        final savedAt = DateTime.fromMillisecondsSinceEpoch(
+          cached['saved_at'] as int,
+          isUtc: true,
+        );
+        final age = now().toUtc().difference(savedAt);
+        if (!age.isNegative && age < const Duration(days: 7)) {
+          final payload = cached['payload'] as Map<String, dynamic>;
+          if (payload['data'] is List) return payload;
+        }
+      }
+    } catch (_) {
+      // Unavailable storage or malformed entries must not block API loading.
+    }
+
+    final payload = await _get(path, {'per_page': '100'});
+    if (payload is! Map<String, dynamic> || payload['data'] is! List) {
+      throw CatalogException('Invalid taxonomy response');
+    }
+    try {
+      if (generation != _cacheGeneration) return payload;
+      await preferences?.setString(
+        key,
+        jsonEncode({
+          'saved_at': now().toUtc().millisecondsSinceEpoch,
+          'payload': payload,
+        }),
+      );
+    } catch (_) {
+      // A successful API response remains usable when persistence fails.
+    }
+    return payload;
+  }
+
   @override
   Future<List<VenueAmenity>> amenities() async {
-    final payload =
-        await _get('amenities', {'per_page': '100'}) as Map<String, dynamic>;
+    final payload = await _taxonomy('amenities') as Map<String, dynamic>;
     return (payload['data'] as List<dynamic>)
         .map(
           (row) => VenueAmenity(
@@ -87,8 +150,7 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
       _categoryRequest ??= _loadCategories();
   Future<List<VenueCategory>> _loadCategories() async {
     try {
-      final payload =
-          await _get('categories', {'per_page': '100'}) as Map<String, dynamic>;
+      final payload = await _taxonomy('categories') as Map<String, dynamic>;
       final rows = payload['data'] as List<dynamic>;
       return rows
           .map(
@@ -100,9 +162,8 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
             ),
           )
           .toList();
-    } catch (_) {
+    } finally {
       _categoryRequest = null;
-      rethrow;
     }
   }
 

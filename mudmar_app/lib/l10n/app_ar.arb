@@ -598,6 +598,7 @@
   "changePassword": "تغيير كلمة المرور",
   "signingOut": "جارٍ تسجيل الخروج…",
   "signOut": "تسجيل الخروج",
+  "signOutConfirmation": "هل أنت متأكد من رغبتك في تسجيل الخروج؟",
   "signOutOfYourAccountOnThis": "الخروج من حسابك على هذا الجهاز",
   "unableToSignOutPleaseTryAgain2": "تعذر تسجيل الخروج. حاول مجددًا.",
   "personalInformation": "معلوماتك الشخصية",

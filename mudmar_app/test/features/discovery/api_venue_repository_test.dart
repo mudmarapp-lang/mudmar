@@ -3,6 +3,7 @@ import 'package:mudmar_app/l10n/localization.dart';
 import 'package:mudmar_app/core/location/location_service.dart';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mudmar_app/features/discovery/data/api_venue_repository.dart';
@@ -40,6 +41,55 @@ http.Response jsonResponse(Object data, [int code = 200]) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final path in ['amenities', 'categories']) {
+    test(
+      '$path persist for one week across repositories until expiry or refresh',
+      () async {
+        var clock = DateTime.utc(2026, 12, 8);
+        var calls = 0;
+        final client = MockClient((request) async {
+          calls++;
+          return jsonResponse({
+            'data': [
+              {'id': calls, 'name': 'Choice $calls', 'slug': 'choice'},
+            ],
+          });
+        });
+        ApiVenueRepository create({
+          String locale = 'en',
+          String host = 'example.com',
+        }) => ApiVenueRepository(
+          client: client,
+          baseUrl: 'https://$host/api/v1',
+          localizations: lookupAppLocalizations(Locale(locale)),
+          now: () => clock,
+        );
+        Future<String> load(ApiVenueRepository repo) async =>
+            path == 'amenities'
+            ? (await repo.amenities()).single.id
+            : (await repo.categories()).single.id;
+
+        final first = create();
+        expect(await load(first), '1');
+        clock = clock.add(const Duration(days: 6, hours: 23));
+        expect(await load(first), '1');
+        expect(await load(create()), '1');
+        expect(calls, 1);
+        clock = clock.add(const Duration(hours: 1));
+        expect(await load(first), '2');
+        expect(await load(create()), '2');
+        first.clearCache();
+        expect(await load(first), '3');
+        expect(await load(create()), '3');
+        expect(await load(create(locale: 'ar')), '4');
+        expect(await load(create(host: 'other.example.com')), '5');
+      },
+    );
+  }
+
   ApiVenueRepository repository(http.Client client) => ApiVenueRepository(
     client: client,
     baseUrl: 'http://127.0.0.1:8000/api/v1',

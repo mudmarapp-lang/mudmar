@@ -6,6 +6,7 @@ use App\Ai\Agents\DiscoveryAssistant;
 use App\Http\Controllers\Controller;
 use App\Models\Amenity;
 use App\Models\Category;
+use App\Services\AiConversationProtocol;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -19,7 +20,7 @@ class AiAssistantController extends Controller
         $input = $request->validate([
             'message' => 'required|string|max:2000',
             'preferences' => 'sometimes|array',
-        ]);
+        ] + AiConversationProtocol::contextRules());
         $amenities = Amenity::query()->orderBy('id')->limit(200)->get()->mapWithKeys(fn (Amenity $amenity) => [$amenity->slug => $amenity->localizedName()])->all();
         $categories = Category::query()->where('is_active', true)->orderBy('id')->limit(100)->get()->map(fn (Category $category) => $category->localizedName())->all();
         $rules = [
@@ -49,6 +50,11 @@ class AiAssistantController extends Controller
                 'available_amenities' => $amenities,
                 'available_categories' => $categories,
                 'previous_preferences' => $preferences,
+                'conversation_history' => $input['history'] ?? [],
+                'pending_question' => $input['pending_question'] ?? null,
+                'confirmed_location' => $input['confirmed_location'] ?? null,
+                'displayed_places' => $input['displayed_places'] ?? [],
+                'last_result' => $input['last_result'] ?? null,
                 'user_request' => $input['message'],
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), provider: 'openrouter', model: config('ai.assistant_model'), timeout: 35);
             $data = $response->toArray();
@@ -57,17 +63,24 @@ class AiAssistantController extends Controller
                     $data[$field] = null;
                 }
             }
-            $validated = Validator::make($data, $rules + ['reply' => 'required|string|max:2000', 'search_ready' => 'required|boolean'])->validate();
+            $visibleIds = array_column($input['displayed_places'] ?? [], 'id');
+            $validated = Validator::make($data, $rules + ['reply' => 'required|string|max:2000'] + AiConversationProtocol::outputRules($visibleIds))->validate();
+            $validated = AiConversationProtocol::normalizeAction($validated);
+            if (($preferences['booking_type'] ?? null) === 'slots' && ($validated['booking_type'] ?? null) === 'packages') {
+                $validated['date'] = null;
+                $validated['time'] = null;
+            }
             if (($validated['booking_type'] ?? null) === 'slots') {
                 $validated['max_price'] = null;
                 $validated['duration_days'] = null;
             }
             $validated['use_location'] = true;
-            $reply = $validated['reply'];
-            $ready = $validated['search_ready'] && ! str_contains($reply, '?') && ! str_contains($reply, '؟');
-            unset($validated['reply'], $validated['search_ready']);
+            $response = array_intersect_key($validated, array_flip(['reply', 'action', 'question_field', 'intent', 'location_mode', 'selected_place_ids']));
+            $response['search_ready'] = $validated['action'] === 'search_places';
+            $response['preferences'] = array_diff_key($validated, $response);
+            $response['timezone'] = 'Asia/Riyadh';
 
-            return response()->json(['reply' => $reply, 'search_ready' => $ready, 'preferences' => $validated, 'timezone' => 'Asia/Riyadh']);
+            return response()->json($response);
         } catch (Throwable $exception) {
             report($exception);
 

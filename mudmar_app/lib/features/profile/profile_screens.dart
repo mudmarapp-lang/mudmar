@@ -292,6 +292,24 @@ class _OverviewState extends ConsumerState<_Overview> {
           onTap: busy
               ? null
               : () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(dialogContext.l10n.signOut),
+                      content: Text(dialogContext.l10n.signOutConfirmation),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          child: Text(dialogContext.l10n.cancel),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          child: Text(dialogContext.l10n.signOut),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true || !mounted) return;
                   setState(() {
                     busy = true;
                     error = null;

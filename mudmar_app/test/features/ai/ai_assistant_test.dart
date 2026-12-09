@@ -41,9 +41,91 @@ void main() {
   );
 
   test('a clarification question cannot start catalog search', () {
-    expect(const AiReply('أي نشاط تفضّل؟', true, {}).canSearch, isFalse);
-    expect(const AiReply('Which activity?', true, {}).canSearch, isFalse);
+    expect(
+      const AiReply(
+        'أي نشاط تفضّل',
+        true,
+        {},
+        action: AiAction.askQuestion,
+        questionField: 'category',
+      ).canSearch,
+      isFalse,
+    );
+    expect(
+      const AiReply(
+        'Which activity',
+        false,
+        {},
+        action: AiAction.askQuestion,
+        questionField: 'category',
+      ).canSearch,
+      isFalse,
+    );
     expect(const AiReply('أبحث لك الآن', true, {}).canSearch, isTrue);
     expect(const AiReply('أحتاج تفاصيل أكثر', false, {}).canSearch, isFalse);
   });
+  test(
+    'request context caps history and uses displayed position with stable place identity',
+    () {
+      const location = AiConfirmedLocation(
+        id: 'google-id',
+        label: 'حي الياسمين',
+        point: GeoPoint(24.8, 46.6),
+        source: 'google',
+        aliases: ['الياسمين'],
+      );
+      final context = AiRequestContext(
+        history: List.generate(20, (i) => {'role': 'user', 'content': '$i'}),
+        pendingQuestion: const AiPendingQuestion(
+          'max_price',
+          'What is your budget?',
+        ),
+        location: location,
+      );
+      final data = context.toJson();
+      expect(data['history'], hasLength(12));
+      expect(data['history'].first['content'], '8');
+      expect(data['pending_question']['field'], 'max_price');
+      expect(data['confirmed_location']['id'], 'google-id');
+      expect(location.matches('حَيّ الياسمين'), isTrue);
+      expect(location.matches('جدة'), isFalse);
+    },
+  );
+
+  test(
+    'simple refinements preserve unrelated preferences and avoid guessing bare amounts',
+    () {
+      final prefs = {
+        'max_price': 300,
+        'duration_days': 30,
+        'amenities': ['pool'],
+        'radius_km': 15,
+      };
+      final cheaper = aiLocalRefinement('أرخص', prefs)!;
+      expect(cheaper['sort'], 'price');
+      expect(cheaper['amenities'], ['pool']);
+      expect(cheaper['max_price'], 300);
+      expect(aiLocalRefinement('٣٥٠', prefs), isNull);
+      expect(aiLocalRefinement('ميزانيتي ٤٠٠ ريال', prefs)?['max_price'], 400);
+      expect(
+        aiLocalRefinement(
+          'بدون المسبح',
+          prefs,
+          amenityNames: {'pool': 'مسبح'},
+        )?['amenities'],
+        isEmpty,
+      );
+      expect(
+        aiLocalRefinement(
+          '٣٥٠',
+          prefs,
+          pendingQuestion: const AiPendingQuestion(
+            'max_price',
+            'Monthly budget',
+          ),
+        )?['max_price'],
+        350,
+      );
+    },
+  );
 }

@@ -598,6 +598,7 @@
   "changePassword": "Change password",
   "signingOut": "Signing out…",
   "signOut": "Sign out",
+  "signOutConfirmation": "Are you sure you want to sign out?",
   "signOutOfYourAccountOnThis": "Sign out of your account on this device",
   "unableToSignOutPleaseTryAgain2": "Unable to sign out. Please try again.",
   "personalInformation": "Personal information",

@@ -1151,6 +1151,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get signOut => 'تسجيل الخروج';
 
   @override
+  String get signOutConfirmation => 'هل أنت متأكد من رغبتك في تسجيل الخروج؟';
+
+  @override
   String get signOutOfYourAccountOnThis => 'الخروج من حسابك على هذا الجهاز';
 
   @override

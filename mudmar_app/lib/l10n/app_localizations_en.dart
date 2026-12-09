@@ -1152,6 +1152,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signOut => 'Sign out';
 
   @override
+  String get signOutConfirmation => 'Are you sure you want to sign out?';
+
+  @override
   String get signOutOfYourAccountOnThis =>
       'Sign out of your account on this device';
 

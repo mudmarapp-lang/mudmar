@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 import '../profile/profile_controller.dart';
+import 'ai_conversation.dart';
+export 'ai_conversation.dart';
 import '../discovery/domain/venue.dart';
 import '../../core/location/location_service.dart';
 
@@ -17,7 +19,7 @@ double aiSearchRadius(Map<String, dynamic> preferences) {
 /// Ambiguous or unmatched phrasing is still handled by the structured AI reply.
 String? requestedAiLocation(String text) {
   final arabic = RegExp(
-    r'(في\s+(?:حي\s+)?|بحي\s*|بال|حول\s+|قريب\s+من\s+|الموقع\s+(?:إلى|الى)\s+)([^،,.!?؟]+)',
+    r'(في\s+(?:حي\s+)?|بحي\s*|بال|حول\s+|قريب\s+من\s+|الموقع\s+(?:إلى|الى)\s+|(?:خلها|خله|خلّه|غيّر|غير)\s+(?:الموقع\s+)?(?:لـ?|إلى|الى|بـ?)\s*)([^،,.!?؟]+)',
   ).firstMatch(text);
   if (arabic != null) {
     var name = arabic
@@ -56,27 +58,54 @@ class AiAssistant {
   AiAssistant(this.ref);
   final Ref ref;
 
-  Future<AiReply> send(String message, Map<String, dynamic> preferences) async {
+  Future<AiReply> send(
+    String message,
+    Map<String, dynamic> preferences, {
+    AiRequestContext context = const AiRequestContext(),
+  }) async {
     final data = await ref
         .read(profileApiProvider)
         .request(
           'ai/assistant',
           method: 'POST',
-          body: {'message': message, 'preferences': preferences},
+          body: {
+            'message': message,
+            'preferences': preferences,
+            ...context.toJson(),
+          },
         );
     return AiReply(
       data['reply'] as String,
       data['search_ready'] == true,
       Map<String, dynamic>.from(data['preferences'] as Map),
+      action: AiAction.parse(data['action'] as String),
+      questionField: data['question_field'] as String? ?? '',
+      intent: data['intent'] as String? ?? 'discover',
+      locationMode: data['location_mode'] as String? ?? 'keep',
+      placeIds: (data['selected_place_ids'] as List? ?? []).cast<String>(),
     );
   }
 }
 
 class AiReply {
-  const AiReply(this.text, this.ready, this.preferences);
+  const AiReply(
+    this.text,
+    this.ready,
+    this.preferences, {
+    this.action,
+    this.questionField = '',
+    this.intent = 'discover',
+    this.locationMode = 'keep',
+    this.placeIds = const [],
+  });
+  final AiAction? action;
+  final String questionField, intent, locationMode;
+  final List<String> placeIds;
+  AiAction get nextAction =>
+      action ?? (ready ? AiAction.searchPlaces : AiAction.askQuestion);
   final String text;
   final bool ready;
-  bool get canSearch => ready && !RegExp(r'[?؟]').hasMatch(text);
+  bool get canSearch => nextAction == AiAction.searchPlaces;
   final Map<String, dynamic> preferences;
 
   VenueQuery query(GeoPoint? origin) {
