@@ -64,6 +64,47 @@ void main() {
     },
   );
 
+  test('automatic refresh reuses persisted fix until 30 minutes old', () async {
+    var now = DateTime.utc(2026, 12, 9);
+    String? encoded;
+    final cache = LocationCache(
+      now: () => now,
+      persist: (value) async => encoded = value,
+    );
+    await cache.save(previous);
+    now = now.add(const Duration(minutes: 29, seconds: 59));
+    final restored = LocationCache(encoded: encoded, now: () => now);
+    final gps = PendingGps();
+    final container = ProviderContainer(
+      overrides: [
+        locationCacheProvider.overrideWithValue(restored),
+        locationServiceProvider.overrideWithValue(gps),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(locationProvider.notifier);
+    final initialState = container.read(locationProvider);
+    await controller.locate(preserveSelection: true);
+    expect(gps.calls, 0);
+    expect(identical(container.read(locationProvider), initialState), isTrue);
+
+    now = now.add(const Duration(seconds: 1));
+    final refresh = controller.locate(preserveSelection: true);
+    expect(gps.calls, 1);
+    gps.fix.completeError(const LocationFailure(LocationProblem.unavailable));
+    await refresh;
+    expect(container.read(locationPointProvider)!.latitude, 24.8);
+    expect(restored.isFresh, isFalse);
+  });
+
+  test('legacy cache remains usable but requires automatic refresh', () {
+    final cache = LocationCache(
+      encoded: jsonEncode({'latitude': 24.8, 'longitude': 46.6}),
+    );
+    expect(cache.lastKnown, isNotNull);
+    expect(cache.isFresh, isFalse);
+  });
+
   test('ignores corrupt or out-of-range cached coordinates', () {
     for (final data in [
       'bad json',

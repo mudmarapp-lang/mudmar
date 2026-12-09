@@ -2164,8 +2164,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get monthlySuffix => ' شهريًا';
 
   @override
-  String get aiBannerTitle => 'وين ودّك تلعب اليوم؟';
+  String get aiBannerTitle => 'وين ودّك تروح اليوم؟';
 
   @override
   String get aiBannerSubtitle => 'خلي مساعد مضمار الذكي يساعدك';
+
+  @override
+  String get arabicLanguageName => 'العربية';
+
+  @override
+  String get englishLanguageName => 'الإنجليزية';
 }

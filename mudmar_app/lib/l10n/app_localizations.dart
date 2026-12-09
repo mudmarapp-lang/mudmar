@@ -3839,7 +3839,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiBannerTitle.
   ///
   /// In ar, this message translates to:
-  /// **'وين ودّك تلعب اليوم؟'**
+  /// **'وين ودّك تروح اليوم؟'**
   String get aiBannerTitle;
 
   /// No description provided for @aiBannerSubtitle.
@@ -3847,6 +3847,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'خلي مساعد مضمار الذكي يساعدك'**
   String get aiBannerSubtitle;
+
+  /// No description provided for @arabicLanguageName.
+  ///
+  /// In ar, this message translates to:
+  /// **'العربية'**
+  String get arabicLanguageName;
+
+  /// No description provided for @englishLanguageName.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإنجليزية'**
+  String get englishLanguageName;
 }
 
 class _AppLocalizationsDelegate

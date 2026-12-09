@@ -2183,4 +2183,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiBannerSubtitle => 'Let Mudmar AI help';
+
+  @override
+  String get arabicLanguageName => 'Arabic';
+
+  @override
+  String get englishLanguageName => 'English';
 }

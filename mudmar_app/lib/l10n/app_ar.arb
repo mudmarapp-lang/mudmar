@@ -1110,6 +1110,8 @@
     }
   },
   "monthlySuffix": " شهريًا",
-  "aiBannerTitle": "وين ودّك تلعب اليوم؟",
-  "aiBannerSubtitle": "خلي مساعد مضمار الذكي يساعدك"
+  "aiBannerTitle": "وين ودّك تروح اليوم؟",
+  "aiBannerSubtitle": "خلي مساعد مضمار الذكي يساعدك",
+  "arabicLanguageName": "العربية",
+  "englishLanguageName": "الإنجليزية"
 }

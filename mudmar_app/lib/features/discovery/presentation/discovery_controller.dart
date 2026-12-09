@@ -166,7 +166,11 @@ class LocationController extends Notifier<LocationState> {
   }
 
   Future<void> locate({bool preserveSelection = false}) async {
-    if (state.loading || (preserveSelection && _hasSelection)) return;
+    if (state.loading ||
+        (preserveSelection &&
+            (_hasSelection || ref.read(locationCacheProvider).isFresh))) {
+      return;
+    }
     final request = ++_request;
     final previous = state.point;
     final previousAddress = state.address;

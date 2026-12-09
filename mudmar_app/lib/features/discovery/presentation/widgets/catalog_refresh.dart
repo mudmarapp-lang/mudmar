@@ -4,14 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/design/app_theme.dart';
 import '../discovery_controller.dart';
 
-/// Clear the repository cache before refreshing so a pull fetches fresh prices,
-/// opening hours and categories, not just a cached detail response.
+/// Refresh GPS before reloading catalogs so a pull uses the latest origin.
 Future<void> refreshCatalog(
   WidgetRef ref,
   Future<void> Function() reload,
 ) async {
   ref.read(venueRepositoryProvider).clearCache();
   try {
+    await ref.read(locationProvider.notifier).locate();
+    if (!ref.context.mounted) return;
     await reload();
   } catch (_) {
     // Async providers expose failures through the existing retry UI.

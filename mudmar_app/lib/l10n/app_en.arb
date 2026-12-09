@@ -1111,5 +1111,7 @@
   },
   "monthlySuffix": " per month",
   "aiBannerTitle": "Find your place",
-  "aiBannerSubtitle": "Let Mudmar AI help"
+  "aiBannerSubtitle": "Let Mudmar AI help",
+  "arabicLanguageName": "Arabic",
+  "englishLanguageName": "English"
 }

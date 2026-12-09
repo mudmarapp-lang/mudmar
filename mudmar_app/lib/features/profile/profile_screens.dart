@@ -84,7 +84,9 @@ class ProfilePage extends StatelessWidget {
     required this.subtitle,
     required this.children,
     this.navigation = false,
+    this.heading,
   });
+  final Widget? heading;
   final String title, subtitle;
   final List<Widget> children;
   final bool navigation;
@@ -93,7 +95,7 @@ class ProfilePage extends StatelessWidget {
     navigation: navigation,
     child: Column(
       children: [
-        PageHeading(title, subtitle: subtitle, bottomPadding: 14),
+        heading ?? PageHeading(title, subtitle: subtitle, bottomPadding: 14),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -369,8 +371,12 @@ class ProfileRow extends StatelessWidget {
     required this.icon,
     this.onTap,
     this.trailing,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+    this.trailingSpacing = 8,
   });
   final String title, detail, icon;
+  final EdgeInsetsGeometry padding;
+  final double trailingSpacing;
   final VoidCallback? onTap;
   final Widget? trailing;
   @override
@@ -385,7 +391,7 @@ class ProfileRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: Container(
         constraints: const BoxConstraints(minHeight: 64),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        padding: padding,
         child: Row(
           children: [
             DesignAsset('profile_imgIcon$icon', size: 22),
@@ -412,7 +418,7 @@ class ProfileRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: trailingSpacing),
             trailing ??
                 const DesignAsset('profile_imgIconChevronLeft', size: 14),
           ],
@@ -811,34 +817,68 @@ class _LanguageScreenState extends ConsumerState<_LanguageScreen> {
   Widget build(BuildContext context) {
     final current = ref.watch(localeProvider).languageCode;
     final selected = _selection ?? current;
+    Widget languageRow(String code, String title, String description) =>
+        Semantics(
+          selected: selected == code,
+          child: ProfileRow(
+            title: title,
+            detail: current == code
+                ? context.l10n.currentLanguage
+                : description,
+            icon: selected == code ? 'Check' : 'LanguageGlobe',
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 14, 11),
+            trailingSpacing: 16,
+            onTap: _saving ? null : () => setState(() => _selection = code),
+          ),
+        );
     return ProfilePage(
       title: context.l10n.appLanguage,
       subtitle: context.l10n.chooseYourPreferredLanguage,
-      children: [
-        RadioGroup<String>(
-          groupValue: selected,
-          onChanged: (value) {
-            if (!_saving) setState(() => _selection = value);
-          },
-          child: Column(
-            children: [
-              RadioListTile<String>(
-                value: 'ar',
-                title: const Text('العربية'),
-                subtitle: current == 'ar'
-                    ? Text(context.l10n.currentLanguage)
-                    : null,
+      heading: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 16, 24, 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            IconButton(
+              tooltip: context.l10n.back,
+              onPressed: () =>
+                  context.canPop() ? context.pop() : context.go('/profile'),
+              icon: const DesignAsset('4_43_imgIconArrowRight'),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.l10n.appLanguage,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        height: 34 / 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      context.l10n.chooseYourPreferredLanguage,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              RadioListTile<String>(
-                value: 'en',
-                title: const Text('English'),
-                subtitle: current == 'en'
-                    ? Text(context.l10n.currentLanguage)
-                    : null,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+      children: [
+        languageRow('ar', 'العربية', context.l10n.arabicLanguageName),
+        const SizedBox(height: 14),
+        languageRow('en', 'English', context.l10n.englishLanguageName),
         if (_error != null)
           Text(
             _error!,
@@ -846,6 +886,9 @@ class _LanguageScreenState extends ConsumerState<_LanguageScreen> {
           ),
         const SizedBox(height: 14),
         FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(double.infinity, 54),
+          ),
           onPressed: _saving
               ? null
               : () async {

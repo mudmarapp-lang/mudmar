@@ -5,11 +5,23 @@ import 'location_service.dart';
 
 /// The last usable fix is available synchronously before catalog requests start.
 class LocationCache {
-  LocationCache({String? encoded, this.persist})
+  LocationCache({String? encoded, this.persist, DateTime Function()? now})
     : _lastKnown = _decode(encoded),
-      _isSelected = _selection(encoded);
+      _isSelected = _selection(encoded),
+      _savedAt = _timestamp(encoded),
+      _now = now ?? DateTime.now;
 
   static const _key = 'last_known_location_v1';
+  static const maxAge = Duration(minutes: 30);
+  final DateTime Function() _now;
+  DateTime? _savedAt;
+  bool get isFresh {
+    final savedAt = _savedAt;
+    if (_lastKnown == null || savedAt == null) return false;
+    final age = _now().difference(savedAt);
+    return !age.isNegative && age < maxAge;
+  }
+
   ResolvedLocation? _lastKnown;
   bool _isSelected;
   bool get isSelected => _isSelected;
@@ -30,6 +42,7 @@ class LocationCache {
   Future<void> save(ResolvedLocation location, {bool selected = false}) {
     _lastKnown = location;
     _isSelected = selected;
+    _savedAt = _now();
     final encoded = jsonEncode({
       'latitude': location.point.latitude,
       'longitude': location.point.longitude,
@@ -37,12 +50,22 @@ class LocationCache {
       'city': location.address.city,
       'neighborhood': location.address.neighborhood,
       'selected': selected,
+      'savedAt': _savedAt!.toUtc().toIso8601String(),
     });
     // Serialize writes so a slower previous fix cannot replace a newer one.
     _writes = _writes.catchError((Object _) {}).then((_) async {
       await persist?.call(encoded);
     });
     return _writes;
+  }
+
+  static DateTime? _timestamp(String? encoded) {
+    try {
+      final value = (jsonDecode(encoded!) as Map<String, dynamic>)['savedAt'];
+      return value is String ? DateTime.tryParse(value) : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   static bool _selection(String? encoded) {

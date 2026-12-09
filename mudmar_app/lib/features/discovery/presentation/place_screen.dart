@@ -769,10 +769,12 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     spacing: 10,
                     children: [
                       Row(
+                        spacing: 16,
                         children: [
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 6,
                               children: [
                                 DetailText(
                                   context.l10n.experiencesThatMakeADifference,

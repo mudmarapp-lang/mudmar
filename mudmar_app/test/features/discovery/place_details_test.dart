@@ -143,8 +143,10 @@ void main() {
     String? section, {
     bool timed = false,
     double height = 844,
+    double width = 390,
+    Locale locale = const Locale('ar'),
   }) async {
-    tester.view.physicalSize = Size(390, height);
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 32, bottom: 20);
     addTearDown(tester.view.resetPadding);
@@ -186,8 +188,8 @@ void main() {
           child: MaterialApp.router(
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light,
-            locale: const Locale('ar'),
-            supportedLocales: const [Locale('ar')],
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             routerConfig: router,
           ),
@@ -242,6 +244,39 @@ void main() {
       await capture(tester, timed ? 'time-details' : 'details');
       expect(tester.takeException(), isNull);
     });
+  }
+  for (final language in ['ar', 'en']) {
+    for (final width in [320.0, 390.0]) {
+      testWidgets(
+        'place rating summary stays separated in $language at $width',
+        (tester) async {
+          final locale = Locale(language);
+          final strings = lookupAppLocalizations(locale);
+          await launch(tester, null, width: width, locale: locale);
+          final count = find.text(
+            strings.basedOnReviews(language == 'ar' ? '١٢٨' : '128'),
+          );
+          await tester.dragUntilVisible(
+            count,
+            find.byType(ListView).first,
+            const Offset(0, -400),
+          );
+          await tester.pumpAndSettle();
+          final rating = find.text(language == 'ar' ? '٤٫٨' : '4.8');
+          final title = find.text(strings.experiencesThatMakeADifference);
+          expect(
+            tester.getRect(count).overlaps(tester.getRect(rating)),
+            isFalse,
+          );
+          expect(
+            tester.getRect(count).top,
+            greaterThan(tester.getRect(title).bottom),
+          );
+          expect(tester.takeException(), isNull);
+          await capture(tester, 'rating-$language-${width.toInt()}');
+        },
+      );
+    }
   }
   testWidgets(
     'package selection updates total and hands off without confirming',

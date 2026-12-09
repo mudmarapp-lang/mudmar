@@ -1,4 +1,6 @@
 import 'package:mudmar_app/core/location/location_service.dart';
+import 'package:mudmar_app/core/location/location_cache.dart';
+import 'package:mudmar_app/core/location/address_service.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +24,18 @@ class RefreshRepository extends DemoVenueRepository {
       pending?.future ?? super.search(query);
 }
 
+class RefreshGps implements LocationService {
+  int calls = 0;
+  @override
+  Future<GeoPoint> current() async {
+    calls++;
+    throw const LocationFailure(LocationProblem.unavailable);
+  }
+
+  @override
+  Future<bool> openSettings({required bool app}) async => true;
+}
+
 void main() {
   Future<ProviderContainer> launch(
     WidgetTester tester,
@@ -37,9 +51,15 @@ void main() {
     addTearDown(
       tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
     );
+    final cache = LocationCache();
+    await cache.save(
+      const ResolvedLocation(GeoPoint(24.8, 46.6), AreaAddress(city: 'الرياض')),
+    );
     final container = ProviderContainer(
       overrides: [
         venueRepositoryProvider.overrideWithValue(repo),
+        locationCacheProvider.overrideWithValue(cache),
+        locationServiceProvider.overrideWithValue(RefreshGps()),
         locationPointProvider.overrideWithValue(const GeoPoint(24.8, 46.6)),
       ],
     );
@@ -60,12 +80,15 @@ void main() {
         final repo = RefreshRepository();
         final container = await launch(tester, repo, path);
         final query = container.read(queryProvider);
+        final gps = container.read(locationServiceProvider) as RefreshGps;
+        expect(gps.calls, 0);
         repo.pending = Completer<List<Venue>>();
         await tester.drag(find.byType(CatalogRefresh), const Offset(0, 400));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump();
         expect(repo.clears, 1);
+        expect(gps.calls, 1);
         expect(find.byType(Shimmer), findsOneWidget);
         repo.pending!.complete(DemoVenueRepository.venues);
         await tester.pumpAndSettle();

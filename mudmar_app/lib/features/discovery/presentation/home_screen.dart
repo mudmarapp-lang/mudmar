@@ -47,10 +47,10 @@ class HomeScreen extends ConsumerWidget {
           data: (items) => ListView(
             key: const PageStorageKey('discovery-list'),
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
             children: [
-              SizedBox(
-                height: 96,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
