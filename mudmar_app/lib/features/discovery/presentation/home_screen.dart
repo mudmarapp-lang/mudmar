@@ -133,6 +133,7 @@ class HomeScreen extends ConsumerWidget {
               SizedBox(
                 height: 52,
                 child: ListView.separated(
+                  key: const PageStorageKey('home-categories'),
                   scrollDirection: Axis.horizontal,
                   itemCount: categories.length,
                   separatorBuilder: (_, index) => const SizedBox(width: 10),
@@ -203,6 +204,7 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               if (items.items.isNotEmpty)
                 _VenueSection(
+                  scrollId: 'home-recommended',
                   title: context.l10n.placesWorthTrying,
                   feed: items,
                   onLoadMore: ref.read(discoveryFeedProvider.notifier).loadMore,
@@ -239,11 +241,13 @@ class HomeScreen extends ConsumerWidget {
 
 class _VenueSection extends StatelessWidget {
   const _VenueSection({
+    required this.scrollId,
     required this.title,
     required this.feed,
     required this.onLoadMore,
     required this.onAll,
   });
+  final String scrollId;
   final String title;
   final VenueFeed feed;
   final Future<void> Function() onLoadMore;
@@ -285,6 +289,7 @@ class _VenueSection extends StatelessWidget {
             return false;
           },
           child: ListView.separated(
+            key: PageStorageKey(scrollId),
             scrollDirection: Axis.horizontal,
             itemCount: feed.items.length + (feed.nextPage == null ? 0 : 1),
             separatorBuilder: (_, index) => const SizedBox(width: 12),
@@ -327,6 +332,7 @@ class _MostVisitedSection extends ConsumerWidget {
         data: (items) => items.items.isEmpty
             ? const SizedBox.shrink()
             : _VenueSection(
+                scrollId: 'home-most-visited',
                 title: context.l10n.mostVisitedOnMudmar,
                 feed: items,
                 onLoadMore: ref.read(mostVisitedFeedProvider.notifier).loadMore,
@@ -541,6 +547,7 @@ class _NearbySection extends ConsumerWidget {
                   onTap: openNearby,
                 )
               : _VenueSection(
+                  scrollId: 'home-nearby',
                   title: context.l10n.placesNearYou,
                   feed: items,
                   onLoadMore: ref

@@ -1,3 +1,4 @@
+import 'package:mudmar_app/features/discovery/presentation/pagination_controller.dart';
 import 'package:mudmar_app/core/location/location_service.dart';
 import 'package:mudmar_app/core/location/location_cache.dart';
 import 'package:mudmar_app/core/location/address_service.dart';
@@ -72,6 +73,41 @@ void main() {
     await tester.pumpAndSettle();
     return container;
   }
+
+  testWidgets('home rows restore their own offsets after the feed reloads', (
+    tester,
+  ) async {
+    final repo = RefreshRepository();
+    final container = await launch(tester, repo, '/');
+    final horizontalLists = find.byWidgetPredicate(
+      (widget) =>
+          widget is ListView && widget.scrollDirection == Axis.horizontal,
+    );
+    ScrollPosition position(Finder list) => tester
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+
+    position(horizontalLists.first).jumpTo(90);
+    await tester.pumpAndSettle();
+    final vertical = find.byKey(const PageStorageKey('discovery-list'));
+    position(vertical).jumpTo(250);
+    await tester.pumpAndSettle();
+
+    repo.pending = Completer<List<Venue>>();
+    container.invalidate(discoveryFeedProvider);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(Shimmer), findsOneWidget);
+    repo.pending!.complete(DemoVenueRepository.venues);
+    await tester.pumpAndSettle();
+
+    expect(position(horizontalLists.first).pixels, closeTo(90, 0.1));
+    expect(position(horizontalLists.at(1)).pixels, 0);
+    expect(position(vertical).pixels, closeTo(250, 0.1));
+    expect(tester.takeException(), isNull);
+  });
 
   for (final path in ['/', '/search', '/nearby']) {
     testWidgets(
