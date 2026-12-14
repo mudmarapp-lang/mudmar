@@ -1,7 +1,9 @@
 <?php
 
 use App\Jobs\ExpireReservationHolds;
+use App\Jobs\SyncWalletPass;
 use App\Models\User;
+use App\Models\WalletPass;
 use App\Services\BookingService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -42,3 +44,13 @@ Artisan::command('mudmar:check-redis', function () {
     $job->delete();
     $this->info('Redis cache and queue round trips passed; probe job was removed without execution.');
 });
+
+Artisan::command('mudmar:sync-wallets', function () {
+    WalletPass::query()->select('id')->chunkById(100, function ($passes) {
+        foreach ($passes as $pass) {
+            SyncWalletPass::dispatch($pass->id);
+        }
+    });
+    $this->info('Wallet reconciliation queued.');
+});
+Schedule::command('mudmar:sync-wallets')->everyFiveMinutes()->withoutOverlapping()->onOneServer();

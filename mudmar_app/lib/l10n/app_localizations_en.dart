@@ -2229,4 +2229,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get enterAValidMobileNumber =>
       'Enter a valid mobile number (05xxxxxxxx or 5xxxxxxxx)';
+
+  @override
+  String get addToAppleWallet => 'Add to Apple Wallet';
+
+  @override
+  String get addToGoogleWallet => 'Add to Google Wallet';
+
+  @override
+  String get walletAdding => 'Adding to wallet…';
+
+  @override
+  String get walletAddFailed => 'Unable to add to wallet. Please try again.';
+
+  @override
+  String get walletRetry => 'Check wallet availability again';
 }

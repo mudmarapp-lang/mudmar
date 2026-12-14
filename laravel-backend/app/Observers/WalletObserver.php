@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Observers;
+
+use App\Jobs\SyncWalletPass;
+use App\Models\AccessPass;
+use App\Models\Booking;
+use App\Models\CustomerPackage;
+use App\Models\Place;
+use App\Models\Resource;
+use App\Models\SlotBooking;
+use App\Models\WalletPass;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+
+class WalletObserver
+{
+    public function saved(Model $model): void
+    {
+        if (! $model->wasChanged(['status', 'cancelled_at', 'activated_at', 'expires_at', 'remaining_sessions', 'starts_at', 'ends_at', 'resource_id', 'name', 'address', 'latitude', 'longitude', 'revoked_at', 'valid_from', 'valid_until'])) {
+            return;
+        }
+        DB::afterCommit(function () use ($model) {
+            try {
+                $query = WalletPass::query();
+                if ($model instanceof Booking) {
+                    $query->where('booking_id', $model->id);
+                } elseif ($model instanceof CustomerPackage) {
+                    $query->where('booking_id', $model->packageBooking?->booking_id);
+                } elseif ($model instanceof SlotBooking) {
+                    $query->where('booking_id', $model->booking_id);
+                } elseif ($model instanceof AccessPass) {
+                    $query->where('booking_id', $model->booking_id ?? $model->customerPackage?->packageBooking?->booking_id);
+                } elseif ($model instanceof Place) {
+                    $query->whereHas('booking', fn ($q) => $q->where('place_id', $model->id));
+                } elseif ($model instanceof Resource) {
+                    $query->whereHas('booking.slotBooking', fn ($q) => $q->where('resource_id', $model->id));
+                } else {
+                    return;
+                }
+                $query->select('id')->chunkById(100, function ($passes) {
+                    foreach ($passes as $pass) {
+                        SyncWalletPass::dispatch($pass->id);
+                    }
+                });
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        });
+    }
+}

@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\AiAssistantController;
+use App\Http\Controllers\Api\AppleWalletController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\PlaceController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\WalletController;
 use App\Http\Middleware\EnsureActiveUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -39,10 +41,23 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('bookings/{booking}/review', [ReviewController::class, 'store']);
         Route::post('reviews/{review}/reports', [ReviewController::class, 'report']);
         Route::get('bookings', [BookingController::class, 'index']);
+        Route::get('bookings/{booking}/wallet', [WalletController::class, 'show']);
+        Route::post('bookings/{booking}/wallet', [WalletController::class, 'store'])->middleware('throttle:10,1');
         Route::get('bookings/{booking}/access', [BookingController::class, 'access']);
         Route::get('bookings/{booking}', [BookingController::class, 'show']);
         Route::post('bookings', [BookingController::class, 'store']);
         Route::post('bookings/{booking}/confirm', [BookingController::class, 'confirm']);
         Route::post('bookings/{booking}/cancel', [BookingController::class, 'cancel']);
     });
+});
+
+Route::get('wallet/apple/download/{serial}', [WalletController::class, 'download'])
+    ->whereUuid('serial')->middleware(['signed', 'throttle:30,1'])->name('wallet.apple.download');
+Route::prefix('wallet/apple/v1')->middleware('throttle:120,1')->group(function () {
+    $controller = AppleWalletController::class;
+    Route::post('devices/{device}/registrations/{type}/{serial}', [$controller, 'register'])->where('device', '[A-Za-z0-9-]{1,128}')->whereUuid('serial');
+    Route::delete('devices/{device}/registrations/{type}/{serial}', [$controller, 'unregister'])->where('device', '[A-Za-z0-9-]{1,128}')->whereUuid('serial');
+    Route::get('devices/{device}/registrations/{type}', [$controller, 'updates'])->where('device', '[A-Za-z0-9-]{1,128}');
+    Route::get('passes/{type}/{serial}', [$controller, 'pass'])->whereUuid('serial');
+    Route::post('log', [$controller, 'log']);
 });

@@ -12,6 +12,7 @@ import '../profile/profile_screens.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
 import '../discovery/presentation/widgets/place_widgets.dart';
 import 'membership.dart';
+import 'wallet_action.dart';
 import 'membership_widgets.dart';
 
 final membershipProvider = FutureProvider.autoDispose
@@ -708,6 +709,10 @@ class _Details extends ConsumerWidget {
             context.l10n.contactTheVenueToUnderstandWhyYour,
             soft: false,
           ),
+        if (b.isSlot && b.json['status'] == 'confirmed' && !b.expired) ...[
+          _BookingQr(bookingId: b.id),
+          WalletAction(bookingId: b.id),
+        ],
         if (b.active)
           MembershipAction(
             context.l10n.viewEntryPass,
@@ -870,6 +875,7 @@ class _Access extends ConsumerWidget {
             ),
           ),
         ),
+        WalletAction(bookingId: b.id),
         Row(
           spacing: 10,
           children: [
@@ -926,4 +932,49 @@ class _Access extends ConsumerWidget {
       ],
     );
   }
+}
+
+class _BookingQr extends ConsumerWidget {
+  const _BookingQr({required this.bookingId});
+  final String bookingId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => MembershipBox(
+    padding: 24,
+    child: ref
+        .watch(accessProvider(bookingId))
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Column(
+            children: [
+              Text(context.l10n.unableToDisplayEntryCode),
+              TextButton(
+                onPressed: () => ref.invalidate(accessProvider(bookingId)),
+                child: Text(context.l10n.tryAgain),
+              ),
+            ],
+          ),
+          data: (data) => Column(
+            children: [
+              DetailText(context.l10n.entryCode, color: AppColors.muted),
+              QrImageView(
+                data: '${data['code']}',
+                size: 200,
+                padding: const EdgeInsets.all(24),
+                backgroundColor: Colors.white,
+                semanticsLabel: context.l10n.entryCode,
+              ),
+              SelectableText(
+                '${data['code']}',
+                textDirection: TextDirection.ltr,
+              ),
+              DetailText(
+                context.l10n.showThisCodeAtReception,
+                size: 12,
+                color: AppColors.muted,
+              ),
+            ],
+          ),
+        ),
+  );
 }

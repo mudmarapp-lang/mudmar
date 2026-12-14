@@ -1134,5 +1134,10 @@
   "checkYourPhone": "Verify your mobile number",
   "verifyPhone": "Verify and sign in",
   "editMobileNumber": "Edit mobile number",
-  "enterAValidMobileNumber": "Enter a valid mobile number (05xxxxxxxx or 5xxxxxxxx)"
+  "enterAValidMobileNumber": "Enter a valid mobile number (05xxxxxxxx or 5xxxxxxxx)",
+  "addToAppleWallet": "Add to Apple Wallet",
+  "addToGoogleWallet": "Add to Google Wallet",
+  "walletAdding": "Adding to wallet…",
+  "walletAddFailed": "Unable to add to wallet. Please try again.",
+  "walletRetry": "Check wallet availability again"
 }

@@ -1134,5 +1134,10 @@
   "checkYourPhone": "تحقّق من رقم جوالك",
   "verifyPhone": "تأكيد وتسجيل الدخول",
   "editMobileNumber": "تعديل رقم الجوال",
-  "enterAValidMobileNumber": "أدخل رقم جوال صحيح (05xxxxxxxx أو 5xxxxxxxx)"
+  "enterAValidMobileNumber": "أدخل رقم جوال صحيح (05xxxxxxxx أو 5xxxxxxxx)",
+  "addToAppleWallet": "إضافة إلى محفظة Apple",
+  "addToGoogleWallet": "الإضافة إلى محفظة Google",
+  "walletAdding": "جارٍ الإضافة إلى المحفظة…",
+  "walletAddFailed": "تعذرت الإضافة إلى المحفظة. حاول مرة أخرى.",
+  "walletRetry": "إعادة التحقق من توفر المحفظة"
 }

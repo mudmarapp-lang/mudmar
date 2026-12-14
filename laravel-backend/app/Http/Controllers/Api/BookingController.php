@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Services\BookingAccessService;
 use App\Services\BookingService;
 use Illuminate\Http\Request;
 
@@ -52,16 +53,7 @@ class BookingController extends Controller
     {
         abort_unless($booking->user_id === $request->user()->id, 403);
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($booking) {
-            $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
-            $membership = $booking->packageBooking?->customerPackage()->lockForUpdate()->first();
-            abort_unless($booking->status === 'confirmed' && $membership && $membership->status === 'active' && $membership->activated_at->lessThanOrEqualTo(now()) && $membership->expires_at->isFuture() && ($membership->remaining_sessions === null || $membership->remaining_sessions > 0), 422, 'Membership is not active.');
-            $code = 'MD-'.strtoupper(substr(hash_hmac('sha256', 'membership:'.$membership->id, config('app.key')), 0, 12));
-            $pass = $membership->accessPasses()->firstOrCreate(['token_hash' => hash('sha256', $code)], ['valid_from' => $membership->activated_at, 'valid_until' => $membership->expires_at]);
-            abort_if($pass->revoked_at || $pass->valid_from->isFuture() || ! $pass->valid_until->isFuture(), 422, 'Access pass is not valid.');
-
-            return ['code' => $code, 'valid_from' => $pass->valid_from, 'valid_until' => $pass->valid_until];
-        });
+        return app(BookingAccessService::class)->issue($booking);
     }
 
     public function cancel(Request $request, Booking $booking, BookingService $service)

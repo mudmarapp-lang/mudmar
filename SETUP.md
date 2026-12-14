@@ -298,6 +298,23 @@ Open `http://localhost:8080/admin`; use `http://localhost:8080/api/v1` for the A
 
 The current Compose file persists Redis data but defines no shared upload volume between PHP and Nginx. Configure shared or object storage and serving of uploads before relying on containerized media uploads. For deployment, also configure production signing, mail delivery, secrets, backups, worker restarts, and a production scheduler.
 
+## Wallet passes
+
+Wallet issuance is disabled by default. The customer app uses Apple's native Add to Wallet control on iOS and Google's official localized SVG button on Android. Pass content uses Arabic labels and Riyadh time. Active package subscriptions and confirmed, unexpired appointments are eligible; pending requests cannot be added.
+
+The backend needs `openssl`, `zip`, and `gd` PHP extensions (already present in the Dockerfile). Configure the settings in `laravel-backend/config/wallet.php` and `.env.example`:
+
+- Apple: a Pass Type ID, Team ID, the matching PEM signing certificate and private key, its password if applicable, and the Apple WWDR intermediate certificate in PEM format.
+- Google: a Wallet issuer ID, an authorized service-account JSON file, Wallet API access and publishing approval, and a publicly accessible HTTPS logo URL. Demo accounts can issue only to configured testers.
+
+Keep credential files outside the checkout and mount them read-only at private paths such as `/run/secrets/wallet/`. Set the matching environment paths for the app and worker; never package credentials in Flutter. Enable each provider only after configuring and testing it. `APP_URL` must be the public HTTPS API origin so signed download URLs and Apple's update callbacks are reachable.
+
+Run the database migration before serving the updated app. Keep the queue worker and scheduler running. Booking, subscription, access revocation, resource and place edits enqueue synchronization after commit. `php artisan mudmar:sync-wallets` queues reconciliation manually; the scheduler runs it every five minutes to handle time-based expiry and missed model events. Direct SQL/bulk updates are recovered by reconciliation. Failed provider jobs use bounded retries and appear in Laravel's failed-job monitoring.
+
+Apple passes register devices at `/api/wallet/apple/v1`; allow public HTTPS access to these protocol endpoints. They use pass-specific authentication, not a customer's login token. Google updates the existing pass object. Device connectivity and provider delivery govern when updated details appear; online entry validation always checks current booking state, dates and revocation. Check-in creation also rejects invalid access passes.
+
+Use real devices to validate adding passes, QR scanning, status changes with Mudmar closed, rescheduling, expiry, removal/re-adding, and offline recovery. An unsigned simulator build validates native compilation but cannot prove live Wallet issuance or APNs delivery. Before production configuration changes, follow the project's Termius connection and private backup instructions, recreate affected containers, refresh configuration cache and restart workers.
+
 ## Troubleshooting
 
 | Symptom | Check |

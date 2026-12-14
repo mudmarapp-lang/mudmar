@@ -3925,6 +3925,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أدخل رقم جوال صحيح (05xxxxxxxx أو 5xxxxxxxx)'**
   String get enterAValidMobileNumber;
+
+  /// No description provided for @addToAppleWallet.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة إلى محفظة Apple'**
+  String get addToAppleWallet;
+
+  /// No description provided for @addToGoogleWallet.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإضافة إلى محفظة Google'**
+  String get addToGoogleWallet;
+
+  /// No description provided for @walletAdding.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الإضافة إلى المحفظة…'**
+  String get walletAdding;
+
+  /// No description provided for @walletAddFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذرت الإضافة إلى المحفظة. حاول مرة أخرى.'**
+  String get walletAddFailed;
+
+  /// No description provided for @walletRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة التحقق من توفر المحفظة'**
+  String get walletRetry;
 }
 
 class _AppLocalizationsDelegate

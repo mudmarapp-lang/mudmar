@@ -2216,4 +2216,19 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get enterAValidMobileNumber =>
       'أدخل رقم جوال صحيح (05xxxxxxxx أو 5xxxxxxxx)';
+
+  @override
+  String get addToAppleWallet => 'إضافة إلى محفظة Apple';
+
+  @override
+  String get addToGoogleWallet => 'الإضافة إلى محفظة Google';
+
+  @override
+  String get walletAdding => 'جارٍ الإضافة إلى المحفظة…';
+
+  @override
+  String get walletAddFailed => 'تعذرت الإضافة إلى المحفظة. حاول مرة أخرى.';
+
+  @override
+  String get walletRetry => 'إعادة التحقق من توفر المحفظة';
 }
