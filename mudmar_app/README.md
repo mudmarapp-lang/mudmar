@@ -153,3 +153,21 @@ flutter build ios --dart-define=API_BASE_URL=https://your-api-host/api/v1
 ```
 
 Browser use requires backend CORS for the web origin and compatible HTTPS configuration. Verify native integrations separately for each target. Android release builds use the upload key configured in `android/key.properties`. Keep that file and `android/upload-keystore.jks` private and backed up; both are excluded from Git. The application ID is `com.mudmar.app`. Build the Play bundle with `flutter build appbundle --release --dart-define=API_BASE_URL=https://api.mudmar.com/api/v1`; the output is `build/app/outputs/bundle/release/app-release.aab`. Store configuration, final launcher artwork, and production Maps restrictions remain release work.
+
+## Manual signed APK builds
+
+In GitHub, open **Actions → Build release APK → Run workflow** and select the branch to build. Optionally enter a version name (for example, `0.1.1`) and Android version code. The defaults are the version name from `pubspec.yaml` and the workflow run number. Use a version code greater than the last distributed release when upgrading installed copies.
+
+The workflow runs Flutter tests, builds a universal signed release APK, verifies its signature, and uploads the APK and SHA-256 checksum under the run's **Artifacts** section for 30 days. It does not publish to Google Play or create a public GitHub Release.
+
+Repository **Settings → Secrets and variables → Actions** must contain:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `ANDROID_KEYSTORE_BASE64` | Base64 encoding of the existing private upload keystore. |
+| Secret | `ANDROID_KEY_PROPERTIES` | The existing private `key.properties` contents (store password, key password, alias, and file path). The workflow normalizes the file path on the runner. |
+| Secret | `ANDROID_MAPS_API_KEY` | Android Maps/Places API key, restricted for `com.mudmar.app` and the release signing certificate. |
+| Variable | `API_BASE_URL` | `https://api.mudmar.com/api/v1` |
+| Variable | `FLUTTER_VERSION` | `3.44.0` (the tested Flutter/Dart toolchain) |
+
+Keep the original signing key backed up privately. It is needed to build updates compatible with existing APK installations. Neither the key nor `key.properties` is tracked in Git; the workflow restores them only after tests and removes them before uploading APK artifacts. Apple/Google Wallet provider credentials remain exclusively on the backend.

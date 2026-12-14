@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mudmar_app/app/app.dart';
 import 'package:mudmar_app/core/location/address_service.dart';
 import 'package:mudmar_app/core/location/location_service.dart';
+import 'package:mudmar_app/core/location/location_cache.dart';
 import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
 import '../../support/demo_venue_repository.dart';
 import 'package:mudmar_app/l10n/localization.dart';
@@ -36,7 +37,11 @@ class StartupAddress implements AddressService {
 }
 
 void main() {
-  Future<ProviderContainer> launch(WidgetTester tester, StartupGps gps) async {
+  Future<ProviderContainer> launch(
+    WidgetTester tester,
+    StartupGps gps, {
+    LocationCache? cache,
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -44,6 +49,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         locationServiceProvider.overrideWithValue(gps),
+        locationCacheProvider.overrideWithValue(cache ?? LocationCache()),
         addressServiceProvider.overrideWithValue(StartupAddress()),
         venueRepositoryProvider.overrideWithValue(DemoVenueRepository()),
       ],
@@ -74,14 +80,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       container.read(routerProvider).pop();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(gps.calls, 3);
+      expect(gps.calls, 1);
     },
   );
 
-  testWidgets('resuming the app refreshes GPS', (tester) async {
+  testWidgets('resuming the app refreshes GPS after the cached fix expires', (
+    tester,
+  ) async {
     final gps = StartupGps();
-    await launch(tester, gps);
+    var clock = DateTime(2026, 12, 15, 12);
+    await launch(tester, gps, cache: LocationCache(now: () => clock));
     final before = gps.calls;
+    clock = clock.add(LocationCache.maxAge);
     for (final state in [
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,
