@@ -1,6 +1,8 @@
 # Mudmar Laravel backend
 
-Laravel 13, PostgreSQL, Redis, and Filament 5. This is the new backend for the shared sports-place design. It lives alongside the existing Node application; no existing application has been replaced or connected automatically.
+The current Mudmar API, Filament administration panel, and public landing page. Built with Laravel 13, PostgreSQL, Redis, Filament 5, and Laravel Sanctum, this backend serves the Flutter customer app in [`../mudmar_app`](../mudmar_app). The previous Express/MongoDB backend is archived under `OldApp/`.
+
+See the [root setup guide](../SETUP.md) for database creation, environment configuration, Flutter device networking, and troubleshooting.
 
 ## Domain conventions
 
@@ -13,7 +15,9 @@ Laravel 13, PostgreSQL, Redis, and Filament 5. This is the new backend for the s
 
 ## Local setup
 
-Requirements: PHP 8.4+, Composer, PostgreSQL 16+ with permission to create `btree_gist`, and Redis. The runtime uses the Predis client; the PHP Redis extension is optional.
+Requirements: PHP 8.4.1+, Composer 2, PostgreSQL 16+ with permission to create `btree_gist`, and Redis. The runtime uses the Predis client; the PHP Redis extension is optional.
+
+Run commands in this document from `laravel-backend/`. Copy `.env.example` only on first setup.
 
 ```sh
 composer install
@@ -26,12 +30,13 @@ The host connection defaults to PostgreSQL `127.0.0.1:5433`. Set the database na
 ```sh
 php artisan migrate
 php artisan db:seed
+php artisan storage:link
 php artisan mudmar:create-admin admin@example.com --name="Administrator"
 php artisan filament:assets
 php artisan serve
 ```
 
-Visit `/admin`. The admin command prompts for a password; no default password or administrator is seeded. The default seeder creates categories and amenities only. For the Figma-based sample catalog (15 places across all six categories, 17 packages, 6 bookable resources, and example bookings):
+The server defaults to `http://127.0.0.1:8000`; visit `/admin` for administration, `/` for the landing page, and `/up` for health. The admin command prompts for a password of at least 12 characters. The default seeder creates categories and amenities only, without a login-ready administrator. For the Figma-based sample catalog with venues, packages, resources, and example bookings:
 
 ```sh
 php artisan db:seed --class=DemoSeeder
@@ -58,17 +63,41 @@ Prefix: `/api/v1`. Customer authentication uses Sanctum bearer tokens. Login/reg
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| POST | `/register`, `/login` | Create account / obtain bearer token |
-| GET | `/categories` | Active categories |
-| GET | `/places` | Published places; `category_id`, `search`, `booking_type` filters |
-| GET | `/places/{id}` | Shared details: gallery, amenities, hours, active packages/resources, published reviews |
-| GET | `/resources/{id}/availability?date=2026-12-09&duration_minutes=60` | Local-time slots with integer `price_riyal` |
-| GET | `/me` | Current customer |
-| POST | `/logout` | Revoke current token |
-| GET | `/bookings`, `/bookings/{id}` | Customer's own bookings |
-| POST | `/bookings` | Create slot hold or pending package purchase |
-| POST | `/bookings/{id}/confirm` | Confirm using **pay on arrival** |
-| POST | `/bookings/{id}/cancel` | Cancel subject to snapshotted policy |
+| POST | `/register`, `/login` | Register or sign in; may return a verification challenge |
+| POST | `/verify-email`, `/resend-verification` | Complete or resend email verification |
+| GET | `/categories`, `/amenities` | Paginated catalog taxonomy |
+| GET | `/places` | Paginated published places with server-side filters and sorting |
+| GET | `/places/{id}` | Details with bounded previews of related records |
+| GET | `/places/{id}/{collection}` | Paginated packages, images, resources, reviews, or branches |
+| GET | `/places/{id}/reviews` | Published reviews and rating summary |
+| POST | `/places/{id}/visits` | Record a place visit for visit ranking |
+| GET | `/resources/{id}/availability?date=YYYY-MM-DD&duration_minutes=60` | Paginated local-time slots with integer `price_riyal` |
+| GET | `/me`, `/profile` | Current customer; profile includes favorite/booking counts |
+| PATCH | `/profile` | Update name and Saudi mobile number |
+| PUT | `/profile/preferences`, `/profile/password` | Save notification preferences or change password |
+| GET, PUT, DELETE | `/favorites/{place}` | Read, add, or remove a favorite |
+| GET | `/places/{id}/review-bookings` | Customer's completed bookings eligible for review |
+| POST | `/bookings/{id}/review`, `/reviews/{id}/reports` | Submit a review or report a published review |
+| GET | `/bookings`, `/bookings/{id}` | Customer's own bookings and package memberships |
+| POST | `/bookings` | Create a slot hold or pending package purchase |
+| POST | `/bookings/{id}/confirm`, `/bookings/{id}/cancel` | Confirm pay on arrival or cancel under snapshotted policy |
+| GET | `/bookings/{id}/access` | Access code for an active package membership |
+| POST | `/ai/assistant` | Authenticated AI discovery conversation |
+| POST | `/logout` | Revoke the current token |
+
+Routes from `/me` onward in this table require an active authenticated customer. Send `Accept: application/json`, `Accept-Language: ar` or `en`, and `Authorization: Bearer <token>` on protected requests. Changing a password revokes all customer tokens.
+
+Registration returns a verification challenge. Login returns a session for verified customers or a challenge otherwise. Complete challenges with `/verify-email`; the local environment uses code `111111` without sending email. Outside `APP_ENV=local`, configure mail delivery; `MAIL_MAILER=log` logs messages instead of delivering them.
+
+### Catalog pagination and filtering
+
+Collection endpoints validate `page >= 1` and bounded `per_page`, returning pagination metadata. Places default to 10 items with a maximum of 50; categories and amenities default to and allow up to 100. Preserve query parameters on later pages.
+
+`GET /places` supports category, text search, booking type, amenities, section (`men`, `women`, `both`), stored minimum rating, whole-riyal price bounds, package duration, open-now/24-hour status, recommended status, favorites-only, and coordinate/radius filters. Sorting supports `distance`, `rating`, `price`, and `visits`, with an ID tie-breaker. Favorites-only requires an active customer token.
+
+Apply filters and deterministic sorting before pagination. Customer catalog lists load later pages on scroll. Place rating totals are stored and updated when reviews change; catalog requests do not aggregate reviews per place. The dedicated reviews endpoint also provides a rating distribution.
+
+### Booking requests
 
 Example slot request (prices always come from the server):
 
@@ -92,6 +121,8 @@ Package request:
 }
 ```
 
+Package requests may also select `confirmation_method` as `pay_on_arrival` or `whatsapp`; WhatsApp records the chosen contact flow and does not send a backend provider message.
+
 Confirmation creates an unpaid pay-on-arrival payment record. **It does not simulate a charge or mark a payment paid.** Package confirmation activates one customer entitlement and preserves the originally purchased terms. An activated package does not reserve any court automatically.
 
 ## Schema and integrity
@@ -111,10 +142,9 @@ See [SCHEMA.md](SCHEMA.md) for the table relationships.
 Tests require a **dedicated disposable PostgreSQL database**, because they rebuild its tables. Configure `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_DATABASE` in the test environment. The checked-in `phpunit.xml` forces `mudmar_test`; copy `.env.testing.example` to `.env.testing` and configure its separate connection for your machine. Cache/session/queue are isolated array/sync stores in tests; PostgreSQL constraints are tested on PostgreSQL, not emulated in SQLite.
 
 ```sh
-vendor/bin/phpunit
+php artisan config:clear
+composer test
 vendor/bin/pint --test
-php artisan config:cache
-php artisan route:cache
 ```
 
 ## Containers and deployment
@@ -128,11 +158,21 @@ docker compose exec app php artisan db:seed --force
 docker compose exec app php artisan mudmar:create-admin admin@example.com
 ```
 
-Open `http://localhost:8080/admin`. PHP-FPM and Redis are not exposed on host ports. For public hosting configure HTTPS/trusted proxies, an S3-compatible upload disk, email delivery, encrypted backups with restore testing, monitoring, and secret management. Restart workers on deploy. Never run migrations automatically in every web replica.
+Open `http://localhost:8080/admin`; the API is under `/api/v1`. Compose runs in production mode and does not include PostgreSQL or the Flutter app. The current file persists Redis but has no shared upload volume between PHP and Nginx; configure shared or object storage before relying on uploaded media. PHP-FPM and Redis are not exposed on host ports. For public hosting configure HTTPS/trusted proxies, an S3-compatible upload disk, email delivery, encrypted backups with restore testing, monitoring, and secret management. Restart workers on deploy. Never run migrations automatically in every web replica.
 
-## Integration boundaries
+## Customer workflows and integration boundaries
 
-This implementation provides the schema, Eloquent relationships, Filament admin resources, catalog/auth API, and the pay-on-arrival booking lifecycle. The following have storage models but require their own application workflows before use: payment gateway/webhook signature verification and refunds, session-credit redemption, check-in/pass issuance, review submission/moderation, and customer favorites. No external payment, SMS, WhatsApp, or email provider is called. Flutter is not switched to this API yet.
+The Flutter app uses this backend for discovery, favorites, profiles, verification, reviews, bookings, and memberships. Reviews require an owned completed booking, permit one review per booking, and enter moderation as `pending`. Published reviews and replies are readable through the API; review reports are stored for moderation.
+
+Active confirmed package memberships can receive an access code through `/bookings/{id}/access`. That code is displayed by the client as a QR code; a complete venue scanning/check-in and session-credit redemption workflow is not implemented. Notification preferences are stored, without a push delivery integration.
+
+There is no live payment gateway, payment webhook verification, or automated refund integration. Pay-on-arrival confirmation leaves payment unpaid. WhatsApp contact is launched by the client rather than sent by the server. Non-local verification uses Laravel mail and needs a configured transport.
+
+### AI assistant
+
+The authenticated, rate-limited `/ai/assistant` endpoint uses Laravel AI with OpenRouter. Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in the server environment, choosing a model supporting structured output. No provider key belongs in Flutter. The endpoint validates conversation context and structured filter/action output; the customer app uses these results for catalog discovery. Missing configuration or a provider failure returns an unavailable response.
+
+After environment changes, run `php artisan config:clear` and restart long-running processes. For Laravel web assets, run `npm install --ignore-scripts` and `npm run build`, or `npm run dev` during development; Node is an asset build tool, not the API runtime.
 
 ## Arabic and Figma test catalog
 

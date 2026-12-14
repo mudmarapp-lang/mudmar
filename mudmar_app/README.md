@@ -1,86 +1,155 @@
 # Mudmar customer app
 
-Fresh Flutter application, separate from `growth_world_app`. Implements Figma sections **01 — الاكتشاف والبحث · 01–08** and **02 — الخريطة والتصفية · 09–15**.
+The current Flutter customer app for Mudmar, connected to the Laravel API in [`../laravel-backend`](../laravel-backend). The previous Flutter application is archived under `OldApp/`.
 
-Design: https://www.figma.com/design/wJ4KBeALN4oejeI5DDuM0d/?node-id=85-3106
+The app includes sports venue discovery, map search, place details, comparison, authentication, favorites, reviews, profile settings, package memberships, court booking, and an AI discovery assistant. It supports Arabic and English, including Arabic RTL layouts.
 
-## Run
+See the [root setup guide](../SETUP.md) for backend installation and complete environment instructions, and the [Figma customer experience](https://www.figma.com/design/wJ4KBeALN4oejeI5DDuM0d/?node-id=85-3106) for the design reference.
 
-Requires Flutter stable with Dart 3.12 or later.
+## Run locally
+
+Use Flutter with Dart 3.12+ (`pubspec.yaml` requires `^3.12.0`). From the repository root:
 
 ```sh
 cd mudmar_app
 flutter pub get
-flutter run
-# Or: flutter run -d chrome
+flutter devices
 ```
 
-## Implemented screens
+Start Laravel separately on port 8000. `API_BASE_URL` is a compile-time setting, including the `/api/v1` suffix; its default is `http://127.0.0.1:8000/api/v1`.
 
-| Route | Design node | Screen |
-| --- | --- | --- |
-| `/` | 4:2 | Discovery home, RTL category strip and venue carousels |
-| `/search` | 4:43 | Search, filters, results and progressive display |
-| `/map` | 4:131, 15:1275 | Live Google map, Saudi Google Places search and all places within 7 km |
-| `/location-permission` | 6:475 | Location explanation, permission and settings recovery |
-| `/filters` | 4:84 | Full-page alternative to the map filter sheet |
-| `/nearby` | 7:837 | Nearby venues, radius and open-now controls |
-| `/categories` | 7:903 | Browse categories |
-| `/sort` | 6:491 | Apply or discard a sort choice |
-| `/search?state=empty` | 6:432 | Empty-state preview |
-| `/search?state=loading` | 6:573 | Loading-state preview |
-| `/search?state=error` | 6:454 | Error-state preview with retry |
+For an Android emulator:
 
-Search also renders loading, empty and failure states from its repository results. Preview routes make the Figma states directly reviewable.
+```sh
+flutter run -d <device-id> --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
 
-## Structure and conventions
+For a USB Android device:
 
-- `lib/app`: application configuration, Arabic locale and GoRouter routes.
-- `lib/core/design`: semantic Figma color tokens, typography, theme and SVG loader.
-- `lib/features/discovery/domain`: immutable venue/query models and repository interface.
-- `lib/features/discovery/data`: HTTP repository for Laravel `/api/v1`; the provider owns and disposes its client. Test fixtures exist only in `test/support`.
-- `lib/features/discovery/presentation`: Riverpod Notifier controllers, asynchronous result providers, screens and shared widgets.
-- `API_BASE_URL` is configured with `--dart-define`; local default is `http://127.0.0.1:8000/api/v1`. No credentials are embedded.
-- Prices are integer Saudi riyals. Arabic numerals and RTL layouts are explicit.
-- Platform safe areas and scrollable layouts replace Figma's simulated status bar, home indicator and fixed screen heights.
-- Interactive controls expose Arabic labels/tooltips. Search input is debounced and resources are disposed with their owner.
+```sh
+adb reverse tcp:8000 tcp:8000
+flutter run -d <device-id> --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+```
 
-## Current boundaries
+Restore port forwarding after reconnecting USB. An iOS simulator can use the default loopback URL. Physical devices over LAN need a reachable host address, Laravel bound to `0.0.0.0`, and appropriate transport permissions or HTTPS. Restart with the new Dart define when changing API environments.
 
-Categories, venue names, cover images, package prices, amenities and opening hours now come from the local Laravel API. That database currently contains seeded sample records; the client no longer falls back to bundled demo venues. API errors render retry states.
+Android debug builds allow HTTP only for `localhost`, `127.0.0.1`, and `10.0.2.2`. Release builds retain platform HTTPS defaults. Relative image paths from the API resolve against its origin's `/storage/` directory.
 
-The list endpoint returns complete card data in bounded pages. The app requests one page at a time and loads more on scroll in search/nearby screens; these lists never fetch all result pages upfront. Sorting, open-now/category/search filters and radius filtering run on the backend before pagination. Later-page errors retain existing results and offer retry; changed queries and pull-to-refresh restart at page one. Opening status uses Asia/Riyadh. Missing prices and photos show unavailable states; ratings and distances are not invented. Popularity ranking remains unavailable. Favorites are saved per authenticated customer in the backend and restored when cards or place details load. A saved-places screen is planned for later. GPS supplies the origin used for API distances and nearby results. The map maintains its own center.
+## Routes and workflows
 
-The map opens at a fresh GPS fix and uses live Google tiles and API coordinates/photos. It loads every matching place within a selected radius of its center (5 km by default, adjustable from 1–10 km beside the current-location button) through sequential bounded API pages. Moving the map or selecting a Google Places result updates the center and reloads those results. Google suggestions and resolved destinations are restricted to Saudi Arabia. Typing searches Google Places rather than the venue catalog. Place previews appear only after tapping a marker; tapping the map dismisses the preview. Partial load failures preserve retrieved markers and offer retry. The former location-picker route and screen have been removed; location entry points open the map. Map filters apply amenities, section (the dedicated places.section value: men, women or both), stored rating, whole-riyal price, matching period-access duration and opening hours on the server. The map radius slider updates the circle while dragging and reloads results on release; other catalog screens retain their radius controls. The 24-hour filter requires a midnight-to-23:59-or-later opening interval on all seven weekdays. Filters remain drafts until applied; close discards changes. The full-page filter alternative is available from the sheet. Map keys continue to use the existing native configuration; unavailable maps expose an explicit message. Assistant, comparison, bookings and account flows remain subsequent sections.
+Routes are defined in [lib/app/app.dart](lib/app/app.dart). Authentication is presented through the shared auth sheet rather than a separate login route.
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Discovery home with categories and venue sections |
+| `/search` | Search, filters, sorting, and paginated results |
+| `/nearby`, `/categories`, `/sort` | Nearby venues, category browsing, and sort selection |
+| `/map` | Google map, Saudi Google Places search, venue markers, and radius controls |
+| `/filters`, `/location-permission` | Full-page filters and location permission recovery |
+| `/places/:id` | Place details, opening hours, packages, resources, and booking entry points |
+| `/places/:id/packages`, `/gallery`, `/branches`, `/facilities` | Detail sections; each suffix is relative to `/places/:id` |
+| `/places/:id/reviews`, `/places/:id/reviews/write` | Published reviews, rating summary, review submission and reporting |
+| `/compare` | Venue comparison |
+| `/checkout`, `/slot-checkout` | Package purchase or court slot checkout |
+| `/memberships/:id`, `/memberships/:id/submitted`, `/memberships/:id/access` | Membership details, submission state, and access QR/code |
+| `/profile` | Account overview and authentication entry |
+| `/profile/favorites`, `/profile/bookings` | Saved venues and customer bookings/memberships |
+| `/profile/personal`, `/profile/security`, `/profile/notifications`, `/profile/language` | Personal details, password, notification preferences, and language |
+| `/ai` | AI discovery conversation and recommendations |
+
+Checkout routes require selection objects passed by the app; opening them without a selection falls back to bookings. Search preview URLs `?state=loading`, `?state=empty`, and `?state=error` remain available for reviewing those states.
+
+### Catalog data and pagination
+
+Venue names, photos, packages, prices, amenities, coordinates, opening hours, and ratings come from Laravel. The app does not fall back to bundled demo venues when the API fails. Seeded backend records are illustrative; missing photos/prices show unavailable states.
+
+Catalog lists request bounded pages and load more on scroll, retaining active filters. Search, category, open-now, radius, amenities, section, rating, price, duration, and sorting are applied by the backend before pagination. Later-page failures preserve loaded results and expose retry. Changed queries and refresh restart at page one. Favorites use authenticated backend storage and a paginated saved-places screen. Visit ranking is supported by the catalog's `visits` sort.
+
+Prices are integer Saudi riyals. Opening status uses `Asia/Riyadh`; ratings and distances are mapped from API data rather than invented by the client.
+
+Pull-to-refresh is available on discovery, search, nearby, and categories, including short, empty, and error lists. Refresh preserves search/filter state and invalidates relevant caches. Shimmer and assistant sparkle motion respect reduced-motion settings.
+
+### Map and location
+
+The map uses its own center, initially based on GPS, with a default 5 km radius adjustable from 1–10 km. Moving the map or selecting a Google Places result updates the center and reloads matching venues. Google suggestions and resolved destinations are restricted to Saudi Arabia; the map search field queries Google Places rather than the venue catalog.
+
+Tapping a marker opens a place preview; tapping the map dismisses it. Filters remain drafts until applied, and closing discards changes. Radius dragging updates the circle and reloads on release. Partial map load failures preserve retrieved markers and offer retry.
+
+The current marker loader retrieves all matches inside the selected radius through sequential API pages of at most 50 records. This differs from the scroll-driven catalog lists; the source behavior is documented here rather than changed by this documentation update.
+
+Android reads `MAPS_API_KEY` from `android/local.properties`, falling back to the environment variable of the same name:
+
+```properties
+MAPS_API_KEY=your-android-google-maps-key
+```
+
+Enable the Google APIs required by Maps SDK for Android and the Places SDK, restrict the key to the app/signing configuration, and rebuild after changing it. Keep local key files out of version control. Allow device location permission for GPS-based results.
+
+The native Maps/Places method channels are currently implemented on Android. iOS and web need additional Google Maps/native integration for the complete map/search experience. Missing map configuration displays an unavailable state.
+
+### Accounts, reviews, and bookings
+
+Authentication uses Laravel Sanctum bearer tokens and email verification challenges. With backend `APP_ENV=local`, the verification code is `111111`; non-local environments require configured email delivery. Updating a password revokes tokens and requires signing in again.
+
+Favorites and profile preferences are persisted on the backend. Notification switches store preferences; push notification delivery is not integrated. The language setting selects Arabic or English.
+
+Reviews require an owned completed booking, accept overall and experience ratings, and enter moderation as pending. Published reviews show summaries and replies, and can be reported.
+
+Package and slot checkout submit server-priced bookings with idempotency keys. Package checkout supports pay-on-arrival or WhatsApp contact selection. WhatsApp opens an external client; the backend does not send provider messages. Confirmation records unpaid pay-on-arrival payments and does not charge a card. Active package memberships can display a backend-issued access code as a QR code; venue scanning/check-in and session redemption are separate, unfinished workflows.
+
+### AI assistant
+
+The assistant calls the authenticated Laravel `/ai/assistant` endpoint and uses validated structured responses to guide discovery. Configure `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` on the backend only, with a model supporting structured output. Without configuration, or on provider failure, the assistant shows an unavailable/retry state. Direct catalog search remains available.
+
+## Source layout
+
+```text
+lib/app/                    App configuration, routing, lifecycle location refresh
+lib/core/design/            Theme, typography, semantic tokens, SVGs, shimmer
+lib/core/network/           API URL and native map configuration checks
+lib/core/location/          GPS, address lookup, Places search, location caching
+lib/features/discovery/     Domain models, HTTP repository, paginated feeds, map and details
+lib/features/auth/          Login, registration, verification and auth state
+lib/features/favorites/     Favorite state and mutations
+lib/features/profile/       Profile settings and saved-places feed
+lib/features/memberships/   Package/slot checkout, bookings, memberships and access display
+lib/features/reviews/       Review API and screens
+lib/features/compare/       Comparison state and screen
+lib/features/ai/            Conversation, preferences, location selection and result feedback
+lib/l10n/                   Arabic/English ARB resources and generated localization
+assets/                     Figma exports and Thmanyah fonts
+test/                       Unit/widget tests and fixtures
+integration_test/           Device map scenarios
+```
+
+Riverpod manages state and resource lifecycles; GoRouter handles navigation. The HTTP repository serves Laravel `/api/v1`; demo repository fixtures live in test support. Localization is configured by `l10n.yaml`, with Flutter generation enabled in `pubspec.yaml`.
 
 ## Verification
+
+Run from `mudmar_app/`:
 
 ```sh
 flutter analyze
 flutter test
-flutter test --dart-define=CAPTURE_SCREENS=true
 flutter build web
 ```
 
-The capture flag writes review images to `artifacts/screenshots/`. Tests cover all eight screens, RTL direction, a narrow phone, Arabic search, empty-state recovery, sorting, API pagination, response mapping, failures/recovery and favorite toggles.
-
-Figma images and icons are bundled in `assets/design/`, with original SVG content retained. Names preserve the source node and exported layer identifier. Existing exact-match Thmanyah font assets were copied from the legacy app. Native release signing, final launcher artwork and production API configuration remain release work.
-
-## Local API on a USB Android device
-
-Start Laravel separately on port 8000, then:
+Optional screenshot capture and local API smoke test:
 
 ```sh
-adb reverse tcp:8000 tcp:8000
-flutter run -d R5CY147RNYK --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+flutter test --dart-define=CAPTURE_SCREENS=true
+flutter test --dart-define=LIVE_API_TEST=true
 ```
 
-Port forwarding must be restored after reconnecting USB. Android debug builds allow HTTP only for localhost/emulator loopback hosts; release builds retain platform HTTPS defaults. Hosted environments should pass their HTTPS API URL. Relative API image paths resolve against the API origin's `/storage/` directory.
+Captures are written under `artifacts/screenshots/`. The smoke test requires Laravel to be running. Tests cover discovery and API mapping, pagination/recovery, location and maps, refresh, localization/RTL, authentication, favorites, profile, comparison, reviews, memberships, and assistant behavior. Native map scenarios are under `integration_test/` and require a configured device environment.
 
-Run the optional local API smoke test with `flutter test --dart-define=LIVE_API_TEST=true` while Laravel is available.
+## Builds and release configuration
 
-## Refresh and motion
+```sh
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+flutter build web --dart-define=API_BASE_URL=https://your-api-host/api/v1
+flutter build apk --dart-define=API_BASE_URL=https://your-api-host/api/v1
+flutter build ios --dart-define=API_BASE_URL=https://your-api-host/api/v1
+```
 
-Pull down on discovery, search results, nearby venues or categories to reload the API. Short, empty and error lists remain draggable. Refresh clears category/detail caches, preserves search/filter state and shows animated shimmer placeholders. Failures finish the refresh indicator and expose the retry UI.
-
-The home assistant card has gently floating/pulsing sparkles and no small assistant label. Both sparkles and shimmer stop under system reduced-motion settings and when their route's tickers are disabled.
+Browser use requires backend CORS for the web origin and compatible HTTPS configuration. Verify native integrations separately for each target. Android currently signs release builds with the debug signing configuration; production signing, store configuration, final launcher artwork, and production API/Maps settings remain release work.
