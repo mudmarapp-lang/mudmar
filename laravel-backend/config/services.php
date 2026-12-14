@@ -2,6 +2,14 @@
 
 return [
 
+    'mobile_app' => [
+        'app_store_url' => env('APP_STORE_URL'),
+        'google_play_url' => env('GOOGLE_PLAY_URL'),
+        'privacy_url' => env('PRIVACY_URL'),
+        'terms_url' => env('TERMS_URL'),
+        'contact_url' => env('CONTACT_URL'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services
