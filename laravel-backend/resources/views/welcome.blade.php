@@ -29,13 +29,20 @@
             <div class="container hero-grid">
                 <div class="hero-copy">
                     <p class="eyebrow">من أول تمرين، إلى روتينك الجديد.</p>
-                    <h1 id="hero-title">رياضتك،<br>على وقتك.</h1>
-                    <p class="hero-description">أندية وملاعب وباقات، في مكان واحد.<br>مضمار يقرّب لك الخيارات اللي تناسب يومك.</p>
+                    <h1 id="hero-title" aria-label="تدور على أندية رياضية، بادل، كرة قدم، تنس، سباحة؟">
+                        <span aria-hidden="true">تدور على<br><span class="hero-sport"><span class="hero-sport-name" data-rotating-sport>أندية رياضية ... ؟</span></span></span>
+                    </h1>
+                    <p class="hero-description">مضمار يقرّب لك الخيارات اللي تناسب يومك.</p>
                     <a class="web-cta web-cta--lime" href="{{ $webAppUrl }}">افتح تطبيق الويب</a>
                 </div>
                 <figure class="hero-photo">
                     <img src="{{ asset('images/landing-venue.png') }}" alt="مساحة تدريب رياضية تضم أجهزة لياقة ومسارات للتمرين" width="1000" height="668" fetchpriority="high">
-                    <figcaption>مساحة للحركة. وقت لنفسك.</figcaption>
+                    <figcaption class="hero-location-card">
+                        <span class="hero-location-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                        </span>
+                        <span><strong>رياضتك أقرب لك</strong><span>اكتشف مكانك، وابدأ مشوارك.</span></span>
+                    </figcaption>
                 </figure>
             </div>
         </section>
@@ -98,10 +105,6 @@
                             <img src="{{ asset('images/app-home.png') }}" alt="لقطة من تطبيق مضمار تعرض البحث عن الأماكن الرياضية والفئات والأماكن المقترحة" width="390" height="844" loading="lazy" decoding="async">
                         </div>
                     </div>
-                    <div class="phone-caption">
-                        <span>لمحة من تطبيق مضمار</span>
-                        <label class="motion-control"><input type="checkbox" id="pause-phone-motion"> إيقاف الحركة</label>
-                    </div>
                 </div>
             </div>
         </section>
@@ -140,5 +143,6 @@
             </div>
         </div>
     </footer>
+    <script src="{{ asset('js/landing.js') }}?v={{ filemtime(public_path('js/landing.js')) }}" defer></script>
 </body>
 </html>
