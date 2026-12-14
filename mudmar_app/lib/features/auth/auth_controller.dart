@@ -57,7 +57,11 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     }
     final user =
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    return AuthSession(token, user['name'] as String, user['email'] as String);
+    return AuthSession(
+      token,
+      user['name'] as String,
+      user['email'] as String? ?? '',
+    );
   }
 
   Future<Map<String, dynamic>> request(
@@ -100,7 +104,11 @@ class AuthController extends AsyncNotifier<AuthSession?> {
           token,
         );
         state = AsyncData(
-          AuthSession(token, user['name'] as String, user['email'] as String),
+          AuthSession(
+            token,
+            user['name'] as String,
+            user['email'] as String? ?? '',
+          ),
         );
       }
       return data;

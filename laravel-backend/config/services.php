@@ -2,6 +2,11 @@
 
 return [
 
+    'google_maps' => [
+        'browser_key' => env('GOOGLE_MAPS_BROWSER_KEY'),
+        'map_id' => env('GOOGLE_MAPS_MAP_ID', 'DEMO_MAP_ID'),
+    ],
+
     'mobile_app' => [
         'app_store_url' => env('APP_STORE_URL'),
         'google_play_url' => env('GOOGLE_PLAY_URL'),

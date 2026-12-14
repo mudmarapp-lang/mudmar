@@ -2200,4 +2200,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get eveningBookingPeriod => 'الفترة المسائية';
+
+  @override
+  String get fullName => 'الاسم';
+
+  @override
+  String get checkYourPhone => 'تحقّق من رقم جوالك';
+
+  @override
+  String get verifyPhone => 'تأكيد وتسجيل الدخول';
+
+  @override
+  String get editMobileNumber => 'تعديل رقم الجوال';
+
+  @override
+  String get enterAValidMobileNumber =>
+      'أدخل رقم جوال صحيح (05xxxxxxxx أو 5xxxxxxxx)';
 }

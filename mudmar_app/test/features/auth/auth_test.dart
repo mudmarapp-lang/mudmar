@@ -108,12 +108,24 @@ void main() {
     final container = await launch(
       tester,
       client: MockClient((request) async {
-        expect(request.url.path, endsWith('/login'));
-        expect(jsonDecode(request.body)['email'], 'customer@example.com');
+        if (request.url.path.endsWith('/login')) {
+          expect(jsonDecode(request.body), {'phone': '512345678'});
+          return http.Response(
+            jsonEncode({
+              'verification_required': true,
+              'challenge': 'challenge',
+              'phone': '0512345678',
+              'resend_after': 30,
+            }),
+            200,
+          );
+        }
+        expect(request.url.path, endsWith('/verify-phone'));
+        expect(jsonDecode(request.body)['code'], '111111');
         return http.Response(
           jsonEncode({
             'token': 'signed-token',
-            'user': {'name': 'أحمد', 'email': 'customer@example.com'},
+            'user': {'name': 'أحمد', 'email': null, 'phone': '0512345678'},
           }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
@@ -124,15 +136,14 @@ void main() {
     await tester.tap(find.text('تسجيل الدخول'));
     await tester.pumpAndSettle();
     await capture(tester, 'login');
-    await tester.enterText(
-      find.byType(TextFormField).at(0),
-      'customer@example.com',
-    );
-    await tester.enterText(
-      find.byType(TextFormField).at(1),
-      'Abcde123',
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
+    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.text('05xxxxxxxx'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '512345678');
+    await tester.tap(find.widgetWithText(FilledButton, 'إرسال الرمز'));
+    await tester.pumpAndSettle();
+    expect(calls, 0);
+    await tester.enterText(find.byType(TextFormField), '111111');
+    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد وتسجيل الدخول'));
     await tester.pumpAndSettle();
     expect(calls, 1);
     expect(container.read(authProvider).value?.token, 'signed-token');
@@ -155,12 +166,12 @@ void main() {
         client: MockClient((request) async {
           final body = jsonDecode(request.body);
           if (request.url.path.endsWith('/register')) {
-            expect(body['name'], 'أحمد العتيبي');
+            expect(body, {'name': 'أحمد العتيبي', 'phone': '0512345678'});
             return http.Response(
               jsonEncode({
                 'verification_required': true,
                 'challenge': 'challenge',
-                'email': 'customer@example.com',
+                'phone': '0512345678',
                 'resend_after': 30,
               }),
               201,
@@ -170,7 +181,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'token': 'verified-token',
-              'user': {'name': 'أحمد', 'email': 'customer@example.com'},
+              'user': {'name': 'أحمد', 'email': null, 'phone': '0512345678'},
             }),
             200,
             headers: {'content-type': 'application/json; charset=utf-8'},
@@ -181,13 +192,7 @@ void main() {
       await tester.tap(find.text('إنشاء حساب جديد'));
       await tester.pumpAndSettle();
       await capture(tester, 'register');
-      for (final (index, value) in [
-        'أحمد',
-        'العتيبي',
-        'customer@example.com',
-        'Abcde123',
-        'Abcde123',
-      ].indexed) {
+      for (final (index, value) in ['أحمد العتيبي', '0512345678'].indexed) {
         await tester.enterText(find.byType(TextFormField).at(index), value);
       }
       await tester.ensureVisible(
@@ -196,11 +201,11 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
       await tester.pumpAndSettle();
       expect(calls, 0);
-      expect(find.text('تحقّق من بريدك'), findsOneWidget);
+      expect(find.text('تحقّق من رقم جوالك'), findsOneWidget);
       await capture(tester, 'verify');
       await tester.enterText(find.byType(TextFormField), '111111');
       await tester.tap(
-        find.widgetWithText(FilledButton, 'تأكيد البريد الإلكتروني'),
+        find.widgetWithText(FilledButton, 'تأكيد وتسجيل الدخول'),
       );
       await tester.pumpAndSettle();
       expect(calls, 1);

@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class ProfileController extends Controller
@@ -28,7 +29,12 @@ class ProfileController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => ['nullable', 'string', 'regex:/^\+9665[0-9]{8}$/', Rule::unique('users', 'phone')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'regex:/^(?:0?|\+966)5[0-9]{8}$/D', function (string $attribute, mixed $value, Closure $fail) use ($user): void {
+                $national = preg_replace('/^(?:\+966|0)/', '', (string) $value);
+                if (User::whereKeyNot($user->id)->whereIn('phone', [$national, '0'.$national, '+966'.$national])->exists()) {
+                    $fail('رقم الجوال مسجّل بالفعل.');
+                }
+            }],
         ]);
         $user->update($data);
 

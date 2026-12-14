@@ -3895,6 +3895,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الفترة المسائية'**
   String get eveningBookingPeriod;
+
+  /// No description provided for @fullName.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم'**
+  String get fullName;
+
+  /// No description provided for @checkYourPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحقّق من رقم جوالك'**
+  String get checkYourPhone;
+
+  /// No description provided for @verifyPhone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد وتسجيل الدخول'**
+  String get verifyPhone;
+
+  /// No description provided for @editMobileNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل رقم الجوال'**
+  String get editMobileNumber;
+
+  /// No description provided for @enterAValidMobileNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رقم جوال صحيح (05xxxxxxxx أو 5xxxxxxxx)'**
+  String get enterAValidMobileNumber;
 }
 
 class _AppLocalizationsDelegate

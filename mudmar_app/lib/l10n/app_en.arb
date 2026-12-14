@@ -1129,5 +1129,10 @@
   "gymNearbyForAround": "A gym near me for around SAR 300",
   "morningBookingPeriod": "Morning",
   "afternoonBookingPeriod": "Afternoon",
-  "eveningBookingPeriod": "Evening"
+  "eveningBookingPeriod": "Evening",
+  "fullName": "Name",
+  "checkYourPhone": "Verify your mobile number",
+  "verifyPhone": "Verify and sign in",
+  "editMobileNumber": "Edit mobile number",
+  "enterAValidMobileNumber": "Enter a valid mobile number (05xxxxxxxx or 5xxxxxxxx)"
 }

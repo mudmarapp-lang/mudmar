@@ -64,9 +64,9 @@ class AuthSheet extends ConsumerStatefulWidget {
 class _AuthSheetState extends ConsumerState<AuthSheet> {
   AuthStep _step = AuthStep.guest;
   final _form = GlobalKey<FormState>();
-  final _first = TextEditingController(), _last = TextEditingController();
-  final _email = TextEditingController(), _password = TextEditingController();
-  final _confirm = TextEditingController(), _code = TextEditingController();
+  final _name = TextEditingController(), _phone = TextEditingController();
+  final _code = TextEditingController();
+  AuthStep _origin = AuthStep.login;
   final _codeFocus = FocusNode();
   String? _challenge, _error;
   bool _busy = false;
@@ -78,14 +78,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (final controller in [
-      _first,
-      _last,
-      _email,
-      _password,
-      _confirm,
-      _code,
-    ]) {
+    for (final controller in [_name, _phone, _code]) {
       controller.dispose();
     }
     _codeFocus.dispose();
@@ -102,7 +95,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
 
   void _pending(Map<String, dynamic> data) {
     _challenge = data['challenge'] as String;
-    _email.text = data['email'] as String;
+    _phone.text = data['phone'] as String;
     _code.clear();
     _resendAt = DateTime.now().add(
       Duration(seconds: data['resend_after'] as int),
@@ -125,16 +118,13 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
       final controller = ref.read(authProvider.notifier);
       final data = switch (_step) {
         AuthStep.login => await controller.request('login', {
-          'email': _email.text.trim(),
-          'password': _password.text,
+          'phone': _phone.text.trim(),
         }),
         AuthStep.register => await controller.request('register', {
-          'name': '${_first.text.trim()} ${_last.text.trim()}',
-          'email': _email.text.trim(),
-          'password': _password.text,
-          'password_confirmation': _confirm.text,
+          'name': _name.text.trim(),
+          'phone': _phone.text.trim(),
         }),
-        AuthStep.verify => await controller.request('verify-email', {
+        AuthStep.verify => await controller.request('verify-phone', {
           'challenge': _challenge,
           'code': _code.text,
         }),
@@ -142,6 +132,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
       };
       if (!mounted) return;
       if (data['verification_required'] == true) {
+        _origin = _step;
         _pending(data);
       } else {
         Navigator.pop(context, true);
@@ -153,7 +144,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     }
   }
 
-  Future<void> _resend({String? email}) async {
+  Future<void> _resend() async {
     if (_busy || _remaining > 0) return;
     setState(() {
       _busy = true;
@@ -162,7 +153,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     try {
       final data = await ref.read(authProvider.notifier).request(
         'resend-verification',
-        {'challenge': _challenge, 'email': ?email},
+        {'challenge': _challenge},
       );
       if (mounted) _pending(data);
     } catch (error) {
@@ -172,40 +163,10 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     }
   }
 
-  Future<void> _changeEmail() async {
-    var updatedEmail = _email.text;
-    final value = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.editEmailAddress),
-        content: TextFormField(
-          initialValue: updatedEmail,
-          onChanged: (value) => updatedEmail = value,
-          keyboardType: TextInputType.emailAddress,
-          textDirection: TextDirection.ltr,
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, updatedEmail.trim()),
-            child: Text(context.l10n.sendCode),
-          ),
-        ],
-      ),
-    );
-    if (value != null && mounted) await _resend(email: value);
-  }
-
   Widget _field(
     String label,
     TextEditingController controller, {
-    bool password = false,
-    bool email = false,
-    bool confirmation = false,
+    bool phone = false,
   }) {
     final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
     final inputTopPadding = 14 + labelHeight + 10;
@@ -216,48 +177,25 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
           TextFormField(
             controller: controller,
             style: const TextStyle(fontSize: 15),
-            obscureText: password,
             textAlign: TextAlign.start,
-            keyboardType: email
-                ? TextInputType.emailAddress
-                : TextInputType.text,
-            textDirection: email || password ? TextDirection.ltr : null,
-            autofillHints: email
-                ? const [AutofillHints.email]
-                : password
-                ? [
-                    _step == AuthStep.register
-                        ? AutofillHints.newPassword
-                        : AutofillHints.password,
-                  ]
-                : null,
+            keyboardType: phone ? TextInputType.phone : TextInputType.name,
+            textDirection: phone ? TextDirection.ltr : null,
+            autofillHints: phone
+                ? const [AutofillHints.telephoneNumberNational]
+                : const [AutofillHints.name],
+            onFieldSubmitted: (_) => _submit(),
             decoration: InputDecoration(
               isDense: true,
+              hintText: phone ? '05xxxxxxxx' : null,
+              hintStyle: const TextStyle(color: AppColors.muted),
               contentPadding: EdgeInsets.fromLTRB(16, inputTopPadding, 16, 14),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
                 return context.l10n.thisFieldIsRequired;
               }
-              if (email &&
-                  !RegExp(
-                    r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                  ).hasMatch(value.trim())) {
-                return context.l10n.enterAValidEmailAddress;
-              }
-              if (confirmation && value != _password.text) {
-                return context.l10n.passwordsDoNotMatch;
-              }
-              if (password &&
-                  !confirmation &&
-                  _step == AuthStep.register &&
-                  (value.length < 8 ||
-                      !RegExp('[a-z]').hasMatch(value) ||
-                      !RegExp('[A-Z]').hasMatch(value) ||
-                      !RegExp('[0-9]').hasMatch(value))) {
-                return context
-                    .l10n
-                    .charactersWithUppercaseAndLowercaseLettersAnd;
+              if (phone && !RegExp(r'^0?5[0-9]{8}$').hasMatch(value.trim())) {
+                return context.l10n.enterAValidMobileNumber;
               }
               return null;
             },
@@ -377,7 +315,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
           style: TextStyle(fontSize: 13, color: AppColors.muted),
         ),
         Text(
-          _email.text,
+          _phone.text,
           textDirection: TextDirection.ltr,
           style: const TextStyle(
             fontWeight: FontWeight.w700,
@@ -400,7 +338,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
               (i) => Expanded(
                 child: Container(
                   height: 56,
-                  margin: EdgeInsetsDirectional.only(start: i == 5 ? 0 : 10),
+                  margin: EdgeInsetsDirectional.only(end: i == 5 ? 0 : 10),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -473,7 +411,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
         context.l10n.oneAccountForYourPlacesAndExperiences,
       ),
       AuthStep.verify => (
-        context.l10n.checkYourEmail,
+        context.l10n.checkYourPhone,
         context.l10n.justOneMoreStep,
       ),
     };
@@ -529,7 +467,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                                   } else {
                                     _go(
                                       _step == AuthStep.verify
-                                          ? AuthStep.login
+                                          ? _origin
                                           : AuthStep.guest,
                                     );
                                   }
@@ -574,29 +512,10 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                         context.l10n.keepYourFavouritesWithYou,
                         context.l10n.saveFavouritesShareYourExperienceAndTrack,
                       ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 10,
-                        children: [
-                          Expanded(
-                            child: _field(context.l10n.firstName, _first),
-                          ),
-                          Expanded(child: _field(context.l10n.lastName, _last)),
-                        ],
-                      ),
+                      _field(context.l10n.fullName, _name),
                     ],
-                    if (_step == AuthStep.login ||
-                        _step == AuthStep.register) ...[
-                      _field(context.l10n.emailAddress, _email, email: true),
-                      _field(context.l10n.password, _password, password: true),
-                      if (_step == AuthStep.register)
-                        _field(
-                          context.l10n.confirmPassword,
-                          _confirm,
-                          password: true,
-                          confirmation: true,
-                        ),
-                    ],
+                    if (_step == AuthStep.login || _step == AuthStep.register)
+                      _field(context.l10n.mobileNumber, _phone, phone: true),
                     if (_step == AuthStep.verify) ...[
                       _verification(),
                       _digits(),
@@ -624,8 +543,8 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                               )
                             : Text(switch (_step) {
                                 AuthStep.register => context.l10n.createAccount,
-                                AuthStep.verify => context.l10n.verifyEmail,
-                                _ => context.l10n.signIn,
+                                AuthStep.verify => context.l10n.verifyPhone,
+                                _ => context.l10n.sendCode,
                               }),
                       ),
                     if (_step == AuthStep.login)
@@ -653,10 +572,8 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                         ),
                       ),
                       TextButton(
-                        onPressed: _busy || _remaining > 0
-                            ? null
-                            : _changeEmail,
-                        child: Text(context.l10n.editEmailAddress),
+                        onPressed: _busy ? null : () => _go(_origin),
+                        child: Text(context.l10n.editMobileNumber),
                       ),
                     ],
                     if (_step == AuthStep.guest || _step == AuthStep.login)

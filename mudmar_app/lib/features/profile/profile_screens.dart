@@ -186,7 +186,9 @@ class _OverviewState extends ConsumerState<_Overview> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          user['email'] as String,
+                          user['phone'] as String? ??
+                              user['email'] as String? ??
+                              '',
                           textDirection: TextDirection.ltr,
                           textAlign: TextAlign.start,
                           style: const TextStyle(
@@ -510,14 +512,14 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               validator: (v) =>
                   v != null &&
                       v.trim().isNotEmpty &&
-                      !RegExp(r'^\+9665[0-9]{8}$').hasMatch(v.trim())
+                      !RegExp(r'^(?:0?|\+966)5[0-9]{8}$').hasMatch(v.trim())
                   ? context.l10n.enterANumberInTheFormatXxxxxxxx
                   : null,
             ),
             ProfileRow(
               title: context.l10n.emailAddress,
               detail:
-                  '${widget.user['email']}${widget.user['email_verified_at'] != null ? context.l10n.verifiedSuffix : ''}',
+                  '${widget.user['email'] ?? '—'}${widget.user['email_verified_at'] != null ? context.l10n.verifiedSuffix : ''}',
               icon: 'EmailShield',
               trailing: const SizedBox.shrink(),
             ),

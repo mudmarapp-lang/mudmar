@@ -3,107 +3,127 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\SmsOtpSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class AuthFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_registration_accepts_eight_characters_and_rejects_seven(): void
+    protected function setUp(): void
     {
-        Mail::fake();
-        $body = ['name' => 'Customer', 'email' => 'eight@example.test', 'password' => 'Abcd123', 'password_confirmation' => 'Abcd123'];
-        $this->postJson('/api/v1/register', $body)->assertUnprocessable()->assertJsonValidationErrors('password');
-        $body['password'] = $body['password_confirmation'] = 'Abcde123';
-        $this->postJson('/api/v1/register', $body)->assertCreated();
+        parent::setUp();
+        Cache::flush();
+        $this->app->instance('env', 'local');
+        config(['sms.default' => 'local']);
     }
 
     private function register(): array
     {
         return $this->postJson('/api/v1/register', [
-            'name' => 'Test Customer', 'email' => 'customer@example.com',
-            'password' => 'StrongPassword123', 'password_confirmation' => 'StrongPassword123',
-            'is_admin' => true, 'email_verified_at' => now(),
-        ])->assertCreated()->assertJsonMissingPath('token')->json();
+            'name' => 'Test Customer', 'phone' => '512345678', 'is_admin' => true,
+        ])->assertCreated()->assertJsonMissingPath('token')->assertJsonPath('phone', '0512345678')->json();
     }
 
-    public function test_local_registration_requires_the_fixed_code_before_issuing_a_token(): void
+    public function test_registration_creates_an_account_only_after_mobile_verification(): void
     {
-        $this->app->instance('env', 'local');
-        Mail::fake();
         $pending = $this->register();
-        $user = User::where('email', 'customer@example.com')->firstOrFail();
-        $this->assertNull($user->email_verified_at);
+        $this->assertDatabaseCount('users', 0);
+        $this->verify($pending, '000000')->assertUnprocessable();
+        $token = $this->verify($pending)->assertOk()->json('token');
+        $user = User::firstOrFail();
+        $this->assertNull($user->email);
+        $this->assertNull($user->password);
+        $this->assertNotNull($user->phone_verified_at);
         $this->assertFalse($user->is_admin);
-        $this->assertDatabaseCount('personal_access_tokens', 0);
-        $this->postJson('/api/v1/verify-email', ['challenge' => $pending['challenge'], 'code' => '000000'])->assertUnprocessable();
-        $token = $this->postJson('/api/v1/verify-email', ['challenge' => $pending['challenge'], 'code' => '111111'])->assertOk()->json('token');
-        $this->assertNotNull($user->fresh()->email_verified_at);
-        $this->withToken($token)->getJson('/api/v1/me')->assertOk()->assertJsonPath('email', $user->email);
-        $this->postJson('/api/v1/verify-email', ['challenge' => $pending['challenge'], 'code' => '111111'])->assertUnprocessable();
-        Mail::assertNothingSent();
+        $this->withToken($token)->getJson('/api/v1/me')->assertOk()->assertJsonPath('phone', '0512345678');
+        $this->verify($pending)->assertUnprocessable();
     }
 
-    public function test_expired_codes_are_rejected_and_resending_invalidates_the_old_challenge(): void
+    private function verify(array $pending, string $code = '111111'): TestResponse
     {
-        $this->app->instance('env', 'local');
+        return $this->postJson('/api/v1/verify-phone', ['challenge' => $pending['challenge'], 'code' => $code]);
+    }
+
+    public function test_both_mobile_formats_require_otp_on_every_login(): void
+    {
+        User::factory()->create(['phone' => '0512345678']);
+        foreach (['512345678', '0512345678'] as $phone) {
+            $pending = $this->postJson('/api/v1/login', ['phone' => $phone])->assertOk()->assertJsonMissingPath('token')->json();
+            $token = $this->verify($pending)->assertOk()->json('token');
+            $this->app['auth']->forgetGuards();
+            $this->withToken($token)->postJson('/api/v1/logout')->assertNoContent();
+            $this->assertDatabaseCount('personal_access_tokens', 0);
+            $this->app['auth']->forgetGuards();
+            $this->travel(31)->seconds();
+        }
+    }
+
+    public function test_invalid_numbers_missing_names_and_duplicate_registration_are_rejected(): void
+    {
+        foreach (['123', '0612345678', '+966512345678', '05123456789'] as $phone) {
+            $this->postJson('/api/v1/register', ['name' => 'Customer', 'phone' => $phone])->assertUnprocessable()->assertJsonValidationErrors('phone');
+            $this->travel(61)->seconds();
+        }
+        $this->postJson('/api/v1/register', ['phone' => '512345678'])->assertUnprocessable()->assertJsonValidationErrors('name');
+        User::factory()->create(['phone' => '0512345678']);
+        $this->postJson('/api/v1/register', ['name' => 'Customer', 'phone' => '512345678'])->assertUnprocessable();
+    }
+
+    public function test_resend_cooldown_rotation_and_expiry(): void
+    {
         $this->freezeTime();
         $pending = $this->register();
         $this->postJson('/api/v1/resend-verification', ['challenge' => $pending['challenge']])->assertTooManyRequests();
+        $this->postJson('/api/v1/register', ['name' => 'Another', 'phone' => '0512345678'])->assertTooManyRequests();
         $this->travel(31)->seconds();
-        $new = $this->postJson('/api/v1/resend-verification', ['challenge' => $pending['challenge'], 'email' => 'updated@example.com'])->assertOk()->assertJsonPath('email', 'updated@example.com')->json();
-        $this->postJson('/api/v1/verify-email', ['challenge' => $pending['challenge'], 'code' => '111111'])->assertUnprocessable();
+        $new = $this->postJson('/api/v1/resend-verification', ['challenge' => $pending['challenge']])->assertOk()->json();
+        $this->verify($pending)->assertUnprocessable();
         $this->travel(11)->minutes();
-        $this->postJson('/api/v1/verify-email', ['challenge' => $new['challenge'], 'code' => '111111'])->assertUnprocessable();
-        $this->assertDatabaseCount('personal_access_tokens', 0);
-    }
-
-    public function test_unverified_login_returns_a_challenge_and_inactive_login_is_rejected(): void
-    {
-        $this->app->instance('env', 'local');
-        $user = User::factory()->unverified()->create(['password' => 'StrongPassword123']);
-        $this->postJson('/api/v1/login', ['email' => $user->email, 'password' => 'wrong'])->assertUnprocessable();
-        $this->postJson('/api/v1/login', ['email' => $user->email, 'password' => 'StrongPassword123'])->assertOk()->assertJsonPath('verification_required', true)->assertJsonMissingPath('token');
-        $user->forceFill(['is_active' => false])->save();
-        $this->postJson('/api/v1/login', ['email' => $user->email, 'password' => 'StrongPassword123'])->assertUnprocessable();
-    }
-
-    public function test_verified_login_and_logout_revoke_the_issued_token(): void
-    {
-        $user = User::factory()->create(['password' => 'StrongPassword123']);
-        $token = $this->postJson('/api/v1/login', ['email' => $user->email, 'password' => 'StrongPassword123'])->assertOk()->json('token');
-        $this->withToken($token)->postJson('/api/v1/logout')->assertNoContent();
+        $this->verify($new)->assertUnprocessable();
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     public function test_attempt_limit_and_inactive_accounts_prevent_verification(): void
     {
-        $this->app->instance('env', 'local');
         $this->freezeTime();
         $pending = $this->register();
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $this->travel(61)->seconds();
-            $this->postJson('/api/v1/verify-email', ['challenge' => $pending['challenge'], 'code' => '000000'])->assertUnprocessable();
+            $this->verify($pending, '000000')->assertUnprocessable();
         }
         $this->travel(61)->seconds();
-        $this->postJson('/api/v1/verify-email', ['challenge' => $pending['challenge'], 'code' => '111111'])->assertUnprocessable();
-        $this->assertDatabaseCount('personal_access_tokens', 0);
-        $user = User::where('email', 'customer@example.com')->firstOrFail();
-        $challenge = $this->postJson('/api/v1/login', ['email' => $user->email, 'password' => 'StrongPassword123'])->assertOk()->json('challenge');
+        $this->verify($pending)->assertUnprocessable();
+        $user = User::factory()->create(['phone' => '0512345678']);
+        $pending = $this->postJson('/api/v1/login', ['phone' => '512345678'])->assertOk()->json();
         $user->forceFill(['is_active' => false])->save();
-        $this->postJson('/api/v1/verify-email', ['challenge' => $challenge, 'code' => '111111'])->assertUnprocessable();
+        $this->verify($pending)->assertUnprocessable();
+        $this->travel(31)->seconds();
+        $this->postJson('/api/v1/login', ['phone' => '512345678'])->assertUnprocessable();
     }
 
-    public function test_non_local_code_is_sent_by_email(): void
+    public function test_local_gateway_is_rejected_in_production(): void
     {
+        $this->app->instance('env', 'production');
+        $this->postJson('/api/v1/register', ['name' => 'Customer', 'phone' => '512345678'])->assertStatus(503);
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_random_code_is_delivered_to_the_sms_sender_outside_local(): void
+    {
+        $this->app->instance('env', 'testing');
+        config(['sms.default' => '4jawaly']);
+        $delivered = null;
+        $this->mock(SmsOtpSender::class)->shouldReceive('send')->once()->withArgs(function (string $phone, string $code) use (&$delivered): bool {
+            $delivered = $code;
+
+            return $phone === '0512345678' && preg_match('/^[0-9]{6}$/', $code) === 1;
+        });
         $pending = $this->register();
-        $messages = app('mailer')->getSymfonyTransport()->messages();
-        $this->assertCount(1, $messages);
-        $body = $messages[0]->getOriginalMessage()->getTextBody();
-        preg_match('/\b[0-9]{6}\b/', $body, $matches);
-        $this->assertNotEmpty($matches);
-        $this->postJson('/api/v1/verify-email', ['challenge' => $pending['challenge'], 'code' => $matches[0]])->assertOk()->assertJsonStructure(['token', 'user']);
+        $this->verify($pending, $delivered)->assertOk();
     }
 }

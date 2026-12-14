@@ -5,11 +5,13 @@ namespace App\Filament\Resources;
 use App\Models\Organization;
 use App\Models\Place;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
@@ -43,8 +45,9 @@ class PlaceResource extends BaseResource
             TextInput::make('city')->label(__('admin.fields.city'))->required()->default('الرياض')->maxLength(255),
             TextInput::make('district')->label(__('admin.fields.district'))->maxLength(255),
             TextInput::make('address')->label(__('admin.fields.address'))->required()->maxLength(255)->columnSpanFull(),
-            TextInput::make('latitude')->label(__('admin.fields.latitude'))->numeric()->minValue(-90)->maxValue(90),
-            TextInput::make('longitude')->label(__('admin.fields.longitude'))->numeric()->minValue(-180)->maxValue(180),
+            Hidden::make('latitude')->nullable()->rules(['numeric', 'between:-90,90']),
+            Hidden::make('longitude')->nullable()->rules(['numeric', 'between:-180,180']),
+            View::make('filament.forms.place-map')->columnSpanFull(),
             TextInput::make('phone')->label(__('admin.fields.phone'))->tel()->maxLength(30),
             TextInput::make('whatsapp')->label(__('admin.fields.whatsapp'))->tel()->maxLength(30),
             Select::make('amenities')->label(__('admin.fields.amenities'))->relationship('amenities', 'name')->multiple()->searchable()->preload()->columnSpanFull(),

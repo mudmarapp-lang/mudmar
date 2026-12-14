@@ -25,6 +25,15 @@ class ProfileFlowTest extends TestCase
         $this->assertSame('+966512345678', $other->fresh()->phone);
     }
 
+    public function test_mobile_only_profile_accepts_national_numbers_and_rejects_duplicate_formats(): void
+    {
+        $user = User::factory()->create(['email' => null, 'password' => null, 'phone' => '0511111111']);
+        User::factory()->create(['phone' => '+966512345678']);
+        $this->actingAs($user, 'sanctum')->patchJson('/api/v1/profile', ['name' => 'Customer', 'phone' => '0511111111'])->assertOk();
+        $this->patchJson('/api/v1/profile', ['name' => 'Customer', 'phone' => '0512345678'])->assertUnprocessable()->assertJsonValidationErrors('phone');
+        $this->patchJson('/api/v1/profile', ['name' => 'Customer', 'phone' => '512345678'])->assertUnprocessable()->assertJsonValidationErrors('phone');
+    }
+
     public function test_notification_preferences_persist_only_for_current_customer(): void
     {
         $user = User::factory()->create();

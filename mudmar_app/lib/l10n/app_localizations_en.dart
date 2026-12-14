@@ -2213,4 +2213,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eveningBookingPeriod => 'Evening';
+
+  @override
+  String get fullName => 'Name';
+
+  @override
+  String get checkYourPhone => 'Verify your mobile number';
+
+  @override
+  String get verifyPhone => 'Verify and sign in';
+
+  @override
+  String get editMobileNumber => 'Edit mobile number';
+
+  @override
+  String get enterAValidMobileNumber =>
+      'Enter a valid mobile number (05xxxxxxxx or 5xxxxxxxx)';
 }

@@ -95,6 +95,30 @@ class AdminWorkspaceTest extends TestCase
         $this->assertDatabaseMissing('packages', ['name' => $data['name']]);
     }
 
+    public function test_place_map_coordinates_are_loaded_saved_and_validated(): void
+    {
+        $place = Place::where('slug', 'demo-padel-yasmin')->firstOrFail();
+        $place->update(['latitude' => 24.7136, 'longitude' => 46.6753]);
+
+        Livewire::test(EditPlace::class, ['record' => $place->id])
+            ->assertSee(__('place-map.hint'))
+            ->assertFormSet(['latitude' => $place->fresh()->latitude, 'longitude' => $place->fresh()->longitude])
+            ->fillForm(['latitude' => 21.4225, 'longitude' => 39.8262])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertEquals(21.4225, $place->fresh()->latitude);
+        $this->assertEquals(39.8262, $place->fresh()->longitude);
+
+        Livewire::test(EditPlace::class, ['record' => $place->id])
+            ->fillForm(['latitude' => 91, 'longitude' => -181])
+            ->call('save')
+            ->assertHasFormErrors(['latitude', 'longitude']);
+
+        $this->assertEquals(21.4225, $place->fresh()->latitude);
+        $this->assertEquals(39.8262, $place->fresh()->longitude);
+    }
+
     public function test_weekly_schedule_is_saved_in_one_action_and_preserves_existing_bookings(): void
     {
         $place = Place::where('slug', 'demo-padel-yasmin')->firstOrFail();
