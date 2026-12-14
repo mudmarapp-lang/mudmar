@@ -1,4 +1,4 @@
-package sa.mudmar.mudmar_app
+package com.mudmar.app
 
 import android.content.pm.PackageManager
 import io.flutter.embedding.android.FlutterActivity

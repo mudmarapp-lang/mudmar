@@ -152,4 +152,4 @@ flutter build apk --dart-define=API_BASE_URL=https://your-api-host/api/v1
 flutter build ios --dart-define=API_BASE_URL=https://your-api-host/api/v1
 ```
 
-Browser use requires backend CORS for the web origin and compatible HTTPS configuration. Verify native integrations separately for each target. Android currently signs release builds with the debug signing configuration; production signing, store configuration, final launcher artwork, and production API/Maps settings remain release work.
+Browser use requires backend CORS for the web origin and compatible HTTPS configuration. Verify native integrations separately for each target. Android release builds use the upload key configured in `android/key.properties`. Keep that file and `android/upload-keystore.jks` private and backed up; both are excluded from Git. The application ID is `com.mudmar.app`. Build the Play bundle with `flutter build appbundle --release --dart-define=API_BASE_URL=https://api.mudmar.com/api/v1`; the output is `build/app/outputs/bundle/release/app-release.aab`. Store configuration, final launcher artwork, and production Maps restrictions remain release work.
