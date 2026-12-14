@@ -745,10 +745,17 @@ a.store-badge:hover {
         gap: 3.5rem;
     }
     h1 {
-        font-size: clamp(3.875rem, 5.2778vw, 4.75rem);
+        font-size: clamp(3rem, 5.1vw, 4.75rem);
+    }
+    .hero-photo {
+        inline-size: 100%;
+        max-inline-size: 30rem;
+        justify-self: center;
     }
     .hero-photo img {
-        block-size: clamp(30rem, 42vw, 37rem);
+        block-size: auto;
+        aspect-ratio: 4 / 5;
+        object-position: center;
     }
     .sports-list {
         font-size: 1.125rem;
