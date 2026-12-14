@@ -36,7 +36,20 @@
                     <a class="web-cta web-cta--lime" href="{{ $webAppUrl }}">افتح تطبيق الويب</a>
                 </div>
                 <figure class="hero-photo">
-                    <img src="{{ asset('images/landing-venue.png') }}" alt="مساحة تدريب رياضية تضم أجهزة لياقة ومسارات للتمرين" width="1000" height="668" fetchpriority="high">
+                    <div class="hero-photo-slides" data-sport-photos>
+                        @foreach ([
+                            ['gym', 'أندية رياضية', 'رياضي أثناء تمارين القوة في النادي'],
+                            ['padel', 'بادل', 'لاعب بادل أثناء تسديد الكرة في الملعب'],
+                            ['football', 'كرة قدم', 'لاعب كرة قدم أثناء مراوغة الكرة'],
+                            ['tennis', 'تنس', 'لاعبة تنس أثناء تسديد الكرة'],
+                            ['swimming', 'سباحة', 'سبّاح أثناء التدريب في المسبح'],
+                        ] as [$photo, $sport, $description])
+                            <img class="hero-photo-slide{{ $loop->first ? ' is-active' : '' }}" data-sport="{{ $sport }}"
+                                @if ($loop->first) src="{{ asset('images/landing-'.$photo.'.jpg') }}" fetchpriority="high"
+                                @else data-src="{{ asset('images/landing-'.$photo.'.jpg') }}" aria-hidden="true" @endif
+                                alt="{{ $description }}" width="1122" height="1402">
+                        @endforeach
+                    </div>
                     <figcaption class="hero-location-card">
                         <span class="hero-location-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
