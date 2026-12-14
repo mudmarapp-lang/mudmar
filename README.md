@@ -1,216 +1,93 @@
-# 🌍 Mudmar - Full Stack Mobile & Web Application
+# Mudmar | مضمار
 
-## Quick Links
+Mudmar helps customers discover sports venues, compare places, and book courts or purchase packages. The current application consists of a Laravel API and Filament administration panel in `laravel-backend/`, connected to the Flutter customer app in `mudmar_app/`.
 
-- **[Laravel Backend & Filament Admin](laravel-backend/README.md)** - PostgreSQL, Redis, whole-riyal pricing, Asia/Riyadh timezone
+The previous Node.js/Express backend and Flutter application are archived under `OldApp/`. Use the current directories for development.
 
-- **🎨 [New Figma design reference — مضمار، تجربة العميل](https://www.figma.com/design/wJ4KBeALN4oejeI5DDuM0d/?node-id=0-1&p=f&m=dev)** - Current reference for mobile and desktop customer experience designs (confirmed December 8, 2026)
-- **📖 [Complete Setup Guide](SETUP.md)** - Detailed instructions for all environments
-- **🔗 [Backend Setup](backend/README.md)** - Node.js/Express configuration
-- **📱 [Flutter App Setup](growth_world_app/README.md)** - Mobile app setup
+## Current stack
 
----
+| Component | Technology |
+| --- | --- |
+| API | Laravel 13, PHP, Laravel Sanctum bearer tokens |
+| Administration | Filament 5 |
+| Database | PostgreSQL with `btree_gist` for booking overlap constraints |
+| Cache and queues | Redis through Predis |
+| Customer app | Flutter, Dart 3.12+, Riverpod, GoRouter, HTTP |
+| Maps and location | Google Maps, Google Places, device geolocation |
+| AI assistant | Laravel AI with OpenRouter; server-side credentials |
 
-## 📋 Project Summary
+The customer app includes discovery, search, nearby venues, map filters, place details, comparison, favorites, authentication, profile settings, reviews, package checkout, and court booking flows. Arabic and English localization are included, with RTL layouts for Arabic.
 
-**Mudmar** is a comprehensive full-stack application that combines:
+Bookings currently use pay on arrival. Confirmation records an unpaid payment; it does not charge a card. Seeded venues are sample data, not a live venue feed. Google Maps and AI require their respective configuration.
 
-### 🎯 Core Platform
+## Getting started
 
-- **Backend API**: Enterprise-grade Node.js/Express server with TypeScript
-- **Mobile App**: Cross-platform Flutter application (iOS, Android, Web)
-- **Database**: MongoDB for scalable data storage
-- **Real-time**: WebSocket support for live updates
-- **Cloud Storage**: Cloudinary integration for media management
+See [SETUP.md](SETUP.md) for prerequisites, database creation, environment settings, device networking, and troubleshooting.
 
-### ✨ Key Features
+With PostgreSQL and Redis running and a database/user already created:
 
-✅ User authentication & authorization (JWT)  
-✅ Role-based access control (RBAC)  
-✅ Location services (Geolocation, Geocoding, Maps)  
-✅ Image upload & optimization  
-✅ Multi-language support (i18n)  
-✅ Email notifications  
-✅ Real-time communication  
-✅ Local data persistence  
-✅ Responsive design across all platforms
-
-### 👥 Use Cases
-
-- Marketplace/Listings platform
-- Social commerce
-- Location-based services
-- Real-time notifications
-- Multi-language communities
-
----
-
-## 🏗️ Tech Stack
-
-### Backend
-
-```
-Node.js v20+ | Express | TypeScript | MongoDB | JWT | Cloudinary | Nodemailer
+```sh
+cd laravel-backend
+composer install
+cp .env.example .env
+# Set DB_* and REDIS_* in .env before continuing.
+php artisan key:generate
+php artisan migrate
+php artisan db:seed
+php artisan storage:link
+php artisan filament:assets
+php artisan mudmar:create-admin admin@example.com --name="Administrator"
+php artisan serve
 ```
 
-### Frontend (Flutter)
+The API is available at `http://127.0.0.1:8000/api/v1`, the admin panel at `http://127.0.0.1:8000/admin`, and the health endpoint at `/up`. The admin command prompts for a password. The default seeder creates categories and amenities; load the optional sample catalog with `php artisan db:seed --class=DemoSeeder`.
 
-```
-Flutter 3.12+ | Dart | Riverpod | Dio | Hive | go_router | easy_localization
-```
+In another terminal:
 
-### DevOps
-
-```
-Docker | Git | ESLint | Prettier | Jest | Flutter Analyzer
+```sh
+cd mudmar_app
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 ```
 
----
+That address works only when the target can reach the host's loopback interface. For an Android emulator, use `http://10.0.2.2:8000/api/v1`; for an Android device over USB, run `adb reverse tcp:8000 tcp:8000` first. See the setup guide for other targets.
 
-## 🚀 Quick Start
+Run the queue worker and scheduler in separate terminals from `laravel-backend/`:
 
-### Prerequisites
-
-- Node.js v20+
-- Flutter v3.12+
-- MongoDB (Atlas or local)
-- npm/yarn
-
-### Installation
-
-```bash
-# 1. Install all dependencies
-cd backend && npm run install:deps && cd ..
-
-# 2. Setup environment variables
-cp backend/.env.example backend/.env
-# Edit .env with your configuration
-
-# 3. Setup Flutter
-cd growth_world_app && flutter pub get && cd ..
-
-# 4. Start development
-# Terminal 1: Backend
-cd backend && npm run dev
-
-# Terminal 2: Flutter App
-cd growth_world_app && flutter run
+```sh
+php artisan queue:work redis --tries=3 --timeout=60
+php artisan schedule:work
 ```
 
-**👉 [See Full Setup Guide →](SETUP.md)**
+The scheduler expires abandoned booking holds every minute.
 
----
+## Repository layout
 
-## 📁 Project Structure
-
-```
-mudmar/
-├── backend/              # 🔧 Node.js/Express API Server
-│   ├── src/             # Source code
-│   ├── shared/          # Shared types & utilities
-│   ├── scripts/         # Build & setup scripts
-│   └── public/          # Static files
-├── growth_world_app/    # 📱 Flutter Mobile App
-│   ├── lib/            # Dart code
-│   ├── android/        # Android native
-│   ├── ios/            # iOS native
-│   ├── web/            # Web build
-│   └── windows/        # Windows build
-└── SETUP.md            # Detailed setup guide
+```text
+laravel-backend/       Laravel API, Filament admin, landing page, migrations and tests
+mudmar_app/            Current Flutter customer app and tests
+OldApp/               Archived Express/MongoDB backend and previous Flutter app
+README.md             Project overview
+SETUP.md              Current development and configuration guide
 ```
 
----
+## Domain and development conventions
 
-## 🛠️ Development
+- Prices use integer Saudi riyals in fields ending in `_riyal`; `120` means SAR 120.
+- Opening hours, availability, and domain timestamps use `Asia/Riyadh`.
+- A physical branch is a place. Resources are independently bookable courts or pitches; packages and slot bookings have separate purchase rules.
+- Collection endpoints use server-side pagination with validated, bounded page sizes and pagination metadata. Apply filters and deterministic sorting before pagination, and preserve filters on subsequent requests.
+- Catalog lists load subsequent pages as the user scrolls. Do not download all pages upfront or simulate pagination by hiding downloaded records.
+- Place rating totals are stored; catalog requests must not aggregate reviews repeatedly.
 
-### Backend Commands
+## Verification and references
 
-```bash
-cd backend
+From `laravel-backend/`, run `composer test` after configuring a dedicated disposable PostgreSQL test database. From `mudmar_app/`, run `flutter analyze` and `flutter test`. Database tests rebuild tables; see [test setup](SETUP.md#verification) before running them.
 
-npm run dev              # Start development server
-npm run build            # Build for production
-npm test                 # Run tests
-npm run seed:categories  # Seed database
-```
+- [Setup guide](SETUP.md)
+- [Backend notes](laravel-backend/README.md) and [database schema](laravel-backend/SCHEMA.md)
+- [Flutter implementation notes](mudmar_app/README.md)
+- [API route definitions](laravel-backend/routes/api.php)
+- [Customer experience design in Figma](https://www.figma.com/design/wJ4KBeALN4oejeI5DDuM0d/?node-id=0-1)
 
-### Flutter Commands
-
-```bash
-cd growth_world_app
-
-flutter run             # Run on default device
-flutter run -d chrome   # Run on web
-flutter build apk       # Build Android APK
-flutter build ios       # Build iOS app
-```
-
-**Complete command reference**: [See SETUP.md](SETUP.md#-available-scripts)
-
----
-
-## 📚 Documentation
-
-| Document                                                 | Purpose                              |
-| -------------------------------------------------------- | ------------------------------------ |
-| [SETUP.md](SETUP.md)                                     | Complete setup & configuration guide |
-| [backend/README.md](backend/README.md)                   | Backend API documentation            |
-| [growth_world_app/README.md](growth_world_app/README.md) | Flutter app documentation            |
-| [.gitignore](.gitignore)                                 | Git ignore patterns                  |
-
----
-
-## 🔐 Security
-
-- **JWT Authentication** for API security
-- **Password Hashing** with bcrypt
-- **CORS** configuration for cross-origin requests
-- **Helmet** for HTTP headers security
-- **Environment Variables** for sensitive data
-- **Input Sanitization** with express-mongo-sanitize
-
----
-
-## 📊 Project Status
-
-| Component     | Status     | Version    |
-| ------------- | ---------- | ---------- |
-| Backend       | ✅ Active  | v0.0.0     |
-| Flutter App   | ✅ Active  | v0.1.0     |
-| Database      | ✅ Active  | MongoDB    |
-| Documentation | ✅ Updated | 2026-08-17 |
-
----
-
-## 🤝 Contributing
-
-1. Follow the coding standards
-2. Create feature branches
-3. Write tests for new features
-4. Submit pull requests for review
-
-See [Contributing Guidelines](SETUP.md#-contributing)
-
----
-
-## 📞 Support & Troubleshooting
-
-Having issues? Check:
-
-1. [Troubleshooting Guide](SETUP.md#-troubleshooting)
-2. GitHub Issues
-3. Development team documentation
-
----
-
-## 📄 License
-
-Proprietary - All rights reserved © 2026
-
----
-
-## 🎯 Next Steps
-
-👉 **Ready to get started?** [Read the Complete Setup Guide](SETUP.md)
-
-**Happy Coding! 🚀**
+The source files define the current routes and behavior; some component documentation still contains earlier implementation boundaries.
