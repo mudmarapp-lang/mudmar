@@ -1,0 +1,310 @@
+# Mudmar Owner App — Implementation Plan
+
+Created: 2026-12-15. Target: a separate Flutter owner and staff application in `owner_app/`, using the current Laravel backend in `laravel-backend/`.
+
+## Progress tracking
+
+All implementation work starts unchecked. Existing backend functionality does not mean an owner-app screen is complete. Check a screen only after its UI, API integration, authorization, Arabic/English layouts, and relevant verification are complete. Add completion dates and evidence to the delivery log.
+
+| Stage | Deliverable | Status |
+| --- | --- | --- |
+| 0 | Scope, contracts, and application foundation | Complete (2026-12-16) |
+| 1 | Sign-in, organization access, and navigation | Complete (2026-12-16) |
+| 2 | Places and public content management | Complete locally (2026-12-16) |
+| 3 | Resources, availability, and packages | Not started |
+| 4 | Team members, roles, and permissions | Not started |
+| 5 | Bookings, collection, and check-in | Not started |
+| 6 | Reviews, dashboard, and reports | Not started |
+| 7 | Account, help, and optional notifications | Not started |
+| 8 | Integrated verification and release | Not started |
+
+Delivery order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Stage 4 can start after Stage 1 when place selection is available. Account work in Stage 7 can also start after Stage 1. Operational screens must wait for their backend contracts.
+
+## Product boundaries and conventions
+
+- Build for organization owners and staff with organization-wide or specific-place access. Retrieve permissions from the backend; do not infer privileges from a role name.
+- Use Flutter, Riverpod, GoRouter, and the current customer app's visual language where appropriate. Review reusable code from `mudmar_app/`; treat `OldApp/` as historical reference only.
+- Use `https://api.mudmar.com/api/v1` as the production API base through environment configuration, with a separate local/test configuration.
+- Support Arabic and English, RTL/LTR, accessible text scaling, and phone/tablet layouts.
+- A physical branch is a place. A court or pitch is a resource. Package purchases and time-slot bookings have different rules.
+- Display integer `_riyal` prices as SAR and use `Asia/Riyadh` for business dates, schedules, and reports.
+- Current bookings use pay on arrival. Recording collection must not imply an online card charge. Online payments, refunds, payouts, and platform billing require separate scope and backend work.
+- Initial owner access is provisioned through administration/team management. Organization creation is implemented for existing active organization owners and platform admins. Public owner registration, ownership transfer, and claiming a venue remain deferred.
+
+## Backend baseline at planning time
+
+Source of truth: `laravel-backend/routes/owner.php`, `routes/api.php`, owner controllers, and `config/owner-permissions.php`. This is the initial repository snapshot, not production verification; delivered Stage 2 extensions are recorded below.
+
+| Capability | Current repository support | Planning implication |
+| --- | --- | --- |
+| Owner email/password sign-in | `POST /owner/login` | Implement against existing contract |
+| Organization list, access, permission catalog | `/owner/organizations` and organization-scoped routes | Use paginated selectors and access refresh |
+| Members and custom roles | Organization-scoped users/roles CRUD | Respect assignment restrictions and protected owner status |
+| Places | List, detail, create, update | Includes amenities and draft/published/archived status |
+| Place content | Paginated resources, packages, images, hours, amenities, reviews, bookings | Verify each response and supported filter before integration |
+| Resources and schedules | Resource create/update, schedule get/put, exception list/save/delete | Build editors around actual validation rules |
+| Packages | Create/update/detail and linked-resource list | Verify eligibility and activation rules |
+| Images and opening hours | Upload/update/delete/order; hours create/update/delete | Implement real uploads and constrained inputs |
+| Review moderation | Published/hidden status update | Owner replies need additional backend support |
+| Shared account | Profile, preferences, password, logout | Verify compatibility with owner tokens before reuse |
+| Operational features | Booking list exists; no owner detail/actions, payment collection, check-in, dashboard/report routes shown | Add owner-authorized contracts before building these integrations |
+| Recovery, notifications, support tickets | No dedicated routes shown | Define backend work or use an agreed static/manual flow |
+
+The presence of permission codes such as `payments.collect`, `checkins.manage`, and `reports.view` does not establish that their endpoints exist. Customer booking endpoints must not be substituted for owner operations.
+
+## Figma audit — missing APIs and additional screens
+
+Reviewed on 2026-12-15 against the live [Owner App design page](https://www.figma.com/design/wJ4KBeALN4oejeI5DDuM0d/?node-id=158-3729), including its backend capability notes (`273:6280`), owner additions (`270:5794`), payment callback handoff (`229:4800`), and closure flows (`249:6360`). Compared with local Laravel routes and controller behavior; production availability has not been verified.
+
+This section extends the original scope: organization creation, invoices, payment integration, exports, notifications, support tickets, and owner replies are represented in Figma and must remain tracked even if deferred from the first release. Earlier optional/deferred labels are release sequencing proposals, not an indication that these flows are absent from the design. Unchecked API rows below remain **proposed contracts**, relative to `/api/v1`. Checked rows are implemented and verified locally; deployment is tracked separately, and no production availability is implied. `O` means `/owner/organizations/{organization}` and `P` means `O/places/{place}`.
+
+| Done | ID / target stage | Figma screen or flow | Missing or partial backend capability / proposed contract |
+| --- | --- | --- | --- |
+| [ ] | API01 / 7 | Forgot/reset password, email sent, password saved (`270:5921`, `270:8520`) | Add `POST /owner/forgot-password` and `POST /owner/reset-password`; expiring single-use tokens, throttled delivery, generic request responses, password policy, and session revocation. Existing authenticated password change does not cover recovery. |
+| [x] | API02 / 2 | Add organization and success (`270:6067`, `270:6198`) | Add `POST /owner/organizations` and `GET O`; define who may create, required business fields, validation, and atomic initial owner membership. Existing organization list/access routes do not create organizations. |
+| [x] | API03 / 2 | Organization/billing details (`270:6235`) | Add `PATCH O` and `GET/PUT O/billing`; agree legal name, registration/tax identifiers, billing address, and who can edit them. Add explicit permissions; generic place/team permissions are insufficient. |
+| [ ] | API04 / 5 | Payment methods, cash/card toggles, terminal setup (`270:6283`, `271:6446`, `217:4539`) | Add `GET/PUT O/payment-settings` and provider/device setup/status endpoints. Return supported methods, enabled state, setup requirements, and permitted actions; keep provider credentials server-side and sensitive device tokens protected. |
+| [ ] | API05 / 5–6 | All-place bookings, daily totals, next booking, pending requests (`159:3755`, `159:3795`) | Add `GET O/bookings` and `GET O/dashboard`; scope to authorized places before filtering and pagination. Include search, date, booking type/status/payment state, supported sorting, aggregate totals, and bounded upcoming results. Existing `GET P/bookings` covers only a place. |
+| [ ] | API06 / 5 | Booking details, paid/unpaid variants (`169:4199`, `170:4346`) | Add `GET O/bookings/{booking}` with authorized customer fields, place/resource/package, authoritative price/payment state, creator, action permissions, and bounded or separately paginated histories. |
+| [ ] | API07 / 5 | Requests, request review, accepted/rejected result (`160:3991`, `160:4024`, `160:4052`) | Add paginated `GET O/booking-requests`, detail, and `POST .../{request}/accept` / `reject` with reason. Define request model/statuses, expiry, availability recheck, concurrency, and duplicate-action handling. Do not equate pending owner approval with an existing customer booking hold. |
+| [ ] | API08 / 5 | Manual booking, choose slot/package, unavailable result (`159:3833`, `159:3865`, `160:3800`, `161:4125`) | Add owner-scoped availability and package eligibility/quote operations, `POST P/booking-holds`, and `POST P/bookings` (or equivalent agreed transaction). Support customer identity/contact without exposing an unbounded user directory, both slot and package rules, server pricing, hold expiry, and conflict responses. Customer booking creation operates as the signed-in customer and cannot substitute for staff creation. |
+| [ ] | API09 / 5 | Reschedule action on booking details (`169:4237`) | Add owner availability lookup and `POST O/bookings/{booking}/reschedule`; agree eligible types/statuses, price differences, notifications, and cancellation policy. Atomically release/reserve capacity and reject stale availability. Add owner cancellation endpoint if included in the agreed actions. |
+| [ ] | API10 / 5 | Cash/card collection, collection result (`160:3861`, `160:3889`, `186:4511`, package equivalents) | Add `POST O/bookings/{booking}/collections`, collection detail, and paginated history. Verify amount due on the server, supported method, staff identity, timestamps, and idempotency. Separate recording an external terminal payment from performing an integrated charge. |
+| [ ] | API11 / 5 | SAAED PAY / NearPay, failure/retry, unknown result (`160:3915`, `169:4519`, `229:4800`) | Add payment-attempt creation, `GET O/payment-attempts/{attempt}`, and trusted provider-result verification/reconciliation. Define SDK setup and approved/failed callbacks, provider references, failure reasons, retry policy, and authenticated webhooks if supported by the selected integration. An SDK callback triggers verification; backend-confirmed payment determines booking confirmation. Reconcile an unknown result before allowing a new charge; never mark paid from a timer or client assertion. |
+| [ ] | API12 / 5 | Slot/package invoice and sharing (`160:3965`, `169:4243`, `169:4566`, `170:4374`) | Add `GET O/bookings/{booking}/invoice` and authorized document/download generation. Return authoritative line items, billing snapshot, totals and tax fields only as applicable, invoice/reference identifiers, and payment state. Define receipt versus invoice behavior. Native sharing can consume a generated file; no share API is required unless server delivery is requested. |
+| [ ] | API13 / 5 | QR/manual lookup and check-in variants (`183:4443`, `225:4564` onward) | Add `POST O/checkins/resolve`, `POST O/bookings/{booking}/checkins`, and paginated `GET O/checkins`. Resolve opaque QR/reference values, then validate place, payment, time/date, validity, and package eligibility. Cover period passes, session balances, date-only and timed bookings; consume sessions atomically and distinguish already-used, exhausted, expired, wrong-place, and denied results. |
+| [ ] | API14 / 3 | Place closures, add/confirm closure, affected bookings (`249:6360`–`251:3765`) | Add paginated `GET/POST P/closures`, update/delete, and paginated conflict-preview endpoint. Resource exceptions already exist but do not establish a place-wide closure workflow. Define affected resources, date/time ranges, preview version, atomic conflict recheck, and explicit handling of existing bookings before applying closure. |
+| [ ] | API15 / 6 | Owner reply and reply result (`161:3982`, `170:4419`) | Add `PUT P/reviews/{review}/reply` and reply fields in review responses. Define edit/delete policy, author/timestamps, validation, and `reviews.manage` enforcement. Existing moderation only changes published/hidden status. Add server-side review filters required by the UI if unsupported. |
+| [ ] | API16 / 6 | Income, collections, transactions/invoices, report filters (`161:4005`, `270:6896`, `270:6937`) | Add paginated `GET O/transactions`, transaction detail, and `GET O/reports/{type}`. Apply authorized place scope, date/method/status/type filters, deterministic sorting, and server-computed totals; distinguish booked value, collection, and outstanding balances. |
+| [ ] | API17 / 6 | Export PDF/CSV, preparing, ready, failed (`270:7017`–`270:7245`) | Add `POST O/exports`, `GET O/exports/{export}`, and an authorized expiring download endpoint. Preserve filters, format, access scope, job status/failure, and retry semantics; generate asynchronously for large reports. Sharing a downloaded export uses the native share sheet. |
+| [ ] | API18 / 7 | Notifications, unread/read, empty/error states (`270:6436`, `270:7865`) | Add paginated `GET /owner/notifications`, read/read-all mutations, and unread count. Return typed scoped destinations and recheck access on open. Add device registration/removal and push delivery only if push is included; email delivery also needs its own backend execution. |
+| [ ] | API19 / 7 | New support request, validation, ticket detail (`270:6740`, `270:6819`) | Add `POST /owner/support-tickets`, paginated list, and authorized detail; define category, subject/message, reference/status, organization scope, and attachment/reply endpoints only if required. Bundled help articles can stay local. |
+
+### Stage 2 API extensions delivered locally (2026-12-16)
+
+- [x] **API20:** Searchable paginated reference catalogs and `GET P/amenity-options` with selected state; versioned `PATCH P` amenity add/remove deltas preserve unloaded assignments and reject stale/mixed updates.
+- [x] **API21:** `POST P/images/{image}/move` moves one photo up/down across page boundaries without fetching the entire gallery or changing the cover.
+- [x] **API22:** `GET P/hours?weekday=0..6` filters before pagination; hour writes reject duplicate/overlapping intervals with validation errors.
+- [x] **API02–03 implementation:** Organization create/detail/edit and billing get/save; idempotent creation creates its owner membership atomically, private billing stays out of organization lists, and explicit permissions/all-place scope are enforced. New permissions: `organizations.manage`, `billing.view`, `billing.manage`.
+
+These changes passed local tests and were deployed with the new backend migration on 2026-12-16. The original audit above records the initially missing capabilities; final implemented schemas and limits are in [API contracts](docs/api-contracts.md#stage-2-place-and-organization-writes-implemented-locally). Later API01 and API04–19 remain unchecked.
+
+### Existing support and local behavior — avoid unnecessary APIs
+
+- `PUT /profile/preferences` already accepts `email_notifications` and `app_notifications`. Use it for the Figma channel switches (`270:6475`, `277:6566`, `277:6585`); it does not provide an inbox or actual delivery infrastructure. Extra categories require a separate contract change.
+- Language selection (`270:6557`, `270:6594`) can persist locally and send `Accept-Language`; no language-setting endpoint is required by the current design.
+- Existing `PUT /profile/password` revokes all user tokens after success. The owner app must clear its session and return to sign-in; recovery remains API01.
+- Sign-in, logout, organization selection, roles, members, place/resource/package CRUD, resource schedule/exceptions, image uploads/order/cover, and place hours already have routes. Some Figma role sections still say “future”; current backend code takes precedence for capability status.
+- Image crop/rotation, upload progress, camera/location permission states, native share sheets, and standard loading/empty/error screens are client behavior. Persist edited image bytes through the existing image upload/update API. Reordering does not change cover status; update `is_cover` explicitly.
+- Google Places search/map selection needs a client integration or an explicitly chosen proxy; saving address/coordinates is already supported. Do not invent a missing Mudmar geocoding API without choosing that architecture.
+
+### Additional Figma screen checklist
+
+These IDs supplement the original screen inventory and keep the newly discovered flows visible in progress tracking.
+
+- [x] **F01 / Stage 2:** Organization creation, validation, success, organization details, and billing editor — API02–03.
+- [ ] **F02 / Stage 3:** Place closure list, editor, confirmation, affected-booking preview, and conflict correction — API14.
+- [ ] **F03 / Stage 5:** Pending requests list/detail, accept success, reject reason, and reject success — API07.
+- [ ] **F04 / Stage 5:** Manual booking customer/place/type entry, slot selection, package selection, review, conflict recovery, and confirmation — API08.
+- [ ] **F05 / Stage 5:** Reschedule selection/review/result — API09; Figma currently exposes the entry action, so complete its detailed interaction during implementation.
+- [ ] **F06 / Stage 5:** Slot and package cash/card collection variants, method settings, and device setup — API04, API10.
+- [ ] **F07 / Stage 5:** Slot and package SAAED PAY setup, provider payment sheet, approved/failed/retry, and unresolved-result recovery — API11.
+- [ ] **F08 / Stage 5:** Slot/package invoice detail and native invoice sharing — API12.
+- [ ] **F09 / Stage 5:** Check-in review/success/blocked for period, session-count, date-only, and timed entitlements, including last-session exhaustion — API13.
+- [ ] **F10 / Stage 6:** Transaction/invoice list/detail, report filters, PDF/CSV export selection, progress, ready/download/share, and failure/retry — API16–17.
+- [ ] **F11 / Stage 7:** Notification inbox/read navigation and channel-switch variants — API18 plus existing preferences API.
+- [ ] **F12 / Stage 7:** Help articles, new ticket form/validation, ticket confirmation/detail — API19 and local articles.
+
+### API delivery gates
+
+- [ ] Agree final request/response schemas, route naming, permissions, state transitions, and error codes for API01–19 before implementation; define new permission codes where the existing catalog has no suitable capability.
+- [ ] Add migrations, policies/services, routes, and focused feature tests for each API item; check its row only after the backend contract and tests are complete.
+- [ ] Every collection, including conflicts, histories, selectors, tickets, and exports if listed, uses bounded validated pagination with metadata. Date-window chart/summary endpoints must enforce bounded ranges/bucket counts.
+- [ ] Verify organization/place isolation, permission revocation, validation, retries/idempotency, concurrency, and monetary reconciliation for the applicable APIs.
+- [ ] Integrate the corresponding Flutter screens and update both their checkboxes and the delivery log; backend completion alone does not complete a screen.
+
+## Stage 0 — Scope and foundation
+
+- [x] Record working launch platforms, app name/bundle identifiers, and delivery scope in [README.md](README.md): Android/iOS, Mudmar Owner, `com.mudmar.owner`, existing-API management first, operations after backend dependencies. Final store branding/signing remains Stage 8.
+- [x] Bootstrap the Flutter project in this folder while preserving this document.
+- [x] Establish feature folders: `lib/app`, `lib/core`, `lib/features`, `lib/l10n`, plus `test` and `integration_test`.
+- [x] Configure themes, localization, routing, state management, API client, and environment selection.
+- [x] Add secure token storage, session restoration, logout cleanup, and redacted diagnostics.
+- [x] Define typed models and repositories for access, organizations, places, resources, packages, bookings, members, and roles.
+- [x] Document response shapes, errors, allowed actions, pagination metadata, filters, and sorting for every integrated endpoint.
+- [x] Implement reusable paginated lists, paginated selection sheets, form validation, confirmations, and loading/empty/error states.
+- [x] Define missing backend work with acceptance criteria before dependent screens begin.
+
+Exit gate passed: Arabic/English startup and native secure storage verified on an iOS simulator; mock test API integration and shared controls verified by automated tests. Existing-API contracts are documented in [docs/api-contracts.md](docs/api-contracts.md). Missing API01–19 remain implementation dependencies. Android build verification is recorded in the delivery log below.
+
+## Stage 1 — Authentication, access, and app shell
+
+- [x] **A01 Splash/session restore:** restore credentials, validate session, fetch accessible organizations, and handle expiry without navigation loops.
+- [x] **A02 Owner/staff sign-in:** email/password, visibility toggle, field validation, submitting state, invalid credentials, and throttling feedback.
+- [x] **A03 Organization selector:** paginated searchable organizations; auto-select a single result; remember selection only while access remains valid.
+- [x] **A04 No access/account inactive:** explain unavailable access, offer retry, contact guidance, and sign-out.
+- [x] **A05 App shell:** proposed tabs Home, Places, Bookings, More; hide unavailable destinations and guard direct routes.
+- [x] **A06 Organization/place switcher:** searchable paginated choices; clear scoped caches and reload access when context changes.
+- [x] **A07 Access denied/session expired:** dedicated recovery states for revoked permissions, inactive membership, and expired credentials.
+- [x] Refresh access on session restore, context switch, foreground resume, and relevant authorization failures. Enforce all authorization on the server as well.
+
+Exit gate passed: owner and restricted-staff flows use server-validated organization/place scope, permission-aware tabs, and guarded direct routes. Verified with 38 Flutter unit/widget tests, a native iPhone simulator flow, Android debug compilation, and the existing Laravel owner authorization suite (15 tests, 106 assertions) against an isolated disposable PostgreSQL database.
+
+Stage boundary: Home provides permitted quick actions; Places and Bookings provide initial read-only lists. Full place management and operational booking features remain in Stages 2 and 5. Booking navigation requests only the selected place; staff without `places.view` receive guidance to request place-selection access. No missing API01–19 item is marked implemented by this stage.
+
+## Stage 2 — Places and public content
+
+Requires `places.view` to read and `places.manage` to change content, subject to backend rules.
+
+- [x] **P01 My places:** infinite scroll, search, status filter, deterministic backend sorting, refresh, and no assigned places state.
+- [x] **P02 Place overview:** current status, stored rating/count, content summary, and permission-aware links to management screens.
+- [x] **P03 Create place / basic details:** name, descriptions, category, and validated contact fields supported by the API; save a draft and retain its ID.
+- [x] **P04 Edit place / basic details:** load current values, validate updates, protect unsaved changes, and surface conflicts.
+- [x] **P05 Location editor:** address search/map pin, coordinates, city/address inputs, and location permission fallback.
+- [x] **P06 Amenities selector:** paginated searchable catalog with persistent selected IDs; save through the place contract.
+- [x] **P07 Opening hours:** weekday intervals, create/edit/delete, closed days, and server validation. Keep place hours distinct from resource availability.
+- [x] **P08 Photo manager:** paginated gallery, upload progress/retry, cover selection, alt text, deletion confirmation, and ordering within API constraints.
+- [x] **P09 Place preview:** show saved customer-visible content and clearly indicate draft/archived status.
+- [x] **P10 Publication/status confirmation:** draft, publish, or archive with validation, confirmation, and refresh of dependent views.
+- [x] Verify reference-data endpoints and upload limits; avoid collecting every page just to render an editor or reorder the gallery.
+
+Exit gate passed locally: an owner can create a draft, edit content/location, change amenities, hours, photos, and status, preview saved content, and manage organization/billing details. Scoped authorization remains server-enforced. Validation: 54 Flutter unit/widget tests, native iPhone Stage 1 and Stage 2 flows, Android debug build, and 29 Laravel owner tests / 263 assertions.
+
+Production deployment completed on 2026-12-16: Stage 2 backend code and `2026_12_16_001354_add_owner_business_fields_to_organizations_table.php` are live. Map tiles require restricted native Maps SDK keys; platform geocoding and manual address/coordinate fallback are implemented. Native device GPS/camera and live map acceptance remain Stage 8 checks.
+
+## Stage 3 — Resources, availability, and packages
+
+- [ ] **R01 Resource list:** paginated courts/pitches with supported search and active-state filters; gate by `resources.view`.
+- [ ] **R02 Resource details:** resource configuration and links to schedule/exceptions, including inactive state.
+- [ ] **R03 Create/edit resource:** name, supported slot intervals, activation, and backend validation; gate writes by `resources.manage`.
+- [ ] **R04 Weekly schedule editor:** day/time windows and pricing fields from the confirmed contract; validate overlaps and supported boundaries.
+- [ ] **R05 Date exceptions list:** paginated exceptional closures and overrides with date filtering where supported.
+- [ ] **R06 Create/edit exception:** date, closure/override fields, save/delete confirmation, and conflicting-booking feedback.
+- [ ] **R07 Availability preview:** bounded date/resource view, Riyadh timezone, bookable/unavailable states; verify owner-safe access for draft/inactive resources.
+- [ ] **K01 Package list:** paginated packages with supported search/active filters; gate by `packages.view`.
+- [ ] **K02 Package details:** price, validity, rules, and paginated linked resources.
+- [ ] **K03 Create/edit package:** fields supported by the current API, integer SAR price, eligibility, activation, and validation; gate by `packages.manage`.
+- [ ] **K04 Package resource selector:** paginated choices preserving selected IDs; prevent cross-place assignment.
+- [ ] Define safe behavior for resource/package deactivation when bookings already exist. Add contracts for any missing preview/filter operation.
+
+Exit gate: resource schedules, exceptions, and packages save correctly and produce expected customer availability.
+
+## Stage 4 — Team and access control
+
+Organization-wide management is subject to backend authorization. Never allow a user to grant permissions beyond their own grantable access.
+
+- [ ] **T01 Team list:** paginated search and supported membership filters; gate by `users.view`.
+- [ ] **T02 Member details:** identity, active state, roles, and assigned-place scope.
+- [ ] **T03 Add member:** follow existing-user/new-user backend rules; no invitation-email claim until an invitation service exists.
+- [ ] **T04 Edit member access:** roles, all/specific places, activation/deactivation, and removal confirmation; gate by `users.manage`.
+- [ ] **T05 Member place selector:** paginated places, preserve selections across pages, and prevent unauthorized scope expansion.
+- [ ] **T06 Role list:** paginated roles with system/custom distinction; gate by `roles.view`.
+- [ ] **T07 Role details:** permission summary and protected-role restrictions.
+- [ ] **T08 Create/edit role:** paginated permission picker, validation, and protected-owner handling; gate by `roles.manage`.
+- [ ] **T09 Delete role confirmation:** show assignment constraints and backend errors without optimistic privilege changes.
+- [ ] Verify self-lockout rules, protected owner restrictions, cross-organization IDs, and revoked-access behavior.
+
+Exit gate: owner can configure scoped staff and custom roles, and server tests demonstrate isolation and privilege protection.
+
+## Stage 5 — Bookings, payment collection, and check-in
+
+Backend prerequisite: define owner booking details/actions, allowed state transitions, payment records/collection, check-in validation, and any cross-place listing. Require scoped authorization, atomic writes, duplicate-operation protection, and audit records. Never calculate operational totals by downloading all bookings.
+
+- [ ] **B01 Booking list:** paginated search and date/place/resource/type/status filters; preserve filters on subsequent requests; gate by `bookings.view`.
+- [ ] **B02 Booking calendar:** bounded day/week queries, lazy loading, resource filtering, and a list alternative; add a backend range contract if needed.
+- [ ] **B03 Booking details:** slot/package information, permitted customer information, reference, status, amount due, payment/check-in history, and server-provided allowed actions.
+- [ ] **B04 Booking action confirmation:** only agreed owner transitions, such as cancellation; show consequences and refresh booking/availability; gate by `bookings.manage`.
+- [ ] **B05 Payment history:** paginated scoped records with amount/method/status/date filters; gate by `payments.view`.
+- [ ] **B06 Record collection:** booking, outstanding amount, agreed method, confirmation, duplicate-submit protection, and authoritative result; gate by `payments.collect`.
+- [ ] **B07 Collection receipt/details:** saved collection reference, amount, time, and staff identity from the server.
+- [ ] **B08 Check-in scanner/manual entry:** camera permission fallback, agreed QR/reference format, and server validation; gate by `checkins.manage`.
+- [ ] **B09 Check-in result:** valid, already used, expired, cancelled, wrong place, unpaid, or denied as defined by policy; never trust QR contents alone.
+- [ ] **B10 Check-in history:** paginated records with place/date filters and permitted customer data.
+- [ ] Decide payment-before-entry rules, package usage limits, cancellation policy, and whether walk-in booking belongs in a later release.
+
+Exit gate: staff can inspect bookings, record pay-on-arrival collection, and check customers in without duplicate effects or access leakage.
+
+## Stage 6 — Reviews, home dashboard, and reports
+
+- [ ] **V01 Reviews list:** paginated place reviews, supported status/rating/date filters, stored totals, and `reviews.view` access.
+- [ ] **V02 Review details/moderation:** display review and publish/hide confirmation using existing status updates; gate by `reviews.manage`.
+- [ ] **V03 Owner reply editor — optional:** add backend reply storage, permissions, validation, and edit policy before enabling.
+- [ ] **D01 Home dashboard:** selected organization/place, today's work, upcoming bookings, and permitted quick actions. Use placeholders only during development.
+- [ ] **D02 Reports overview:** scoped date/place filters and server-computed metrics; gate by `reports.view`.
+- [ ] **D03 Booking/occupancy report:** agreed definitions, bounded chart buckets, and paginated drill-down.
+- [ ] **D04 Collection report:** distinguish booked value, collected cash, and unpaid balances; paginated drill-down and clear SAR units.
+- [ ] **D05 Package/check-in report:** agreed usage and attendance metrics with paginated drill-down.
+- [ ] Add summary/report endpoints and metric definitions, including timezone, cancelled bookings, unpaid bookings, and permissions. Preserve stored place rating totals; do not aggregate reviews per catalog request.
+- [ ] Defer exports unless required; if included, define authorized asynchronous generation, expiry, and download behavior.
+
+Exit gate: dashboard/report figures reconcile with test fixtures and obey the same place scope as operational lists.
+
+## Stage 7 — Account, settings, help, and optional communications
+
+- [ ] **S01 More/account hub:** profile, organization context, team, roles, reports, settings, and help according to permissions.
+- [ ] **S02 Profile / edit profile:** display and update fields permitted by the shared API with owner-token verification.
+- [ ] **S03 Change password:** current/new password validation and agreed session behavior after changes.
+- [ ] **S04 Preferences:** Arabic/English, supported appearance options, local persistence, and supported server preferences.
+- [ ] **S05 About/legal:** app version, privacy policy, terms, and approved links/content.
+- [ ] **S06 Help/contact:** approved FAQ and contact route; add ticket APIs only if in-app tickets are agreed.
+- [ ] **S07 Sign-out confirmation:** revoke token where supported and clear all organization/place/session caches.
+- [ ] **S08 Password recovery — backend dependency:** agree identity verification and reset delivery; implement request/reset/success screens after secure contracts exist. Until then, provide approved recovery contact guidance.
+- [ ] **N01 Notifications inbox — optional:** paginated notifications and unread/read state after backend support exists.
+- [ ] **N02 Notification details — optional:** scoped deep links that recheck access before opening bookings or places.
+- [ ] **N03 Notification preferences — optional:** supported categories and push permission/device-token lifecycle after backend support exists.
+
+Exit gate: account actions work with owner sessions, all text is localized, and deferred features are absent from release navigation.
+
+## Shared screen completion checklist
+
+Apply to every screen above before checking its item:
+
+- [ ] Loading, empty, success, validation, failure/retry, and unavailable-access states are appropriate.
+- [ ] Arabic/English, RTL/LTR, keyboard handling, accessibility labels, and text scaling are verified.
+- [ ] Server authorization is enforced; hidden buttons are only a UI convenience.
+- [ ] Lists request bounded validated page sizes and expose pagination metadata; filtering/sorting happen before pagination with a deterministic tie-breaker.
+- [ ] Catalogs load more on scroll; selectors and histories load pages on demand. No upfront full-collection downloads or client-only pagination.
+- [ ] Pagination preserves filters/sort, prevents duplicate requests/items, and resets correctly when context or filters change.
+- [ ] Forms prevent duplicate submissions, preserve recoverable input, and refresh affected cached data after success.
+- [ ] Secrets and customer data are excluded from logs; provider keys remain on the backend.
+- [ ] Relevant behavioral checks pass, with evidence recorded below.
+
+## Stage 8 — Verification and release
+
+- [ ] Verify happy paths for owner, organization-wide manager, single-place staff, read-only staff, and users with no active access.
+- [ ] Verify cross-organization/place access denial, forbidden direct links, protected role/member operations, and access revocation during a session.
+- [ ] Exercise pagination beyond the first page, empty final pages, filter changes, refresh, failed load-more retries, and context switching.
+- [ ] Exercise booking concurrency, duplicate collection/check-in attempts, resource exceptions, and Riyadh date boundaries.
+- [ ] Run Flutter analysis/tests and focused integration tests for sign-in → place setup → booking → collection → check-in.
+- [ ] Run relevant Laravel feature tests against a dedicated disposable PostgreSQL test database; never rebuild production tables for tests.
+- [ ] Verify Arabic/English screens on target devices, upload/camera/location denial, poor connectivity, session expiry, and app resume.
+- [ ] Configure app signing, environment-specific identifiers, icons, splash assets, privacy disclosures, and release build settings.
+- [ ] Prepare backend migration/deployment notes, backup/rollback steps, and monitoring for any added APIs.
+- [ ] For production work, follow root `AGENTS.md`: use the existing Termius Mudmar connection, confirm the active session/live configuration, protect secrets, and back up before configuration changes.
+- [ ] Complete an internal release and user acceptance pass; resolve blockers before store submission or distribution.
+
+Exit gate: scoped owner/staff workflows pass end to end, launch functionality is connected to real APIs, and release artifacts and rollback notes are ready.
+
+## Delivery log
+
+Update this table as implementation proceeds. A documentation plan does not mark application implementation complete.
+
+| Date | Stage / screen IDs | Change and verification evidence | Remaining blockers |
+| --- | --- | --- | --- |
+| 2026-12-15 | Planning | Created staged plan after reviewing current owner routes, controllers, permissions, and project conventions. No application code implemented. | Implementation not started |
+| 2026-12-15 | Figma API audit | Reviewed Owner App page, planned capability notes, payment handoff, and closure flows against local Laravel routes/controllers. Added API01–19 and F01–12 with design node references, proposed contracts, stages, and delivery gates. | Missing APIs documented; backend and Flutter implementation not started |
+| 2026-12-16 | Stage 0 — foundation | Created Android/iOS Flutter app; copied current theme/fonts; added Arabic/English localization, Riverpod/GoRouter, environment validation, secure sessions, typed owner read models/repositories, bounded paging and searchable selectors, form/feedback helpers, and API contract/setup docs. `flutter analyze` clean; 18 unit/widget tests pass; iPhone 17 Pro simulator integration test passes (native token write/read/delete and bilingual startup); Android debug APK builds successfully. Working minimums: Android API 24 and iOS 15. | Stage 1 organization selection/access refresh and full navigation remain unchecked. Missing API01–19 remain unchecked. Final store identity/signing is Stage 8. |
+| 2026-12-16 | Stage 1 — A01–A07 and access refresh | Added searchable paginated organization selection with single-result auto-selection and validated per-user/API hints; Home/Places/Bookings/More shell and tablet rail; scoped place selection; guarded direct routes; inactive/empty/revoked/expired recovery; access validation on scope changes, resume and bounded 403/404 recovery; context revision invalidation and stale-response protection. `flutter analyze` clean; 38 unit/widget tests pass; native iPhone sign-in → organization/place switch → booking view → revoked access → logout test passes; Android debug APK builds. Existing Laravel `OwnerAccessTest`: 15 tests / 106 assertions pass on an isolated temporary PostgreSQL database, stopped and removed afterward. | Stage 2 place editing and later operational features remain unchecked. No production changes. |
+| 2026-12-16 | Stage 2 — P01–P10, F01, API02–03, API20–22 | Implemented paginated/filterable places, overview, draft create/edit, conflict detection, native map/geocoder/manual location editing, amenity deltas, weekday hours, photo upload/progress/retry/metadata/cover/order/delete, saved preview and publication confirmation; added organization creation/business/billing forms and scoped backend APIs. `flutter analyze` clean; 54 unit/widget tests pass; native iPhone place-management and Stage 1 regression flows pass; Android APK builds; PHP formatting passes; 29 Laravel tests / 263 assertions pass against isolated disposable PostgreSQL. | Local implementation complete; deploy backend code and migration before production use. Restricted Maps keys and real-device GPS/camera/map acceptance remain environment/release tasks. No production changes. |
+
+### Production deployment — 2026-12-16
+
+- [x] Confirm Termius Mudmar connection (`root@srv1935642`) and inspect live Compose configuration.
+- [x] Back up runtime files, private configuration and PostgreSQL before deployment; preserve rollback image.
+- [x] Verify the nine existing runtime files match the baseline; install the ten release files and verify SHA-256 checksums.
+- [x] Build the production app image, apply the additive Stage 2 migration, recreate app/worker/scheduler/web, and refresh configuration/route caches.
+- [x] Verify all ten running runtime checksums, migration/schema and 21 permissions; confirm app/worker/scheduler use the same image.
+- [x] Verify live health and places return 200, category pagination is bounded, protected owner endpoints return 401 to guests, and oversized page requests return 422.
+- [x] Confirm environment and Compose configuration are unchanged; remove temporary transfer files.
+
+Private backup: `/root/mudmar-backups/owner-stage2-20261215T214215Z`; rollback image: `mudmar-app:rollback-owner-stage2-20261216`. Deployment used the existing production Dockerfile and Compose configuration. Authenticated production mutations were not used for smoke tests; isolated feature tests cover writes. Earlier delivery-log entries describe the implementation state before this deployment. Map SDK keys and real-device acceptance remain pending.

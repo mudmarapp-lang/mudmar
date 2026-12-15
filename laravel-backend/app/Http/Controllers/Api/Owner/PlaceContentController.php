@@ -17,6 +17,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PlaceContentController extends Controller
 {
@@ -28,7 +29,7 @@ class PlaceContentController extends Controller
         abort_unless(isset($permissions[$collection]), 404);
         $this->access->authorize($request->user(), $organization, $permissions[$collection], $place);
         $page = $this->access->pagination($request);
-        $filters = $request->validate(['is_active' => 'sometimes|boolean', 'status' => 'sometimes|string|max:30', 'type' => 'sometimes|in:package,slot', 'from' => 'sometimes|date_format:Y-m-d', 'to' => 'sometimes|date_format:Y-m-d|after_or_equal:from']);
+        $filters = $request->validate(['weekday' => 'sometimes|integer|between:0,6', 'is_active' => 'sometimes|boolean', 'status' => 'sometimes|string|max:30', 'type' => 'sometimes|in:package,slot', 'from' => 'sometimes|date_format:Y-m-d', 'to' => 'sometimes|date_format:Y-m-d|after_or_equal:from']);
         $relation = $collection === 'hours' ? 'openingHours' : $collection;
         $query = $place->{$relation}();
         $idColumn = $query->getRelated()->qualifyColumn('id');
@@ -48,7 +49,7 @@ class PlaceContentController extends Controller
             $query->orderBy('sort_order');
         }
         if ($collection === 'hours') {
-            $query->orderBy('weekday')->orderBy('opens_at');
+            $query->when(array_key_exists('weekday', $filters), fn ($q) => $q->where('weekday', $filters['weekday']))->orderBy('weekday')->orderBy('opens_at');
         }
 
         return $query->orderBy($idColumn)->paginate($page['per_page'])->withQueryString();
@@ -191,6 +192,10 @@ class PlaceContentController extends Controller
             $this->write($request, $organization, $place, 'places.manage');
             $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'opens_at' => 'required|date_format:H:i', 'closes_at' => 'required|date_format:H:i|after:opens_at']);
             $record = $hour ? $place->openingHours()->findOrFail($hour) : $place->openingHours()->make();
+            $overlap = $place->openingHours()->when($hour, fn ($q) => $q->whereKeyNot($hour))->where('weekday', $data['weekday'])->where('opens_at', '<', $data['closes_at'])->where('closes_at', '>', $data['opens_at'])->exists();
+            if ($overlap) {
+                throw ValidationException::withMessages(['opens_at' => 'Opening intervals must not overlap.']);
+            }
             $record->fill($data)->save();
 
             return response()->json($record, $hour ? 200 : 201);
@@ -262,6 +267,26 @@ class PlaceContentController extends Controller
             $data = $request->validate(['images' => 'required|array|min:1|max:100', 'images.*.id' => ['required', 'integer', 'distinct', Rule::exists('place_images', 'id')->where('place_id', $place->id)], 'images.*.sort_order' => 'required|integer|min:0|max:1000000']);
             foreach ($data['images'] as $image) {
                 $place->images()->whereKey($image['id'])->update(['sort_order' => $image['sort_order']]);
+            }
+
+            return response()->noContent();
+        });
+    }
+
+    public function moveImage(Request $request, Organization $organization, Place $place, int $image): Response
+    {
+        return DB::transaction(function () use ($request, $organization, $place, $image): Response {
+            $this->write($request, $organization, $place, 'places.manage');
+            $data = $request->validate(['direction' => 'required|in:up,down']);
+            $place->images()->findOrFail($image);
+            DB::statement('UPDATE place_images AS image SET sort_order = ordered.position * 10 FROM (SELECT id, row_number() OVER (ORDER BY sort_order, id) AS position FROM place_images WHERE place_id = ?) AS ordered WHERE image.id = ordered.id', [$place->id]);
+            $record = $place->images()->findOrFail($image);
+            $up = $data['direction'] === 'up';
+            $neighbor = $place->images()->where('sort_order', $up ? '<' : '>', $record->sort_order)->orderBy('sort_order', $up ? 'desc' : 'asc')->first();
+            if ($neighbor) {
+                $order = $record->sort_order;
+                $record->update(['sort_order' => $neighbor->sort_order]);
+                $neighbor->update(['sort_order' => $order]);
             }
 
             return response()->noContent();

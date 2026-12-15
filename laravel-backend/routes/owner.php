@@ -12,7 +12,12 @@ use Illuminate\Support\Facades\Route;
 Route::post('owner/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 Route::prefix('owner')->name('owner.')->middleware(['auth:sanctum', EnsureActiveUser::class])->group(function (): void {
     Route::get('organizations', [OrganizationController::class, 'index']);
+    Route::post('organizations', [OrganizationController::class, 'store']);
     Route::prefix('organizations/{organization}')->group(function (): void {
+        Route::get('/', [OrganizationController::class, 'show']);
+        Route::patch('/', [OrganizationController::class, 'update']);
+        Route::get('billing', [OrganizationController::class, 'billing']);
+        Route::put('billing', [OrganizationController::class, 'saveBilling']);
         Route::get('access', [OrganizationController::class, 'access']);
         Route::get('permissions', [OrganizationController::class, 'permissions']);
         Route::apiResource('roles', RoleController::class);
@@ -22,6 +27,8 @@ Route::prefix('owner')->name('owner.')->middleware(['auth:sanctum', EnsureActive
         Route::get('places/{place}', [PlaceController::class, 'show']);
         Route::patch('places/{place}', [PlaceController::class, 'update']);
         Route::prefix('places/{place}')->group(function (): void {
+            Route::get('amenity-options', [PlaceController::class, 'amenityOptions']);
+            Route::post('images/{image}/move', [PlaceContentController::class, 'moveImage'])->whereNumber('image');
             Route::get('{collection}', [PlaceContentController::class, 'index'])->whereIn('collection', ['resources', 'packages', 'images', 'hours', 'amenities', 'reviews', 'bookings']);
             Route::post('resources', [PlaceContentController::class, 'saveResource']);
             Route::get('resources/{resource}', [PlaceContentController::class, 'resource']);

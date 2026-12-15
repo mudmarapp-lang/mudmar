@@ -17,17 +17,17 @@ class PlaceController extends Controller
 {
     public function amenities(Request $request): LengthAwarePaginator
     {
-        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100']);
+        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100', 'search' => 'nullable|string|max:100']);
 
-        return Amenity::query()->select(['id', 'name', 'name_en', 'slug'])->orderBy('id')
+        return Amenity::query()->select(['id', 'name', 'name_en', 'slug'])->when($data['search'] ?? null, fn ($q, $search) => $q->where(fn ($q) => $q->where('name', 'ilike', '%'.$search.'%')->orWhere('name_en', 'ilike', '%'.$search.'%')))->orderBy('id')
             ->paginate($data['per_page'] ?? 100)->withQueryString();
     }
 
     public function categories(Request $request)
     {
-        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100']);
+        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100', 'search' => 'nullable|string|max:100']);
 
-        return Category::where('is_active', true)->orderBy('sort_order')->orderBy('id')->paginate($data['per_page'] ?? 100)->withQueryString();
+        return Category::where('is_active', true)->when($data['search'] ?? null, fn ($q, $search) => $q->where('name', 'ilike', '%'.$search.'%'))->orderBy('sort_order')->orderBy('id')->paginate($data['per_page'] ?? 100)->withQueryString();
     }
 
     public function index(Request $request)

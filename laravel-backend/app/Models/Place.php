@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Place extends DomainModel
@@ -22,7 +23,7 @@ class Place extends DomainModel
     protected function casts(): array
     {
         return [
-            'visit_count' => 'integer',
+            'visit_count' => 'integer', 'content_version' => 'integer',
             'is_recommended' => 'boolean',
             'avg_rating' => 'float',
             'total_reviews' => 'integer',
@@ -53,7 +54,7 @@ class Place extends DomainModel
         return $this->belongsTo(Category::class);
     }
 
-    public function coverImage(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function coverImage(): HasOne
     {
         return $this->hasOne(PlaceImage::class)->where('is_cover', true)->oldestOfMany();
     }

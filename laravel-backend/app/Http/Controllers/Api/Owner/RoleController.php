@@ -103,7 +103,7 @@ class RoleController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('organization_roles')->where('organization_id', $organization->id)->ignore($role)],
             'description' => 'nullable|string|max:2000',
-            'permissions' => 'present|array|max:18',
+            'permissions' => 'present|array|max:'.count(config('owner-permissions')),
             'permissions.*' => ['string', 'distinct', Rule::in(array_keys(config('owner-permissions')))],
             'organization_id' => 'prohibited', 'system_key' => 'prohibited',
         ]);

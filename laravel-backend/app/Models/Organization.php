@@ -10,12 +10,14 @@ class Organization extends DomainModel
 {
     use SoftDeletes;
 
+    protected $hidden = ['billing_profile', 'created_by_id', 'creation_key', 'creation_payload_hash'];
+
     protected $table = 'organizations';
 
     protected function casts(): array
     {
         return [
-            'is_active' => 'boolean',
+            'is_active' => 'boolean', 'billing_profile' => 'array',
         ];
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'organizations.manage' => 'إدارة بيانات المنشأة', 'billing.view' => 'عرض بيانات الفوترة', 'billing.manage' => 'إدارة بيانات الفوترة',
     'places.view' => 'عرض الأماكن', 'places.manage' => 'إدارة الأماكن',
     'resources.view' => 'عرض المرافق والإتاحة', 'resources.manage' => 'إدارة المرافق والإتاحة',
     'packages.view' => 'عرض الباقات', 'packages.manage' => 'إدارة الباقات',
