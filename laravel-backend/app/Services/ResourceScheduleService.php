@@ -12,9 +12,9 @@ class ResourceScheduleService
     public function defaults(Resource $r): array
     {
         $first = $r->availabilityRules()->orderBy('weekday')->orderBy('starts_at')->first();
-        $prices = $r->priceRules()->orderBy('starts_at')->get();
+        $prices = $r->priceRules()->whereIn('duration_minutes', [15, 60, 90, 120])->orderBy('starts_at')->orderBy('id')->limit(56)->get();
         $evening = $prices->pluck('starts_at')->unique()->count() > 1;
-        $data = ['weekdays' => $r->availabilityRules()->distinct()->pluck('weekday')->all() ?: range(0, 6), 'opens_at' => substr($first?->starts_at ?? '08:00', 0, 5), 'closes_at' => substr($first?->ends_at ?? '23:00', 0, 5), 'durations' => $r->bookingOptions()->where('is_active', true)->pluck('duration_minutes')->all() ?: [60, 90], 'evening_prices' => $evening, 'evening_start' => '19:00'];
+        $data = ['weekdays' => $r->availabilityRules()->distinct()->limit(7)->pluck('weekday')->all() ?: range(0, 6), 'opens_at' => substr($first?->starts_at ?? '08:00', 0, 5), 'closes_at' => substr($first?->ends_at ?? '23:00', 0, 5), 'durations' => $r->bookingOptions()->where('is_active', true)->whereIn('duration_minutes', [15, 60, 90, 120])->orderBy('duration_minutes')->limit(4)->pluck('duration_minutes')->all() ?: [60, 90], 'evening_prices' => $evening, 'evening_start' => '19:00'];
         foreach ([15, 60, 90, 120] as $d) {
             $rows = $prices->where('duration_minutes', $d);
             $data['price_'.$d] = $rows->first()?->price_riyal ?? 0;
@@ -29,9 +29,20 @@ class ResourceScheduleService
 
     public function save(Resource $resource, array $data): void
     {
-        abort_unless(auth()->user()?->is_admin && auth()->user()?->is_active, 403);
-        $durations = array_map('intval', $data['durations'] ?? []);
-        $evening = (bool) ($data['evening_prices'] ?? false);
+        $user = auth()->user();
+        abort_unless($user && $user->is_active, 403);
+        if (! $user->is_admin) {
+            app(OwnerAccessService::class)->authorize($user, $resource->place->organization, 'resources.manage', $resource->place);
+        }
+        $base = Validator::make($data, [
+            'weekdays' => 'required|array|min:1|max:7',
+            'weekdays.*' => 'integer|between:0,6|distinct',
+            'durations' => 'required|array|min:1|max:4',
+            'durations.*' => ['integer', Rule::in([15, 60, 90, 120]), 'distinct'],
+            'evening_prices' => 'sometimes|boolean',
+        ])->validate();
+        $durations = array_map('intval', $base['durations']);
+        $evening = (bool) ($base['evening_prices'] ?? false);
         $rules = ['weekdays' => ['required', 'array', 'min:1'], 'weekdays.*' => ['integer', 'between:0,6', 'distinct'], 'durations' => ['required', 'array', 'min:1'], 'durations.*' => ['integer', Rule::in([15, 60, 90, 120]), 'distinct'], 'opens_at' => ['required', 'date_format:H:i'], 'closes_at' => ['required', 'date_format:H:i', 'after:opens_at'], 'evening_start' => [Rule::requiredIf($evening), 'nullable', 'date_format:H:i']];
         foreach ([15, 60, 90, 120] as $d) {
             $rules['price_'.$d] = [Rule::requiredIf(in_array($d, $durations)), 'nullable', 'integer', 'min:0', 'regex:/^\d+$/D'];

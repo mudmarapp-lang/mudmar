@@ -6,6 +6,7 @@ use App\Models\AccessPass;
 use App\Models\Booking;
 use App\Models\CustomerPackage;
 use App\Models\Organization;
+use App\Models\OrganizationRole;
 use App\Models\OrganizationUser;
 use App\Models\Package;
 use App\Models\Place;
@@ -30,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         date_default_timezone_set('Asia/Riyadh');
-        foreach ([User::class, Organization::class, OrganizationUser::class, Place::class, Package::class, Resource::class, ResourceAvailabilityRule::class, ResourceAvailabilityException::class, ResourceBookingOption::class, ResourcePriceRule::class, Booking::class] as $model) {
+        foreach ([User::class, Organization::class, OrganizationUser::class, OrganizationRole::class, Place::class, Package::class, Resource::class, ResourceAvailabilityRule::class, ResourceAvailabilityException::class, ResourceBookingOption::class, ResourcePriceRule::class, Booking::class] as $model) {
             $model::observe(AuditObserver::class);
         }
         foreach ([Booking::class, CustomerPackage::class, SlotBooking::class, AccessPass::class, Place::class, Resource::class] as $model) {

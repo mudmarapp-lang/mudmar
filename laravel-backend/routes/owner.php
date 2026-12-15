@@ -1,0 +1,48 @@
+<?php
+
+use App\Http\Controllers\Api\Owner\AuthController;
+use App\Http\Controllers\Api\Owner\MemberController;
+use App\Http\Controllers\Api\Owner\OrganizationController;
+use App\Http\Controllers\Api\Owner\PlaceContentController;
+use App\Http\Controllers\Api\Owner\PlaceController;
+use App\Http\Controllers\Api\Owner\RoleController;
+use App\Http\Middleware\EnsureActiveUser;
+use Illuminate\Support\Facades\Route;
+
+Route::post('owner/login', [AuthController::class, 'login'])->middleware('throttle:auth');
+Route::prefix('owner')->name('owner.')->middleware(['auth:sanctum', EnsureActiveUser::class])->group(function (): void {
+    Route::get('organizations', [OrganizationController::class, 'index']);
+    Route::prefix('organizations/{organization}')->group(function (): void {
+        Route::get('access', [OrganizationController::class, 'access']);
+        Route::get('permissions', [OrganizationController::class, 'permissions']);
+        Route::apiResource('roles', RoleController::class);
+        Route::apiResource('users', MemberController::class)->parameters(['users' => 'member']);
+        Route::get('places', [PlaceController::class, 'index']);
+        Route::post('places', [PlaceController::class, 'store']);
+        Route::get('places/{place}', [PlaceController::class, 'show']);
+        Route::patch('places/{place}', [PlaceController::class, 'update']);
+        Route::prefix('places/{place}')->group(function (): void {
+            Route::get('{collection}', [PlaceContentController::class, 'index'])->whereIn('collection', ['resources', 'packages', 'images', 'hours', 'amenities', 'reviews', 'bookings']);
+            Route::post('resources', [PlaceContentController::class, 'saveResource']);
+            Route::get('resources/{resource}', [PlaceContentController::class, 'resource']);
+            Route::patch('resources/{resource}', [PlaceContentController::class, 'saveResource']);
+            Route::get('resources/{resource}/schedule', [PlaceContentController::class, 'schedule']);
+            Route::put('resources/{resource}/schedule', [PlaceContentController::class, 'saveSchedule']);
+            Route::get('resources/{resource}/exceptions', [PlaceContentController::class, 'exceptions']);
+            Route::put('resources/{resource}/exceptions', [PlaceContentController::class, 'saveException']);
+            Route::delete('resources/{resource}/exceptions/{exception}', [PlaceContentController::class, 'deleteException'])->whereNumber('exception');
+            Route::post('packages', [PlaceContentController::class, 'savePackage']);
+            Route::get('packages/{package}', [PlaceContentController::class, 'package']);
+            Route::patch('packages/{package}', [PlaceContentController::class, 'savePackage']);
+            Route::get('packages/{package}/resources', [PlaceContentController::class, 'packageResources']);
+            Route::post('hours', [PlaceContentController::class, 'saveHours']);
+            Route::patch('hours/{hour}', [PlaceContentController::class, 'saveHours'])->whereNumber('hour');
+            Route::delete('hours/{hour}', [PlaceContentController::class, 'deleteHours'])->whereNumber('hour');
+            Route::post('images', [PlaceContentController::class, 'saveImage']);
+            Route::patch('images/{image}', [PlaceContentController::class, 'saveImage'])->whereNumber('image');
+            Route::delete('images/{image}', [PlaceContentController::class, 'deleteImage'])->whereNumber('image');
+            Route::put('images/order', [PlaceContentController::class, 'reorderImages']);
+            Route::patch('reviews/{review}', [PlaceContentController::class, 'moderateReview'])->whereNumber('review');
+        });
+    });
+});
