@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Owner\AuthController;
 use App\Http\Controllers\Api\Owner\MemberController;
+use App\Http\Controllers\Api\Owner\OperationsController;
 use App\Http\Controllers\Api\Owner\OrganizationController;
 use App\Http\Controllers\Api\Owner\PlaceContentController;
 use App\Http\Controllers\Api\Owner\PlaceController;
@@ -11,6 +12,21 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('owner/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 Route::prefix('owner')->name('owner.')->middleware(['auth:sanctum', EnsureActiveUser::class])->group(function (): void {
+    Route::get('places', [OperationsController::class, 'places']);
+    Route::get('dashboard', [OperationsController::class, 'dashboard']);
+    Route::get('bookings', [OperationsController::class, 'bookings']);
+    Route::get('bookings/{booking}', [OperationsController::class, 'booking'])->whereNumber('booking');
+    Route::get('bookings/{booking}/{collection}', [OperationsController::class, 'history'])->whereNumber('booking')->whereIn('collection', ['payments', 'history']);
+    Route::get('booking-requests', [OperationsController::class, 'requests']);
+    Route::get('booking-requests/{entry}', [OperationsController::class, 'requestDetail'])->whereNumber('entry');
+    Route::post('booking-requests/{entry}/accept', [OperationsController::class, 'accept'])->whereNumber('entry');
+    Route::post('booking-requests/{entry}/reject', [OperationsController::class, 'reject'])->whereNumber('entry');
+    Route::get('places/{place}/booking-options/{collection}', [OperationsController::class, 'options'])->whereNumber('place')->whereIn('collection', ['resources', 'packages']);
+    Route::post('places/{place}/quote', [OperationsController::class, 'quote'])->whereNumber('place');
+    Route::get('places/{place}/resources/{resource}/availability', [OperationsController::class, 'availability'])->whereNumber('place')->whereNumber('resource');
+    Route::post('places/{place}/bookings', [OperationsController::class, 'manual'])->whereNumber('place');
+    Route::post('checkins/resolve', [OperationsController::class, 'resolve'])->middleware('throttle:30,1');
+    Route::post('checkins', [OperationsController::class, 'checkIn'])->middleware('throttle:30,1');
     Route::get('organizations', [OrganizationController::class, 'index']);
     Route::post('organizations', [OrganizationController::class, 'store']);
     Route::prefix('organizations/{organization}')->group(function (): void {
@@ -53,3 +69,5 @@ Route::prefix('owner')->name('owner.')->middleware(['auth:sanctum', EnsureActive
         });
     });
 });
+
+Route::post('booking-requests', [OperationsController::class, 'createRequest'])->middleware(['auth:sanctum', EnsureActiveUser::class, 'throttle:30,1']);

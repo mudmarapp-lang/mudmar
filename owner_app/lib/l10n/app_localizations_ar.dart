@@ -539,4 +539,388 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get photoDeleteCover =>
       'سيبقى المكان دون غلاف بعد الحذف حتى تختار صورة أخرى. هل تريد المتابعة؟';
+
+  @override
+  String get ownerSignIn => 'تسجيل دخول المالك';
+
+  @override
+  String get welcomeBack => 'أهلاً بعودتك إلى مضمار';
+
+  @override
+  String get businessCloser => 'أعمالك، أقرب إليك';
+
+  @override
+  String get businessWelcome => 'أهلاً بعودتك. كل ما يخص منشأتك في مكان واحد.';
+
+  @override
+  String get emailHint => 'أدخل بريدك الإلكتروني';
+
+  @override
+  String get passwordHint => 'أدخل كلمة المرور';
+
+  @override
+  String get forgotPassword => 'نسيت كلمة المرور؟';
+
+  @override
+  String get signInHelp => 'المساعدة في تسجيل الدخول';
+
+  @override
+  String get signInHelpBody =>
+      'تواصل مع مدير المنشأة للمساعدة في الدخول أو استعادة كلمة المرور.';
+
+  @override
+  String get organizationPickerBody => 'اعرض بيانات المنشأة المناسبة';
+
+  @override
+  String get placesHeading => 'المنشآت والأماكن';
+
+  @override
+  String get placesSubtitle => 'نظرة موحدة لأعمالك';
+
+  @override
+  String get bookingsSubtitle => 'جدول واضح لكل المواعيد والباقات';
+
+  @override
+  String get moreSubtitle => 'إعدادات تساعد فريقك يعمل بوضوح';
+
+  @override
+  String get manageOrganization => 'إدارة المنشأة';
+
+  @override
+  String get accountPreferences => 'تفضيلات الحساب والدعم';
+
+  @override
+  String get currentOrganization => 'المنشأة الحالية';
+
+  @override
+  String get yourDay => 'يومك في مضمار';
+
+  @override
+  String get photoStudio => 'استوديو الصور';
+
+  @override
+  String get photoStudioHeadline => 'واجهة مكانك تبدأ هنا';
+
+  @override
+  String get photoOptions => 'خيارات الصورة';
+
+  @override
+  String get photoGallery => 'صور المكان';
+
+  @override
+  String get photoHint => 'اختر صورة لتحريرها أو تعيينها كغلاف';
+
+  @override
+  String get coverDescription => 'أول ما يراه عملاؤك في صفحة المكان';
+
+  @override
+  String get noSelectedPhoto => 'أضف صوراً تُعرّف عملاءك بمكانك';
+
+  @override
+  String get billingHeading => 'الهوية القانونية وعنوان الفوترة';
+
+  @override
+  String get organizationStart => 'ابدأ بتنظيم أعمالك';
+
+  @override
+  String get publishPlace => 'نشر المكان';
+
+  @override
+  String get draftPlace => 'تحويل إلى مسودة';
+
+  @override
+  String get archivePlace => 'أرشفة المكان';
+
+  @override
+  String get backToPlace => 'العودة إلى المكان';
+
+  @override
+  String get saveDetails => 'حفظ التفاصيل';
+
+  @override
+  String get confirmLocation => 'تأكيد الموقع';
+
+  @override
+  String get locationHint => 'حرّك الخريطة لتحديد موقع المكان';
+
+  @override
+  String get viewPlaceBookings => 'عرض حجوزات هذا المكان';
+
+  @override
+  String get currencySar => 'ر.س';
+
+  @override
+  String get allOrganizations => 'كل المنشآت';
+
+  @override
+  String get todayLabel => 'اليوم';
+
+  @override
+  String get confirmedIncome => 'دخل الحجوزات المؤكدة';
+
+  @override
+  String get confirmedBookingsToday => 'حجزاً مؤكداً اليوم';
+
+  @override
+  String get collectedLabel => 'تم تحصيله';
+
+  @override
+  String get outstandingLabel => 'المتبقي';
+
+  @override
+  String get bookingsToday => 'حجوزات اليوم';
+
+  @override
+  String get pendingRequests => 'طلبات بانتظارك';
+
+  @override
+  String get reviewRequestsBody => 'راجع الطلبات لتأكيد حجوزات عملائك';
+
+  @override
+  String get nextBooking => 'الحجز القادم';
+
+  @override
+  String get noUpcoming => 'لا توجد حجوزات قادمة اليوم';
+
+  @override
+  String get manualBooking => 'إضافة حجز يدوي';
+
+  @override
+  String get scanBooking => 'مسح رمز الحجز';
+
+  @override
+  String get requestsTitle => 'طلبات الحجز';
+
+  @override
+  String get requestReview => 'مراجعة طلب الحجز';
+
+  @override
+  String get pendingRequestStatus => 'بانتظار الموافقة';
+
+  @override
+  String get acceptedRequestStatus => 'المقبولة';
+
+  @override
+  String get rejectedRequestStatus => 'المرفوضة';
+
+  @override
+  String get acceptRequest => 'الموافقة على الطلب';
+
+  @override
+  String get rejectRequest => 'رفض الطلب مع توضيح السبب';
+
+  @override
+  String get rejectionReason => 'سبب الرفض';
+
+  @override
+  String get requestExpired => 'انتهت صلاحية الطلب';
+
+  @override
+  String get requestDecided => 'تم تحديث الطلب';
+
+  @override
+  String get noPendingRequests => 'لا توجد طلبات في هذه القائمة';
+
+  @override
+  String get bookingDetailsTitle => 'تفاصيل الحجز';
+
+  @override
+  String get customerName => 'اسم العميل';
+
+  @override
+  String get bookingResource => 'الملعب';
+
+  @override
+  String get bookingPackage => 'الباقة';
+
+  @override
+  String get startTime => 'وقت البداية';
+
+  @override
+  String get endTime => 'وقت النهاية';
+
+  @override
+  String get bookingTotal => 'الإجمالي';
+
+  @override
+  String get paidLabel => 'مدفوع';
+
+  @override
+  String get unpaidLabel => 'غير مدفوع';
+
+  @override
+  String get partialPaidLabel => 'مدفوع جزئياً';
+
+  @override
+  String get paymentRecords => 'سجل الدفع';
+
+  @override
+  String get bookingHistory => 'سجل الحجز';
+
+  @override
+  String get createdBy => 'تم الإنشاء بواسطة';
+
+  @override
+  String get manualBookingTitle => 'حجز يدوي جديد';
+
+  @override
+  String get bookingStepOne => '١ من ٣ · المكان والعميل';
+
+  @override
+  String get bookingStepTwo => '٢ من ٣ · اختيار الحجز';
+
+  @override
+  String get bookingStepThree => '٣ من ٣ · المراجعة والتأكيد';
+
+  @override
+  String get bookingNotes => 'ملاحظة · اختياري';
+
+  @override
+  String get chooseBooking => 'متابعة إلى اختيار الحجز';
+
+  @override
+  String get chooseResource => 'اختر الملعب';
+
+  @override
+  String get choosePackage => 'اختر الباقة';
+
+  @override
+  String get chooseDate => 'اختر التاريخ';
+
+  @override
+  String get durationMinutes => 'المدة بالدقائق';
+
+  @override
+  String get availableTimes => 'الأوقات المتاحة';
+
+  @override
+  String get notAvailableTime => 'محجوز';
+
+  @override
+  String get reviewBooking => 'مراجعة الحجز';
+
+  @override
+  String get confirmBooking => 'تأكيد الحجز';
+
+  @override
+  String get payOnArrivalNote =>
+      'سيُؤكد الحجز بالدفع عند الوصول. يُسجّل التحصيل بشكل مستقل.';
+
+  @override
+  String get bookingSaved => 'تم تأكيد الحجز';
+
+  @override
+  String get priceChanged => 'تغير السعر أو التوفر. راجع الحجز وأعد المحاولة.';
+
+  @override
+  String get scanBookingTitle => 'مسح رمز الحجز';
+
+  @override
+  String get scanBookingSubtitle => 'وجّه الكاميرا إلى رمز QR الخاص بالعميل';
+
+  @override
+  String get scanFrameHint => 'ضع رمز QR داخل الإطار';
+
+  @override
+  String get checkBeforeArrival => 'تحقق قبل تسجيل الوصول';
+
+  @override
+  String get checkBeforeArrivalBody =>
+      'تظهر تفاصيل الحجز وصلاحيته قبل تأكيد الوصول.';
+
+  @override
+  String get manualCode => 'إدخال رقم الحجز يدوياً';
+
+  @override
+  String get cameraUnavailable =>
+      'الكاميرا غير متاحة. يمكنك إدخال رقم الحجز يدوياً.';
+
+  @override
+  String get startCamera => 'تشغيل الكاميرا';
+
+  @override
+  String get bookingCode => 'رمز أو رقم الحجز';
+
+  @override
+  String get findBooking => 'البحث عن الحجز';
+
+  @override
+  String get bookingFound => 'تم العثور على الحجز';
+
+  @override
+  String get reviewBeforeCheckIn => 'راجع بيانات الحجز قبل تأكيد الوصول';
+
+  @override
+  String get confirmCheckIn => 'تأكيد تسجيل الوصول';
+
+  @override
+  String get checkInSaved => 'تم تسجيل الوصول';
+
+  @override
+  String get scanAnother => 'إدخال رقم حجز آخر';
+
+  @override
+  String get checkInUnpaid => 'لم يُحصّل المبلغ المستحق لهذا الحجز.';
+
+  @override
+  String get checkInEarly => 'لم يبدأ وقت الحجز بعد.';
+
+  @override
+  String get checkInUsed => 'تم تسجيل الوصول لهذا الحجز مسبقاً.';
+
+  @override
+  String get checkInExhausted => 'استُخدمت جميع جلسات هذه الباقة.';
+
+  @override
+  String get checkInInvalid => 'هذا الحجز غير صالح للدخول الآن.';
+
+  @override
+  String get dailyPackageEntry =>
+      'دخول واحد في اليوم لكل باقة. يُخصم رصيد الجلسات عند تأكيد الوصول.';
+
+  @override
+  String get checkInSelectPlace => 'اختر مكان الوصول أولاً';
+
+  @override
+  String get noAvailableTimes => 'لا توجد أوقات متاحة لهذا اليوم والمدة';
+
+  @override
+  String get financialPartial =>
+      'الأرقام المالية تخص الأماكن المسموح لك بعرض مدفوعاتها.';
+
+  @override
+  String get bookingRefShort => 'رقم الحجز';
+
+  @override
+  String get noFinancialAccess => 'لا تتوفر صلاحية عرض المبالغ';
+
+  @override
+  String get unknownWriteResult =>
+      'تعذر تأكيد النتيجة. أعد المحاولة للتحقق من نفس العملية.';
+
+  @override
+  String get requestsNav => 'الطلبات';
+
+  @override
+  String get refundedLabel => 'مسترد';
+
+  @override
+  String get partiallyRefundedLabel => 'مسترد جزئياً';
+
+  @override
+  String get paymentFailedLabel => 'لم يكتمل الدفع';
+
+  @override
+  String get requestChanged =>
+      'تغيّر السعر أو التوفر. ارفض الطلب واطلب من العميل تقديم طلب جديد.';
+
+  @override
+  String get sessionEntryNote =>
+      'كل تأكيد يستهلك جلسة واحدة. لا تُخصم جلسة بمجرد قراءة الرمز أو البحث عن الحجز.';
+
+  @override
+  String get sessionsRemaining => 'المتبقي الآن';
+
+  @override
+  String get sessionsAfter => 'بعد التأكيد';
 }

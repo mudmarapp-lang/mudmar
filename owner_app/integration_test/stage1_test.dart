@@ -103,10 +103,6 @@ void main() {
         expect(find.text('Choose an organization'), findsOneWidget);
         await tester.tap(find.text('Organization 1'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('place-switch')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Court 8'));
-        await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(
             of: find.byType(NavigationBar),
@@ -114,6 +110,20 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('place-switch')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Court 8'));
+        await tester.pumpAndSettle();
+        // Native secure-storage and access refresh can finish after the first
+        // idle frame. Wait for the authenticated result, not just animations.
+        for (
+          var attempt = 0;
+          attempt < 100 &&
+              find.textContaining('scope-one-booking').evaluate().isEmpty;
+          attempt++
+        ) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         expect(find.textContaining('scope-one-booking'), findsOneWidget);
         await tester.tap(find.byKey(const Key('organization-switch')));
         await tester.pumpAndSettle();

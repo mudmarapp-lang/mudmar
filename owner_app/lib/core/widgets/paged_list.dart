@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/owner_widgets.dart';
 import '../../l10n/localization.dart';
 import '../pagination/paged_controller.dart';
 import 'feedback.dart';
@@ -19,7 +20,7 @@ class PagedList<T> extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       if (controller.items.isEmpty && controller.loading) {
-        return StatusView(message: context.l10n.loading, loading: true);
+        return OwnerSkeletonList(label: context.l10n.loading);
       }
       if (controller.items.isEmpty && controller.error != null) {
         return StatusView(

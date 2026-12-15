@@ -1141,6 +1141,756 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deleting the cover leaves this place without a cover until you choose another photo. Continue?'**
   String get photoDeleteCover;
+
+  /// No description provided for @ownerSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner sign in'**
+  String get ownerSignIn;
+
+  /// No description provided for @welcomeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back to Mudmar'**
+  String get welcomeBack;
+
+  /// No description provided for @businessCloser.
+  ///
+  /// In en, this message translates to:
+  /// **'Your business, closer'**
+  String get businessCloser;
+
+  /// No description provided for @businessWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back. Everything about your organization in one place.'**
+  String get businessWelcome;
+
+  /// No description provided for @emailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email address'**
+  String get emailHint;
+
+  /// No description provided for @passwordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password'**
+  String get passwordHint;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPassword;
+
+  /// No description provided for @signInHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in help'**
+  String get signInHelp;
+
+  /// No description provided for @signInHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact your organization administrator for help signing in or recovering your password.'**
+  String get signInHelpBody;
+
+  /// No description provided for @organizationPickerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'View the right organization'**
+  String get organizationPickerBody;
+
+  /// No description provided for @placesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Organizations and places'**
+  String get placesHeading;
+
+  /// No description provided for @placesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your business in one view'**
+  String get placesSubtitle;
+
+  /// No description provided for @bookingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A clear view of time slots and packages'**
+  String get bookingsSubtitle;
+
+  /// No description provided for @moreSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings that keep your team organized'**
+  String get moreSubtitle;
+
+  /// No description provided for @manageOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Organization management'**
+  String get manageOrganization;
+
+  /// No description provided for @accountPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Account preferences and support'**
+  String get accountPreferences;
+
+  /// No description provided for @currentOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Current organization'**
+  String get currentOrganization;
+
+  /// No description provided for @yourDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Your day in Mudmar'**
+  String get yourDay;
+
+  /// No description provided for @photoStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo studio'**
+  String get photoStudio;
+
+  /// No description provided for @photoStudioHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your place starts here'**
+  String get photoStudioHeadline;
+
+  /// No description provided for @photoOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo options'**
+  String get photoOptions;
+
+  /// No description provided for @photoGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Place photos'**
+  String get photoGallery;
+
+  /// No description provided for @photoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo to edit or set as cover'**
+  String get photoHint;
+
+  /// No description provided for @coverDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The first thing customers see on your place page'**
+  String get coverDescription;
+
+  /// No description provided for @noSelectedPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photos to introduce customers to your place'**
+  String get noSelectedPhoto;
+
+  /// No description provided for @billingHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Legal identity and billing address'**
+  String get billingHeading;
+
+  /// No description provided for @organizationStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start organizing your business'**
+  String get organizationStart;
+
+  /// No description provided for @publishPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish place'**
+  String get publishPlace;
+
+  /// No description provided for @draftPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to draft'**
+  String get draftPlace;
+
+  /// No description provided for @archivePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive place'**
+  String get archivePlace;
+
+  /// No description provided for @backToPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to place'**
+  String get backToPlace;
+
+  /// No description provided for @saveDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Save details'**
+  String get saveDetails;
+
+  /// No description provided for @confirmLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm location'**
+  String get confirmLocation;
+
+  /// No description provided for @locationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the map to choose the location'**
+  String get locationHint;
+
+  /// No description provided for @viewPlaceBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'View this place’s bookings'**
+  String get viewPlaceBookings;
+
+  /// No description provided for @currencySar.
+  ///
+  /// In en, this message translates to:
+  /// **'SAR'**
+  String get currencySar;
+
+  /// No description provided for @allOrganizations.
+  ///
+  /// In en, this message translates to:
+  /// **'All organizations'**
+  String get allOrganizations;
+
+  /// No description provided for @todayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get todayLabel;
+
+  /// No description provided for @confirmedIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed booking value'**
+  String get confirmedIncome;
+
+  /// No description provided for @confirmedBookingsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'confirmed bookings today'**
+  String get confirmedBookingsToday;
+
+  /// No description provided for @collectedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected'**
+  String get collectedLabel;
+
+  /// No description provided for @outstandingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding'**
+  String get outstandingLabel;
+
+  /// No description provided for @bookingsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today’s bookings'**
+  String get bookingsToday;
+
+  /// No description provided for @pendingRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'requests awaiting you'**
+  String get pendingRequests;
+
+  /// No description provided for @reviewRequestsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Review requests to confirm your customers’ bookings'**
+  String get reviewRequestsBody;
+
+  /// No description provided for @nextBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Next booking'**
+  String get nextBooking;
+
+  /// No description provided for @noUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming bookings today'**
+  String get noUpcoming;
+
+  /// No description provided for @manualBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Add manual booking'**
+  String get manualBooking;
+
+  /// No description provided for @scanBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan booking QR'**
+  String get scanBooking;
+
+  /// No description provided for @requestsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking requests'**
+  String get requestsTitle;
+
+  /// No description provided for @requestReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review booking request'**
+  String get requestReview;
+
+  /// No description provided for @pendingRequestStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting approval'**
+  String get pendingRequestStatus;
+
+  /// No description provided for @acceptedRequestStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted'**
+  String get acceptedRequestStatus;
+
+  /// No description provided for @rejectedRequestStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get rejectedRequestStatus;
+
+  /// No description provided for @acceptRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept request'**
+  String get acceptRequest;
+
+  /// No description provided for @rejectRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject with a reason'**
+  String get rejectRequest;
+
+  /// No description provided for @rejectionReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason'**
+  String get rejectionReason;
+
+  /// No description provided for @requestExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Request expired'**
+  String get requestExpired;
+
+  /// No description provided for @requestDecided.
+  ///
+  /// In en, this message translates to:
+  /// **'Request updated'**
+  String get requestDecided;
+
+  /// No description provided for @noPendingRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'No requests in this list'**
+  String get noPendingRequests;
+
+  /// No description provided for @bookingDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking details'**
+  String get bookingDetailsTitle;
+
+  /// No description provided for @customerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer name'**
+  String get customerName;
+
+  /// No description provided for @bookingResource.
+  ///
+  /// In en, this message translates to:
+  /// **'Resource'**
+  String get bookingResource;
+
+  /// No description provided for @bookingPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get bookingPackage;
+
+  /// No description provided for @startTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Start time'**
+  String get startTime;
+
+  /// No description provided for @endTime.
+  ///
+  /// In en, this message translates to:
+  /// **'End time'**
+  String get endTime;
+
+  /// No description provided for @bookingTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get bookingTotal;
+
+  /// No description provided for @paidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get paidLabel;
+
+  /// No description provided for @unpaidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid'**
+  String get unpaidLabel;
+
+  /// No description provided for @partialPaidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially paid'**
+  String get partialPaidLabel;
+
+  /// No description provided for @paymentRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment records'**
+  String get paymentRecords;
+
+  /// No description provided for @bookingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking history'**
+  String get bookingHistory;
+
+  /// No description provided for @createdBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Created by'**
+  String get createdBy;
+
+  /// No description provided for @manualBookingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New manual booking'**
+  String get manualBookingTitle;
+
+  /// No description provided for @bookingStepOne.
+  ///
+  /// In en, this message translates to:
+  /// **'1 of 3 · Place and customer'**
+  String get bookingStepOne;
+
+  /// No description provided for @bookingStepTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'2 of 3 · Choose a booking'**
+  String get bookingStepTwo;
+
+  /// No description provided for @bookingStepThree.
+  ///
+  /// In en, this message translates to:
+  /// **'3 of 3 · Review and confirm'**
+  String get bookingStepThree;
+
+  /// No description provided for @bookingNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Note · optional'**
+  String get bookingNotes;
+
+  /// No description provided for @chooseBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to booking selection'**
+  String get chooseBooking;
+
+  /// No description provided for @chooseResource.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a resource'**
+  String get chooseResource;
+
+  /// No description provided for @choosePackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a package'**
+  String get choosePackage;
+
+  /// No description provided for @chooseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date'**
+  String get chooseDate;
+
+  /// No description provided for @durationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration in minutes'**
+  String get durationMinutes;
+
+  /// No description provided for @availableTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Available times'**
+  String get availableTimes;
+
+  /// No description provided for @notAvailableTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get notAvailableTime;
+
+  /// No description provided for @reviewBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Review booking'**
+  String get reviewBooking;
+
+  /// No description provided for @confirmBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm booking'**
+  String get confirmBooking;
+
+  /// No description provided for @payOnArrivalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The booking will be confirmed with payment due on arrival. Collection is recorded separately.'**
+  String get payOnArrivalNote;
+
+  /// No description provided for @bookingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking confirmed'**
+  String get bookingSaved;
+
+  /// No description provided for @priceChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Price or availability changed. Review the booking and try again.'**
+  String get priceChanged;
+
+  /// No description provided for @scanBookingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan booking QR'**
+  String get scanBookingTitle;
+
+  /// No description provided for @scanBookingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the customer’s QR code'**
+  String get scanBookingSubtitle;
+
+  /// No description provided for @scanFrameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Place the QR code inside the frame'**
+  String get scanFrameHint;
+
+  /// No description provided for @checkBeforeArrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify before check-in'**
+  String get checkBeforeArrival;
+
+  /// No description provided for @checkBeforeArrivalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking details and eligibility appear before you confirm check-in.'**
+  String get checkBeforeArrivalBody;
+
+  /// No description provided for @manualCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter booking reference manually'**
+  String get manualCode;
+
+  /// No description provided for @cameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera unavailable. Enter the booking reference manually.'**
+  String get cameraUnavailable;
+
+  /// No description provided for @startCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Start camera'**
+  String get startCamera;
+
+  /// No description provided for @bookingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code or booking reference'**
+  String get bookingCode;
+
+  /// No description provided for @findBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Find booking'**
+  String get findBooking;
+
+  /// No description provided for @bookingFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking found'**
+  String get bookingFound;
+
+  /// No description provided for @reviewBeforeCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the booking before confirming check-in'**
+  String get reviewBeforeCheckIn;
+
+  /// No description provided for @confirmCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm check-in'**
+  String get confirmCheckIn;
+
+  /// No description provided for @checkInSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in'**
+  String get checkInSaved;
+
+  /// No description provided for @scanAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter another booking reference'**
+  String get scanAnother;
+
+  /// No description provided for @checkInUnpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount due has not been collected.'**
+  String get checkInUnpaid;
+
+  /// No description provided for @checkInEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'The booking has not started yet.'**
+  String get checkInEarly;
+
+  /// No description provided for @checkInUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This booking has already been checked in.'**
+  String get checkInUsed;
+
+  /// No description provided for @checkInExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'This package has no remaining sessions.'**
+  String get checkInExhausted;
+
+  /// No description provided for @checkInInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This booking is not valid for entry now.'**
+  String get checkInInvalid;
+
+  /// No description provided for @dailyPackageEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'One entry per package per day. A session is deducted on confirmed entry.'**
+  String get dailyPackageEntry;
+
+  /// No description provided for @checkInSelectPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the check-in place first'**
+  String get checkInSelectPlace;
+
+  /// No description provided for @noAvailableTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'No available times for this date and duration'**
+  String get noAvailableTimes;
+
+  /// No description provided for @financialPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Financial totals cover places whose payments you may view.'**
+  String get financialPartial;
+
+  /// No description provided for @bookingRefShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking reference'**
+  String get bookingRefShort;
+
+  /// No description provided for @noFinancialAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view amounts'**
+  String get noFinancialAccess;
+
+  /// No description provided for @unknownWriteResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to confirm the result. Retry to verify the same operation.'**
+  String get unknownWriteResult;
+
+  /// No description provided for @requestsNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get requestsNav;
+
+  /// No description provided for @refundedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded'**
+  String get refundedLabel;
+
+  /// No description provided for @partiallyRefundedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially refunded'**
+  String get partiallyRefundedLabel;
+
+  /// No description provided for @paymentFailedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment failed'**
+  String get paymentFailedLabel;
+
+  /// No description provided for @requestChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Price or availability changed. Reject this request and ask the customer to submit a new one.'**
+  String get requestChanged;
+
+  /// No description provided for @sessionEntryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Each explicit confirmation consumes one session. Scanning or looking up a booking does not use a session.'**
+  String get sessionEntryNote;
+
+  /// No description provided for @sessionsRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions remaining'**
+  String get sessionsRemaining;
+
+  /// No description provided for @sessionsAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After confirmation'**
+  String get sessionsAfter;
 }
 
 class _AppLocalizationsDelegate

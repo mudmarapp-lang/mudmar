@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../core/design/app_theme.dart';
+import '../../core/design/owner_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,18 +34,23 @@ class _OrganizationScreenState extends ConsumerState<OrganizationScreen> {
   Widget build(BuildContext context) {
     final workspace = ref.watch(ownerContextProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.chooseOrganization),
-        actions: const [LanguageButton(), SignOutButton()],
-      ),
       body: SafeArea(
         child: Column(
           children: [
+            OwnerHeader(
+              title: context.l10n.chooseOrganization,
+              subtitle: context.l10n.organizationPickerBody,
+              actions: const [LanguageButton(), SignOutButton()],
+            ),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: TextField(
                 maxLength: 100,
-                decoration: InputDecoration(labelText: context.l10n.search),
+                decoration: InputDecoration(
+                  hintText: context.l10n.search,
+                  counterText: '',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                ),
                 onChanged: (value) {
                   debounce?.cancel();
                   debounce = Timer(
@@ -62,10 +69,20 @@ class _OrganizationScreenState extends ConsumerState<OrganizationScreen> {
             Expanded(
               child: PagedList<Organization>(
                 controller: workspace.organizations,
-                itemBuilder: (context, organization) => ListTile(
-                  title: Text(organization.name),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => workspace.selectOrganization(organization),
+                itemBuilder: (context, organization) => Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+                  child: OwnerMenuRow(
+                    title: organization.name,
+                    trailing: Text(
+                      context.l10n.select,
+                      style: const TextStyle(
+                        color: AppColors.brand,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onTap: () => workspace.selectOrganization(organization),
+                  ),
                 ),
               ),
             ),
@@ -86,77 +103,92 @@ class AccessStatusScreen extends ConsumerWidget {
     final loading = path == '/access-loading';
     final empty = path == '/no-access';
     final denied = path == '/access-denied';
+    final title = loading
+        ? context.l10n.checkAccess
+        : empty
+        ? context.l10n.chooseOrganization
+        : denied
+        ? context.l10n.accessDenied
+        : context.l10n.unableToLoad;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.appTitle),
-        actions: const [LanguageButton(), SignOutButton()],
-      ),
       body: SafeArea(
-        child: ListenableBuilder(
-          listenable: session,
-          builder: (context, _) => Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+        bottom: false,
+        child: Column(
+          children: [
+            OwnerHeader(
+              title: title,
+              subtitle: workspace.organization?.name,
+              actions: const [LanguageButton(), SignOutButton()],
+            ),
+            Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    StatusView(
-                      loading: loading,
-                      message: loading
-                          ? context.l10n.checkAccess
-                          : empty
-                          ? context.l10n.noAccess
-                          : denied
-                          ? context.l10n.accessChanged
-                          : failureMessage(context, workspace.error),
-                    ),
-                    if (!loading) ...[
-                      Text(
-                        empty
-                            ? context.l10n.noAccessBody
+                padding: const EdgeInsets.fromLTRB(20, 52, 20, 32),
+                child: ListenableBuilder(
+                  listenable: session,
+                  builder: (context, _) => Column(
+                    children: [
+                      StatusView(
+                        loading: loading,
+                        message: loading
+                            ? context.l10n.checkAccess
+                            : empty
+                            ? context.l10n.noAccess
                             : denied
-                            ? context.l10n.accessChangedBody
-                            : context.l10n.unableToLoad,
-                        textAlign: TextAlign.center,
+                            ? context.l10n.accessChanged
+                            : failureMessage(context, workspace.error),
                       ),
-                      const SizedBox(height: 20),
-                      if (empty && workspace.canCreateOrganization)
-                        TextButton(
-                          onPressed: () => context.go('/organization/new'),
-                          child: Text(context.l10n.newOrganization),
+                      if (!loading) ...[
+                        Text(
+                          empty
+                              ? context.l10n.noAccessBody
+                              : denied
+                              ? context.l10n.accessChangedBody
+                              : context.l10n.unableToLoad,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 14,
+                          ),
                         ),
-                      FilledButton(
-                        onPressed: () => workspace.organization == null
-                            ? workspace.bootstrap()
-                            : workspace.refreshAccess(),
-                        child: Text(context.l10n.retry),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton(
-                        onPressed: () async {
-                          if (await ref
-                              .read(editGuardProvider)
-                              .leave(context)) {
-                            workspace.chooseOrganization();
-                          }
-                        },
-                        child: Text(context.l10n.tryAnotherOrganization),
-                      ),
-                      if (workspace.status == OwnerContextStatus.ready)
-                        TextButton(
-                          onPressed: () => context.go('/'),
-                          child: Text(context.l10n.home),
+                        const SizedBox(height: 20),
+                        if (empty && workspace.canCreateOrganization)
+                          TextButton(
+                            onPressed: () => context.go('/organization/new'),
+                            child: Text(context.l10n.newOrganization),
+                          ),
+                        OutlinedButton(
+                          onPressed: () async {
+                            if (await ref
+                                .read(editGuardProvider)
+                                .leave(context)) {
+                              workspace.chooseOrganization();
+                            }
+                          },
+                          child: Text(context.l10n.tryAnotherOrganization),
                         ),
-                      if (session.error != null)
-                        Text(failureMessage(context, session.error)),
+                        if (workspace.status == OwnerContextStatus.ready)
+                          TextButton(
+                            onPressed: () => context.go('/'),
+                            child: Text(context.l10n.home),
+                          ),
+                        if (session.error != null)
+                          Text(failureMessage(context, session.error)),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            if (!loading)
+              OwnerActionDock(
+                child: FilledButton(
+                  onPressed: () => workspace.organization == null
+                      ? workspace.bootstrap()
+                      : workspace.refreshAccess(),
+                  child: Text(context.l10n.retry),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -194,21 +226,15 @@ class OwnerShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final workspace = ref.watch(ownerContextProvider);
-    final destinations = <({String path, String label, IconData icon})>[
-      (path: '/', label: context.l10n.home, icon: Icons.home_outlined),
-      if (workspace.allows('places.view'))
-        (
-          path: '/places',
-          label: context.l10n.places,
-          icon: Icons.place_outlined,
-        ),
+    final destinations = <({String path, String label, String icon})>[
+      (path: '/', label: context.l10n.home, icon: 'house'),
       if (workspace.allows('bookings.view'))
-        (
-          path: '/bookings',
-          label: context.l10n.bookings,
-          icon: Icons.calendar_month_outlined,
-        ),
-      (path: '/more', label: context.l10n.more, icon: Icons.more_horiz),
+        (path: '/bookings', label: context.l10n.bookings, icon: 'clock'),
+      if (workspace.allows('bookings.manage'))
+        (path: '/requests', label: context.l10n.requestsNav, icon: 'bell'),
+      if (workspace.allows('places.view'))
+        (path: '/places', label: context.l10n.places, icon: 'pin'),
+      (path: '/more', label: context.l10n.more, icon: 'user'),
     ];
     final selected = destinations.indexWhere(
       (destination) =>
@@ -217,65 +243,64 @@ class OwnerShell extends ConsumerWidget {
           destination.path == '/more' && path.startsWith('/organization/'),
     );
     final wide = MediaQuery.sizeOf(context).width >= 760;
+    final isRoot = ['/places', '/bookings', '/more'].contains(path);
+    final title = switch (path) {
+      '/places' => context.l10n.placesHeading,
+      '/bookings' => context.l10n.bookings,
+      '/more' => context.l10n.more,
+      _ => context.l10n.yourDay,
+    };
+    final subtitle = switch (path) {
+      '/places' => context.l10n.placesSubtitle,
+      '/bookings' => context.l10n.bookingsSubtitle,
+      '/more' => context.l10n.moreSubtitle,
+      _ => workspace.organization?.name ?? '',
+    };
     final body = Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              TextButton.icon(
-                key: const Key('organization-switch'),
-                onPressed: () async {
-                  if (await ref.read(editGuardProvider).leave(context)) {
-                    workspace.chooseOrganization();
-                  }
-                },
-                icon: const Icon(Icons.business_outlined),
-                label: Text(
-                  workspace.organization?.name ?? context.l10n.organizations,
+        if (isRoot) ...[
+          OwnerHeader(title: title, subtitle: subtitle),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton.icon(
+                    key: const Key('organization-switch'),
+                    style: TextButton.styleFrom(
+                      alignment: AlignmentDirectional.centerStart,
+                      padding: EdgeInsets.zero,
+                    ),
+                    onPressed: () async {
+                      if (await ref.read(editGuardProvider).leave(context)) {
+                        workspace.chooseOrganization();
+                      }
+                    },
+                    icon: const Icon(Icons.expand_more, size: 18),
+                    label: Text(
+                      workspace.organization?.name ??
+                          context.l10n.organizations,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
-              ),
-              if (workspace.allows('places.view'))
-                TextButton.icon(
-                  key: const Key('place-switch'),
-                  onPressed: () => choosePlace(context, ref),
-                  icon: const Icon(Icons.place_outlined),
-                  label: Text(workspace.place?.name ?? context.l10n.allPlaces),
-                ),
-              if (workspace.place != null)
-                TextButton(
-                  onPressed: () async {
-                    if (await ref.read(editGuardProvider).leave(context)) {
-                      workspace.selectPlace(null);
-                    }
-                  },
-                  child: Text(context.l10n.allPlaces),
-                ),
-            ],
+                if (path == '/bookings' && workspace.allows('places.view'))
+                  TextButton(
+                    key: const Key('place-switch'),
+                    onPressed: () => choosePlace(context, ref),
+                    child: Text(
+                      workspace.place?.name ?? context.l10n.choosePlace,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
         Expanded(child: child),
       ],
     );
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.appTitle),
-        actions: [
-          IconButton(
-            tooltip: context.l10n.refreshAccess,
-            onPressed: () async {
-              if (await ref.read(editGuardProvider).leave(context)) {
-                workspace.refreshAccess();
-              }
-            },
-            icon: const Icon(Icons.refresh),
-          ),
-          const LanguageButton(),
-        ],
-      ),
       body: SafeArea(
         child: wide
             ? Row(
@@ -288,7 +313,11 @@ class OwnerShell extends ConsumerWidget {
                     destinations: [
                       for (final destination in destinations)
                         NavigationRailDestination(
-                          icon: Icon(destination.icon),
+                          icon: OwnerDesignIcon(
+                            destination.icon,
+                            color: AppColors.muted,
+                          ),
+                          selectedIcon: OwnerDesignIcon(destination.icon),
                           label: Text(destination.label),
                         ),
                     ],
@@ -300,16 +329,28 @@ class OwnerShell extends ConsumerWidget {
             : body,
       ),
       bottomNavigationBar:
-          wide || !['/', '/places', '/bookings', '/more'].contains(path)
+          wide ||
+              ![
+                '/',
+                '/places',
+                '/bookings',
+                '/requests',
+                '/more',
+              ].contains(path)
           ? null
           : NavigationBar(
+              height: MediaQuery.textScalerOf(context).scale(11) > 16 ? 96 : 56,
               selectedIndex: selected < 0 ? 0 : selected,
               onDestinationSelected: (index) =>
                   context.go(destinations[index].path),
               destinations: [
                 for (final destination in destinations)
                   NavigationDestination(
-                    icon: Icon(destination.icon),
+                    icon: OwnerDesignIcon(
+                      destination.icon,
+                      color: AppColors.muted,
+                    ),
+                    selectedIcon: OwnerDesignIcon(destination.icon),
                     label: destination.label,
                   ),
               ],
@@ -324,32 +365,24 @@ class WorkspaceHome extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final workspace = ref.watch(ownerContextProvider);
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
-        Text(
-          context.l10n.yourWork,
-          style: Theme.of(context).textTheme.headlineMedium,
+        OwnerFeature(
+          eyebrow: context.l10n.appTitle,
+          title: context.l10n.welcome,
+          body: context.l10n.welcomeBody,
         ),
-        const SizedBox(height: 8),
-        Text(context.l10n.yourWorkBody),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         if (workspace.allows('places.view'))
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.place_outlined),
-              title: Text(context.l10n.viewPlaces),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go('/places'),
-            ),
+          OwnerMenuRow(
+            title: context.l10n.viewPlaces,
+            onTap: () => context.go('/places'),
           ),
+        const SizedBox(height: 12),
         if (workspace.allows('bookings.view'))
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.calendar_month_outlined),
-              title: Text(context.l10n.viewBookings),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go('/bookings'),
-            ),
+          OwnerMenuRow(
+            title: context.l10n.viewBookings,
+            onTap: () => context.go('/bookings'),
           ),
       ],
     );
@@ -430,9 +463,44 @@ class _BookingListState extends ConsumerState<_BookingList> {
   Widget build(BuildContext context) => PagedList<OwnerBooking>(
     controller: bookings,
     emptyMessage: context.l10n.noBookings,
-    itemBuilder: (context, booking) => ListTile(
-      title: Text('${context.l10n.bookingReference}: ${booking.reference}'),
-      subtitle: Text(bookingStatus(context, booking.status)),
+    itemBuilder: (context, booking) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: OwnerSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              bookingStatus(context, booking.status),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.brand,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${context.l10n.bookingReference}: ${booking.reference}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              booking.type == 'slot'
+                  ? context.l10n.slotsOnly
+                  : context.l10n.packagesOnly,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${booking.totalRiyal} ${context.l10n.currencySar}',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.brand,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -455,38 +523,74 @@ class WorkspaceAccount extends ConsumerWidget {
     return ListenableBuilder(
       listenable: session,
       builder: (context, _) => ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
-          Text(
-            context.l10n.account,
-            style: Theme.of(context).textTheme.headlineMedium,
+          OwnerValue(
+            label: context.l10n.signedInAs,
+            value: session.user?.name ?? '',
           ),
-          const SizedBox(height: 16),
-          Text(session.user?.name ?? ''),
-          Text(session.user?.email ?? ''),
+          const SizedBox(height: 20),
+          Text(
+            context.l10n.manageOrganization,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          OwnerSurface(
+            padding: EdgeInsets.zero,
+            radius: 20,
+            child: Column(
+              children: [
+                if (workspace.canCreateOrganization)
+                  OwnerMenuRow(
+                    title: context.l10n.newOrganization,
+                    onTap: () => context.go('/organization/new'),
+                  ),
+                if (workspace.allows(
+                  'organizations.manage',
+                  organizationWide: true,
+                ))
+                  OwnerMenuRow(
+                    title: context.l10n.organizationDetails,
+                    onTap: () => context.go('/organization/edit'),
+                  ),
+                if (workspace.allows('billing.view', organizationWide: true))
+                  OwnerMenuRow(
+                    title: context.l10n.billingDetails,
+                    onTap: () => context.go('/organization/billing'),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            context.l10n.accountPreferences,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          OwnerSurface(
+            padding: EdgeInsets.zero,
+            radius: 20,
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(children: [Expanded(child: LanguageButton())]),
+                ),
+                OwnerMenuRow(
+                  title: context.l10n.refreshAccess,
+                  onTap: workspace.refreshAccess,
+                ),
+                const SignOutButton(),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
           Text(
             workspace.access?.scope == 'all'
                 ? context.l10n.allPlaceAccess
                 : context.l10n.specificPlaceAccess,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 16),
-          if (workspace.canCreateOrganization)
-            ListTile(
-              title: Text(context.l10n.newOrganization),
-              onTap: () => context.go('/organization/new'),
-            ),
-          if (workspace.allows('organizations.manage', organizationWide: true))
-            ListTile(
-              title: Text(context.l10n.organizationDetails),
-              onTap: () => context.go('/organization/edit'),
-            ),
-          if (workspace.allows('billing.view', organizationWide: true))
-            ListTile(
-              title: Text(context.l10n.billingDetails),
-              onTap: () => context.go('/organization/billing'),
-            ),
-          const SignOutButton(),
           if (session.error != null)
             Text(failureMessage(context, session.error)),
         ],

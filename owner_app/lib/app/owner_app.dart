@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/design/app_theme.dart';
+import '../features/operations/operations_screens.dart';
+import '../core/design/owner_widgets.dart';
 import '../core/network/api_client.dart';
 import '../core/widgets/feedback.dart';
 import '../features/auth/session_controller.dart';
@@ -25,6 +27,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     '/places',
     '/bookings',
     '/more',
+    '/requests',
+    '/manual-booking',
+    '/check-in',
     '/organization/new',
     '/organization/edit',
     '/organization/billing',
@@ -34,7 +39,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       RegExp(
         r'^/places/[1-9]\d*(?:/(?:edit|location|amenities|hours|photos|preview|status))?$',
       ).hasMatch(path) ||
-      path == '/places/new';
+      path == '/places/new' ||
+      RegExp(
+        r'^/(?:bookings/[1-9]\d*(?:/(?:payments|history))?|requests/[1-9]\d*)$',
+      ).hasMatch(path);
   bool permitted(String path) {
     if (path.startsWith('/places')) {
       if (!workspace.allows('places.view')) return false;
@@ -131,7 +139,47 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: child,
         ),
         routes: [
-          GoRoute(path: '/', builder: (_, _) => const WorkspaceHome()),
+          GoRoute(path: '/', builder: (_, _) => const OwnerDashboard()),
+          GoRoute(
+            path: '/requests',
+            builder: (_, _) => const RequestListScreen(),
+          ),
+          GoRoute(
+            path: '/requests/:id',
+            builder: (_, state) =>
+                RequestDetailScreen(id: int.parse(state.pathParameters['id']!)),
+          ),
+          GoRoute(
+            path: '/manual-booking',
+            builder: (_, _) => const ManualBookingScreen(),
+          ),
+          GoRoute(
+            path: '/check-in',
+            builder: (_, state) {
+              final info = state.extra is Map ? state.extra! as Map : const {};
+              return CheckInScreen(
+                placeId:
+                    (info['place_id'] as int?) ??
+                    int.tryParse(state.uri.queryParameters['place_id'] ?? ''),
+                code:
+                    (info['code'] as String?) ??
+                    state.uri.queryParameters['code'],
+              );
+            },
+          ),
+          GoRoute(
+            path: '/bookings/:id',
+            builder: (_, state) => OperationalBookingScreen(
+              id: int.parse(state.pathParameters['id']!),
+            ),
+          ),
+          GoRoute(
+            path: '/bookings/:id/:collection',
+            builder: (_, state) => BookingRecordsScreen(
+              id: int.parse(state.pathParameters['id']!),
+              collection: state.pathParameters['collection']!,
+            ),
+          ),
           GoRoute(
             path: '/places',
             builder: (_, _) => const PlacesScreen(),
@@ -325,121 +373,160 @@ class _SignInScreenState extends ConsumerState<_SignInScreen> {
     if (mounted) password.clear();
   }
 
+  void help() => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(context.l10n.signInHelp),
+      content: Text(context.l10n.signInHelpBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.l10n.continueLabel),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.appTitle),
-        actions: const [LanguageButton()],
-      ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListenableBuilder(
-              listenable: session,
-              builder: (context, _) => SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Form(
-                  key: form,
-                  child: AutofillGroup(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Icon(
-                          Icons.sports_tennis,
-                          size: 56,
-                          color: AppColors.brand,
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          context.l10n.welcome,
-                          style: Theme.of(context).textTheme.headlineMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(context.l10n.welcomeBody),
-                        const SizedBox(height: 32),
-                        TextFormField(
-                          controller: email,
-                          enabled: !session.busy,
-                          maxLength: 255,
-                          keyboardType: TextInputType.emailAddress,
-                          textDirection: TextDirection.ltr,
-                          textInputAction: TextInputAction.next,
-                          autofillHints: const [AutofillHints.username],
-                          decoration: InputDecoration(
-                            labelText: context.l10n.email,
-                            counterText: '',
-                          ),
-                          validator: (value) =>
-                              FormValidation.email(context, value),
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: password,
-                          enabled: !session.busy,
-                          obscureText: obscure,
-                          maxLength: 255,
-                          enableSuggestions: false,
-                          autocorrect: false,
-                          textInputAction: TextInputAction.done,
-                          autofillHints: const [AutofillHints.password],
-                          onFieldSubmitted: (_) {
-                            if (!session.busy) submit();
-                          },
-                          decoration: InputDecoration(
-                            labelText: context.l10n.password,
-                            counterText: '',
-                            suffixIcon: IconButton(
-                              tooltip: obscure
-                                  ? context.l10n.showPassword
-                                  : context.l10n.hidePassword,
-                              onPressed: () =>
-                                  setState(() => obscure = !obscure),
-                              icon: Icon(
-                                obscure
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
+        bottom: false,
+        child: ListenableBuilder(
+          listenable: session,
+          builder: (context, _) => Column(
+            children: [
+              OwnerHeader(
+                title: context.l10n.ownerSignIn,
+                subtitle: context.l10n.welcomeBack,
+                actions: const [LanguageButton()],
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: Form(
+                        key: form,
+                        child: AutofillGroup(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              OwnerFeature(
+                                eyebrow: context.l10n.appTitle,
+                                title: context.l10n.businessCloser,
+                                body: context.l10n.businessWelcome,
                               ),
-                            ),
-                          ),
-                          validator: (value) =>
-                              FormValidation.required(context, value),
-                        ),
-                        if (session.error != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: Text(
-                              session.error is ApiFailure &&
-                                      (session.error as ApiFailure).kind ==
-                                          ApiFailureKind.validation
-                                  ? context.l10n.invalidCredentials
-                                  : failureMessage(context, session.error),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 24),
-                        FilledButton(
-                          onPressed: session.busy ? null : submit,
-                          child: session.busy
-                              ? SizedBox.square(
-                                  dimension: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    semanticsLabel: context.l10n.loading,
+                              const SizedBox(height: 18),
+                              OwnerFieldLabel(
+                                label: context.l10n.email,
+                                child: TextFormField(
+                                  controller: email,
+                                  enabled: !session.busy,
+                                  maxLength: 255,
+                                  keyboardType: TextInputType.emailAddress,
+                                  textDirection: TextDirection.ltr,
+                                  textInputAction: TextInputAction.next,
+                                  autofillHints: const [AutofillHints.username],
+                                  decoration: InputDecoration(
+                                    hintText: context.l10n.emailHint,
+                                    counterText: '',
                                   ),
-                                )
-                              : Text(context.l10n.signIn),
+                                  validator: (value) =>
+                                      FormValidation.email(context, value),
+                                ),
+                              ),
+                              const SizedBox(height: 28),
+                              OwnerFieldLabel(
+                                label: context.l10n.password,
+                                child: TextFormField(
+                                  controller: password,
+                                  enabled: !session.busy,
+                                  obscureText: obscure,
+                                  maxLength: 255,
+                                  enableSuggestions: false,
+                                  autocorrect: false,
+                                  textInputAction: TextInputAction.done,
+                                  autofillHints: const [AutofillHints.password],
+                                  onFieldSubmitted: (_) {
+                                    if (!session.busy) submit();
+                                  },
+                                  decoration: InputDecoration(
+                                    hintText: context.l10n.passwordHint,
+                                    counterText: '',
+                                    suffixIcon: IconButton(
+                                      tooltip: obscure
+                                          ? context.l10n.showPassword
+                                          : context.l10n.hidePassword,
+                                      onPressed: () =>
+                                          setState(() => obscure = !obscure),
+                                      icon: Icon(
+                                        obscure
+                                            ? Icons.visibility_outlined
+                                            : Icons.visibility_off_outlined,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                                  validator: (value) =>
+                                      FormValidation.required(context, value),
+                                ),
+                              ),
+                              if (session.error != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 16),
+                                  child: Text(
+                                    session.error is ApiFailure &&
+                                            (session.error as ApiFailure)
+                                                    .kind ==
+                                                ApiFailureKind.validation
+                                        ? context.l10n.invalidCredentials
+                                        : failureMessage(
+                                            context,
+                                            session.error,
+                                          ),
+                                    style: TextStyle(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(height: 18),
+                              TextButton(
+                                onPressed: help,
+                                child: Text(context.l10n.forgotPassword),
+                              ),
+                              const SizedBox(height: 12),
+                              TextButton(
+                                onPressed: help,
+                                child: Text(context.l10n.signInHelp),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+              OwnerActionDock(
+                child: FilledButton(
+                  onPressed: session.busy ? null : submit,
+                  child: session.busy
+                      ? SizedBox.square(
+                          dimension: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: context.l10n.loading,
+                          ),
+                        )
+                      : Text(context.l10n.signIn),
+                ),
+              ),
+            ],
           ),
         ),
       ),

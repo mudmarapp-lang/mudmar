@@ -72,9 +72,23 @@ class BookingService
 
     public function confirm(Booking $booking, User $actor): Booking
     {
-        return DB::transaction(function () use ($booking, $actor) {
+        return $this->confirmBooking($booking, $actor, false);
+    }
+
+    public function confirmForOwner(Booking $booking, User $actor): Booking
+    {
+        return $this->confirmBooking($booking, $actor, true);
+    }
+
+    private function confirmBooking(Booking $booking, User $actor, bool $owner): Booking
+    {
+        return DB::transaction(function () use ($booking, $actor, $owner) {
             $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
-            abort_unless($actor->is_admin || ($booking->type === 'slot' && $booking->user_id === $actor->id), 403);
+            if ($owner) {
+                app(OwnerScopeService::class)->authorize($actor, $booking->place_id, 'bookings.manage');
+            } else {
+                abort_unless($actor->is_admin || ($booking->type === 'slot' && $booking->user_id === $actor->id), 403);
+            }
             if ($booking->status === 'confirmed') {
                 return $booking;
             }
@@ -128,9 +142,10 @@ class BookingService
 
     public function expireHolds(?int $resourceId = null): int
     {
-        $ids = SlotBooking::query()->when($resourceId, fn ($q) => $q->where('resource_id', $resourceId))->where('hold_expires_at', '<=', now())->whereHas('booking', fn ($q) => $q->where('status', 'pending'))->pluck('booking_id');
+        $ids = SlotBooking::query()->when($resourceId, fn ($q) => $q->where('resource_id', $resourceId))->where('hold_expires_at', '<=', now())->whereHas('booking', fn ($q) => $q->where('status', 'pending'))->orderBy('id')->lazyById(100);
         $count = 0;
-        foreach ($ids as $id) {
+        foreach ($ids as $expiredSlot) {
+            $id = $expiredSlot->booking_id;
             DB::transaction(function () use ($id, &$count) {
                 $b = Booking::query()->lockForUpdate()->find($id);
                 if ($b?->status === 'pending' && $b->slotBooking->hold_expires_at->lessThanOrEqualTo(now())) {

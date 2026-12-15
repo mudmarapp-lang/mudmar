@@ -19,7 +19,8 @@ void main() {
       await tester.enterText(find.byKey(const Key('address')), 'Native street');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      await tapText(tester, 'Category: Select');
+      await tester.tap(find.byKey(const Key('category-picker')));
+      await tester.pumpAndSettle();
       await tapText(tester, 'Padel');
       await tapText(tester, 'Save');
       expect(api.record['status'], 'draft');
@@ -68,10 +69,7 @@ void main() {
       expect(api.record['latitude'], 25);
       container.read(routerProvider).go('/places/9/status');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Draft'));
-      await tester.pumpAndSettle();
-      await tapText(tester, 'Published');
-      await tapText(tester, 'Save');
+      await tapText(tester, 'Publish place');
       await tapText(tester, 'Confirm');
       expect(api.record['status'], 'published');
       container.read(routerProvider).go('/places/9/preview');

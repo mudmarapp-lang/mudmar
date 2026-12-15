@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../core/design/app_theme.dart';
+import '../../core/design/owner_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -75,11 +77,18 @@ class _AmenitiesScreenState extends ConsumerState<AmenitiesScreen>
   @override
   Widget build(BuildContext context) => PlacePage(
     title: context.l10n.amenities,
+    subtitle: widget.place.name,
+    footer: editable
+        ? FilledButton(
+            onPressed: busy || changes.isEmpty ? null : submit,
+            child: Text(context.l10n.save),
+          )
+        : null,
     child: Column(
       children: [
         if (!widget.preview)
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: TextField(
               maxLength: 100,
               decoration: InputDecoration(labelText: context.l10n.search),
@@ -128,14 +137,6 @@ class _AmenitiesScreenState extends ConsumerState<AmenitiesScreen>
           ),
         ),
         feedback(),
-        if (editable)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: FilledButton(
-              onPressed: busy || changes.isEmpty ? null : submit,
-              child: Text(context.l10n.save),
-            ),
-          ),
       ],
     ),
   );
@@ -154,7 +155,12 @@ class _PublicationScreenState extends ConsumerState<PublicationScreen>
   Future<void> submit() async {
     if (!await confirmAction(
       context,
-      title: context.l10n.publication,
+      title: status == 'published'
+          ? context.l10n.publishPlace
+          : status == 'archived'
+          ? context.l10n.archivePlace
+          : context.l10n.draftPlace,
+      subject: widget.place.name,
       message: context.l10n.publicationBody,
     )) {
       return;
@@ -173,36 +179,36 @@ class _PublicationScreenState extends ConsumerState<PublicationScreen>
   @override
   Widget build(BuildContext context) => PlacePage(
     title: context.l10n.publication,
-    child: ListView(
-      padding: const EdgeInsets.all(24),
+    subtitle:
+        '${widget.place.name} · ${ref.watch(ownerContextProvider).organization?.name ?? ''}',
+    footer: FilledButton(
+      onPressed: busy ? null : () => context.go('/places/${widget.place.id}'),
+      child: Text(context.l10n.backToPlace),
+    ),
+    child: FormScrollView(
       children: [
-        Text(widget.place.name),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          itemHeight: null,
-          initialValue: status,
-          decoration: InputDecoration(labelText: context.l10n.chooseStatus),
-          items: [
-            for (final value in ['draft', 'published', 'archived'])
-              DropdownMenuItem(
-                value: value,
-                child: Text(placeStatus(context, value)),
-              ),
-          ],
-          onChanged: busy
-              ? null
-              : (value) {
-                  status = value!;
-                  changed();
-                },
+        OwnerValue(
+          label: context.l10n.status,
+          value: placeStatus(context, widget.place.status),
         ),
+        const SizedBox(height: 20),
+        for (final action in <(String, String)>[
+          ('published', context.l10n.publishPlace),
+          ('draft', context.l10n.draftPlace),
+          ('archived', context.l10n.archivePlace),
+        ]) ...[
+          OutlinedButton(
+            onPressed: busy || action.$1 == widget.place.status
+                ? null
+                : () {
+                    status = action.$1;
+                    submit();
+                  },
+            child: Text(action.$2),
+          ),
+          const SizedBox(height: 20),
+        ],
         feedback(),
-        const SizedBox(height: 24),
-        FilledButton(
-          onPressed: busy ? null : submit,
-          child: Text(context.l10n.save),
-        ),
       ],
     ),
   );
@@ -317,11 +323,66 @@ class _LocationEditorScreenState extends ConsumerState<LocationEditorScreen>
   @override
   Widget build(BuildContext context) => PlacePage(
     title: context.l10n.location,
+    subtitle: widget.place.name,
+    footer: FilledButton(
+      onPressed: busy ? null : submit,
+      child: Text(context.l10n.save),
+    ),
     child: Form(
       key: form,
       child: FormScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
+          FutureBuilder<bool>(
+            future: configured,
+            builder: (context, snapshot) => snapshot.data == true
+                ? SizedBox(
+                    height: 330,
+                    child: GoogleMap(
+                      initialCameraPosition: CameraPosition(
+                        target: LatLng(point.latitude, point.longitude),
+                        zoom: 14,
+                      ),
+                      onMapCreated: (controller) => map = controller,
+                      onTap: (latLng) => setPoint(
+                        LocationPoint(latLng.latitude, latLng.longitude),
+                      ),
+                      markers: {
+                        Marker(
+                          markerId: const MarkerId('place'),
+                          position: LatLng(point.latitude, point.longitude),
+                          draggable: true,
+                          onDragEnd: (latLng) => setPoint(
+                            LocationPoint(latLng.latitude, latLng.longitude),
+                          ),
+                        ),
+                      },
+                      myLocationButtonEnabled: false,
+                      zoomControlsEnabled: false,
+                    ),
+                  )
+                : OwnerSurface(
+                    color: AppColors.soft,
+                    border: false,
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 40,
+                          color: AppColors.brand,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          context.l10n.mapUnavailable,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 20),
+
           for (final item in <(String, String)>[
             ('city', context.l10n.city),
             ('district', context.l10n.district),
@@ -380,42 +441,8 @@ class _LocationEditorScreenState extends ConsumerState<LocationEditorScreen>
           if (locating) const LinearProgressIndicator(),
           if (locationError != null) Text(locationError!),
           const SizedBox(height: 16),
-          FutureBuilder<bool>(
-            future: configured,
-            builder: (context, snapshot) => snapshot.data == true
-                ? SizedBox(
-                    height: 260,
-                    child: GoogleMap(
-                      initialCameraPosition: CameraPosition(
-                        target: LatLng(point.latitude, point.longitude),
-                        zoom: 14,
-                      ),
-                      onMapCreated: (controller) => map = controller,
-                      onTap: (latLng) => setPoint(
-                        LocationPoint(latLng.latitude, latLng.longitude),
-                      ),
-                      markers: {
-                        Marker(
-                          markerId: const MarkerId('place'),
-                          position: LatLng(point.latitude, point.longitude),
-                          draggable: true,
-                          onDragEnd: (latLng) => setPoint(
-                            LocationPoint(latLng.latitude, latLng.longitude),
-                          ),
-                        ),
-                      },
-                      myLocationButtonEnabled: false,
-                      zoomControlsEnabled: false,
-                    ),
-                  )
-                : Text(context.l10n.mapUnavailable),
-          ),
           feedback(),
           const SizedBox(height: 24),
-          FilledButton(
-            onPressed: busy ? null : submit,
-            child: Text(context.l10n.save),
-          ),
         ],
       ),
     ),
@@ -500,10 +527,18 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
   @override
   Widget build(BuildContext context) => PlacePage(
     title: context.l10n.openingHours,
+    subtitle:
+        '${widget.place.name} · ${ref.watch(ownerContextProvider).organization?.name ?? ''}',
+    footer: editable
+        ? OutlinedButton(
+            onPressed: busy ? null : () => edit(),
+            child: Text(context.l10n.addInterval),
+          )
+        : null,
     child: Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Column(
             children: [
               Text(context.l10n.hourTimezone),
@@ -527,12 +562,6 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
                         refresh();
                       },
               ),
-              if (editable)
-                TextButton.icon(
-                  onPressed: busy ? null : () => edit(),
-                  icon: const Icon(Icons.add),
-                  label: Text(context.l10n.addInterval),
-                ),
               if (error != null) Text(failureMessage(context, error)),
             ],
           ),
@@ -541,19 +570,47 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
           child: PagedList<PlaceHours>(
             controller: hours,
             emptyMessage: context.l10n.closed,
-            itemBuilder: (context, hour) => ListTile(
-              title: Text(
-                '${hour.opensAt} – ${hour.closesAt}',
-                textDirection: TextDirection.ltr,
+            itemBuilder: (context, hour) => Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: OwnerSurface(
+                radius: 14,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: editable && !busy ? () => edit(hour) : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              weekdays(context)[day],
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${hour.opensAt} – ${hour.closesAt}',
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (editable)
+                      IconButton(
+                        tooltip: context.l10n.delete,
+                        onPressed: busy ? null : () => remove(hour),
+                        icon: const Icon(Icons.delete_outline, size: 20),
+                      ),
+                  ],
+                ),
               ),
-              onTap: editable && !busy ? () => edit(hour) : null,
-              trailing: editable
-                  ? IconButton(
-                      tooltip: context.l10n.delete,
-                      onPressed: busy ? null : () => remove(hour),
-                      icon: const Icon(Icons.delete_outline),
-                    )
-                  : null,
             ),
           ),
         ),

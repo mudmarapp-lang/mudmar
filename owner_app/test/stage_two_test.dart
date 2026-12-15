@@ -16,6 +16,8 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Court');
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('catalog-filters')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('All statuses'));
     await tester.pumpAndSettle();
     await tapText(tester, 'Draft');
@@ -45,7 +47,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('name')), 'New venue');
     await tester.enterText(find.byKey(const Key('city')), 'Riyadh');
     await tester.enterText(find.byKey(const Key('address')), 'New street');
-    final category = find.textContaining('Category:');
+    final category = find.byKey(const Key('category-picker'));
     await tester.ensureVisible(category);
     await tester.tap(category);
     await tester.pumpAndSettle();
@@ -87,7 +89,7 @@ void main() {
       container.read(routerProvider).go('/more');
       await tester.pumpAndSettle();
       await tapText(tester, 'Confirm');
-      expect(find.text('Account'), findsOneWidget);
+      expect(find.text('Account preferences and support'), findsOneWidget);
     },
   );
   testWidgets('amenity deltas survive paging and search without preloading', (
@@ -219,10 +221,7 @@ void main() {
       final container = await mountStageTwo(tester, api);
       container.read(routerProvider).go('/places/8/status');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Draft'));
-      await tester.pumpAndSettle();
-      await tapText(tester, 'Published');
-      await tapText(tester, 'Save');
+      await tapText(tester, 'Publish place');
       expect(
         find.text('Change the visibility of this place for customers?'),
         findsOneWidget,

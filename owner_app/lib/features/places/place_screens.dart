@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../core/design/app_theme.dart';
+import '../../core/design/owner_widgets.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,6 +34,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
   late final PagedController<OwnerPlace> places;
   Timer? debounce;
   String search = '', status = '', sort = 'id:asc';
+  bool filtersVisible = false;
   @override
   void initState() {
     super.initState();
@@ -67,28 +70,27 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
       if (mounted) unawaited(refresh());
     });
     final workspace = ref.watch(ownerContextProvider);
-    return Material(
+    return ColoredBox(
+      color: AppColors.paper,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Column(
               children: [
-                if (workspace.allows('places.manage', organizationWide: true))
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: FilledButton.icon(
-                      onPressed: () => context.go('/places/new'),
-                      icon: const Icon(Icons.add),
-                      label: Text(context.l10n.addPlace),
-                    ),
-                  ),
-                const SizedBox(height: 12),
                 TextField(
                   maxLength: 100,
                   decoration: InputDecoration(
-                    labelText: context.l10n.search,
+                    hintText: context.l10n.search,
                     counterText: '',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: IconButton(
+                      key: const Key('catalog-filters'),
+                      tooltip: context.l10n.sortBy,
+                      onPressed: () =>
+                          setState(() => filtersVisible = !filtersVisible),
+                      icon: const Icon(Icons.tune, size: 20),
+                    ),
                   ),
                   onChanged: (value) {
                     search = value.trim();
@@ -100,74 +102,75 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                   },
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        itemHeight: null,
-                        initialValue: status,
+                if (filtersVisible)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          itemHeight: null,
+                          initialValue: status,
 
-                        decoration: InputDecoration(
-                          labelText: context.l10n.status,
-                        ),
-                        items: [
-                          DropdownMenuItem(
-                            value: '',
-                            child: Text(context.l10n.allStatuses),
+                          decoration: InputDecoration(
+                            labelText: context.l10n.status,
                           ),
-                          for (final value in [
-                            'draft',
-                            'published',
-                            'archived',
-                          ])
+                          items: [
                             DropdownMenuItem(
-                              value: value,
-                              child: Text(placeStatus(context, value)),
+                              value: '',
+                              child: Text(context.l10n.allStatuses),
                             ),
-                        ],
-                        onChanged: (value) {
-                          status = value!;
-                          refresh();
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        itemHeight: null,
-                        initialValue: sort,
-
-                        decoration: InputDecoration(
-                          labelText: context.l10n.sortBy,
+                            for (final value in [
+                              'draft',
+                              'published',
+                              'archived',
+                            ])
+                              DropdownMenuItem(
+                                value: value,
+                                child: Text(placeStatus(context, value)),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            status = value!;
+                            refresh();
+                          },
                         ),
-                        items: [
-                          DropdownMenuItem(
-                            value: 'id:asc',
-                            child: Text(context.l10n.oldestFirst),
-                          ),
-                          DropdownMenuItem(
-                            value: 'id:desc',
-                            child: Text(context.l10n.newestFirst),
-                          ),
-                          DropdownMenuItem(
-                            value: 'name:asc',
-                            child: Text(context.l10n.nameAscending),
-                          ),
-                          DropdownMenuItem(
-                            value: 'name:desc',
-                            child: Text(context.l10n.nameDescending),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          sort = value!;
-                          refresh();
-                        },
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          itemHeight: null,
+                          initialValue: sort,
+
+                          decoration: InputDecoration(
+                            labelText: context.l10n.sortBy,
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: 'id:asc',
+                              child: Text(context.l10n.oldestFirst),
+                            ),
+                            DropdownMenuItem(
+                              value: 'id:desc',
+                              child: Text(context.l10n.newestFirst),
+                            ),
+                            DropdownMenuItem(
+                              value: 'name:asc',
+                              child: Text(context.l10n.nameAscending),
+                            ),
+                            DropdownMenuItem(
+                              value: 'name:desc',
+                              child: Text(context.l10n.nameDescending),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            sort = value!;
+                            refresh();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -175,16 +178,27 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
             child: PagedList<OwnerPlace>(
               controller: places,
               emptyMessage: context.l10n.noPlaces,
-              itemBuilder: (context, place) => ListTile(
-                title: Text(place.name),
-                subtitle: Text(
-                  '${place.city} · ${placeStatus(context, place.status)}',
+              itemBuilder: (context, place) => Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: OwnerSurface(
+                  padding: EdgeInsets.zero,
+                  child: OwnerMenuRow(
+                    title: place.name,
+                    subtitle:
+                        '${place.city} · ${place.district}\n${placeStatus(context, place.status)}',
+                    onTap: () => context.go('/places/${place.id}'),
+                  ),
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go('/places/${place.id}'),
               ),
             ),
           ),
+          if (workspace.allows('places.manage', organizationWide: true))
+            OwnerActionDock(
+              child: FilledButton(
+                onPressed: () => context.go('/places/new'),
+                child: Text(context.l10n.addPlace),
+              ),
+            ),
         ],
       ),
     );
@@ -250,12 +264,85 @@ class PlaceDetailsScreen extends ConsumerWidget {
     placeId: placeId,
     builder: (place, reload) {
       final workspace = ref.read(ownerContextProvider);
+      if (!preview) {
+        return PlacePage(
+          title: place.name,
+          subtitle:
+              '${workspace.organization?.name ?? ''} · ${placeStatus(context, place.status)}',
+          footer: workspace.allows('bookings.view')
+              ? FilledButton(
+                  onPressed: () async {
+                    await workspace.selectPlace(place);
+                    if (context.mounted) context.go('/bookings');
+                  },
+                  child: Text(context.l10n.viewPlaceBookings),
+                )
+              : null,
+          child: FormScrollView(
+            children: [
+              OwnerValue(
+                label: context.l10n.placeDetails,
+                value: '${place.city} · ${place.district}',
+              ),
+              const SizedBox(height: 16),
+              OwnerSurface(
+                radius: 20,
+                border: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      context.l10n.rating,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      place.rating?.toStringAsFixed(1) ?? '—',
+                      style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${place.reviewCount} ${context.l10n.reviewsCount}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.brand,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (final item in <(String, String)>[
+                if (workspace.allows('places.manage'))
+                  (context.l10n.editPlace, 'edit'),
+                if (workspace.allows('places.manage'))
+                  (context.l10n.location, 'location'),
+                (context.l10n.amenities, 'amenities'),
+                (context.l10n.openingHours, 'hours'),
+                (context.l10n.photos, 'photos'),
+                (context.l10n.preview, 'preview'),
+                if (workspace.allows('places.manage'))
+                  (context.l10n.publication, 'status'),
+              ]) ...[
+                OwnerMenuRow(
+                  title: item.$1,
+                  onTap: () => context.go('/places/$placeId/${item.$2}'),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ],
+          ),
+        );
+      }
       return PlacePage(
         title: preview ? context.l10n.preview : context.l10n.placeDetails,
         child: RefreshIndicator(
           onRefresh: () async => reload(),
           child: FormScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
             children: [
               Text(
                 place.name,
@@ -410,24 +497,49 @@ class _PlaceEditorScreenState extends ConsumerState<PlaceEditorScreen>
     int lines = 1,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
-    child: TextFormField(
-      key: Key(key),
-      controller: fields[key],
-      enabled: !busy,
-      maxLength: max,
-      maxLines: lines,
-      keyboardType: key == 'cancellation_notice_hours'
-          ? TextInputType.number
-          : key == 'phone' || key == 'whatsapp'
-          ? TextInputType.phone
-          : TextInputType.text,
-      decoration: InputDecoration(labelText: label, errorText: fieldError(key)),
-      onChanged: (_) => changed(),
-      validator: (value) => key == 'cancellation_notice_hours'
-          ? numberValidation(context, value, 0, 8760, whole: true)
-          : required
-          ? FormValidation.required(context, value)
-          : null,
+    child: OwnerSurface(
+      radius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            key: Key(key),
+            controller: fields[key],
+            enabled: !busy,
+            maxLength: max,
+            minLines: 1,
+            maxLines: lines,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            keyboardType: key == 'cancellation_notice_hours'
+                ? TextInputType.number
+                : key == 'phone' || key == 'whatsapp'
+                ? TextInputType.phone
+                : TextInputType.text,
+            decoration: InputDecoration(
+              errorText: fieldError(key),
+              counterText: '',
+              filled: false,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+            ),
+            onChanged: (_) => changed(),
+            validator: (value) => key == 'cancellation_notice_hours'
+                ? numberValidation(context, value, 0, 8760, whole: true)
+                : required
+                ? FormValidation.required(context, value)
+                : null,
+          ),
+        ],
+      ),
     ),
   );
   Future<void> submit() async {
@@ -465,6 +577,13 @@ class _PlaceEditorScreenState extends ConsumerState<PlaceEditorScreen>
     title: widget.place == null
         ? context.l10n.addPlace
         : context.l10n.editPlace,
+    subtitle: widget.place == null
+        ? null
+        : '${widget.place!.name} · ${ref.watch(ownerContextProvider).organization?.name ?? ''}',
+    footer: FilledButton(
+      onPressed: busy ? null : submit,
+      child: Text(busy ? context.l10n.loading : context.l10n.save),
+    ),
     actions: [
       if (widget.onReload != null)
         IconButton(
@@ -483,12 +602,12 @@ class _PlaceEditorScreenState extends ConsumerState<PlaceEditorScreen>
     child: Form(
       key: form,
       child: FormScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
           field('name', context.l10n.name, required: true),
-          field('description', context.l10n.description, max: 10000, lines: 4),
-          OutlinedButton(
-            onPressed: busy
+          InkWell(
+            key: const Key('category-picker'),
+            onTap: busy
                 ? null
                 : () async {
                     final selected = await showPagedSelector<ReferenceItem>(
@@ -508,14 +627,20 @@ class _PlaceEditorScreenState extends ConsumerState<PlaceEditorScreen>
                       changed();
                     }
                   },
-            child: Text(
-              '${context.l10n.category}: ${categoryName.isNotEmpty
+            child: OwnerValue(
+              label: context.l10n.category,
+              value: categoryName.isNotEmpty
                   ? categoryName
-                  : categoryId == null
-                  ? context.l10n.select
-                  : context.l10n.select}',
+                  : context.l10n.select,
             ),
           ),
+          const SizedBox(height: 20),
+          OwnerValue(
+            label: context.l10n.organizations,
+            value: ref.watch(ownerContextProvider).organization?.name ?? '',
+          ),
+          const SizedBox(height: 20),
+          field('description', context.l10n.description, max: 10000, lines: 4),
           if (fieldError('category_id') != null)
             Text(fieldError('category_id')!),
           const SizedBox(height: 16),
@@ -578,10 +703,6 @@ class _PlaceEditorScreenState extends ConsumerState<PlaceEditorScreen>
             max: 4,
           ),
           feedback(),
-          FilledButton(
-            onPressed: busy ? null : submit,
-            child: Text(busy ? context.l10n.loading : context.l10n.save),
-          ),
         ],
       ),
     ),

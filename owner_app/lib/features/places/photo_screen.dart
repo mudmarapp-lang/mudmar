@@ -1,10 +1,11 @@
 import 'dart:async';
+import '../../core/design/app_theme.dart';
+import '../../core/design/owner_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/pagination/paged_controller.dart';
 import '../../core/widgets/feedback.dart';
-import '../../core/widgets/paged_list.dart';
 import '../../l10n/localization.dart';
 import '../owner/data/owner_models.dart';
 import 'place_screens.dart';
@@ -21,6 +22,7 @@ class PhotosScreen extends ConsumerStatefulWidget {
 
 class _PhotosScreenState extends ConsumerState<PhotosScreen> {
   late final PagedController<PlacePhoto> photos;
+  int? selectedId;
   bool busy = false;
   double? progress;
   Object? error;
@@ -118,6 +120,7 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
         !await confirmAction(
           context,
           title: context.l10n.delete,
+          preview: photoImage(photo, height: 236),
           message: photo.isCover
               ? context.l10n.photoDeleteCover
               : context.l10n.deleteBody,
@@ -161,47 +164,250 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     }
   }
 
+  Widget options(PlacePhoto photo) => PopupMenuButton<String>(
+    enabled: !busy && editable,
+    onSelected: (value) => act(photo, value),
+    itemBuilder: (context) => [
+      PopupMenuItem(value: 'edit', child: Text(context.l10n.altText)),
+      if (!photo.isCover)
+        PopupMenuItem(value: 'cover', child: Text(context.l10n.setCover)),
+      PopupMenuItem(value: 'up', child: Text(context.l10n.moveUp)),
+      PopupMenuItem(value: 'down', child: Text(context.l10n.moveDown)),
+      PopupMenuItem(value: 'delete', child: Text(context.l10n.delete)),
+    ],
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Text(
+        context.l10n.photoOptions,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+    ),
+  );
+
+  Widget photoImage(PlacePhoto photo, {double? height}) => Image.network(
+    ref.read(ownerRepositoryProvider).photoUrl(photo),
+    height: height,
+    width: double.infinity,
+    fit: BoxFit.cover,
+    semanticLabel: photo.altText.isEmpty ? context.l10n.photos : photo.altText,
+    errorBuilder: (_, _, _) => SizedBox(
+      height: height,
+      child: Center(child: Text(context.l10n.imageUnavailable)),
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) => PlacePage(
-    title: context.l10n.photos,
-    child: Column(
-      children: [
-        if (editable)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: busy ? null : pick,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(context.l10n.photoLibrary),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: photos,
+    builder: (context, _) {
+      final selected =
+          photos.items.where((photo) => photo.id == selectedId).firstOrNull ??
+          photos.items.where((photo) => photo.isCover).firstOrNull ??
+          photos.items.firstOrNull;
+      return PlacePage(
+        title: context.l10n.photoStudio,
+        subtitle: '${widget.place.name} · ${context.l10n.photoGallery}',
+        footer: editable
+            ? FilledButton(
+                onPressed: busy ? null : pick,
+                child: Text(context.l10n.addPhoto),
+              )
+            : null,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.l10n.photoStudioHeadline,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              if (photos.loading && selected == null)
+                StatusView(message: context.l10n.loading, loading: true)
+              else if (selected != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Column(
+                    children: [
+                      photoImage(selected, height: 236),
+                      OwnerSurface(
+                        color: AppColors.ink,
+                        radius: 0,
+                        border: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              selected.isCover
+                                  ? context.l10n.cover
+                                  : context.l10n.photos,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              selected.altText.isNotEmpty
+                                  ? selected.altText
+                                  : context.l10n.coverDescription,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                OwnerSurface(
+                  color: AppColors.soft,
+                  border: false,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 48,
+                  ),
+                  child: Text(
+                    context.l10n.noSelectedPhoto,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : () => pick(camera: true),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: Text(context.l10n.camera),
+              if (editable && selected != null) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: busy ? null : () => act(selected, 'edit'),
+                        child: Text(
+                          context.l10n.altText,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: busy || selected.isCover
+                            ? null
+                            : () => act(selected, 'cover'),
+                        child: Text(
+                          context.l10n.setCover,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: AppColors.line),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: options(selected),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ),
-        if (progress != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
+              const SizedBox(height: 18),
+              Text(
+                context.l10n.photoGallery,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 100,
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (notification is ScrollUpdateNotification &&
+                        notification.metrics.extentAfter < 160 &&
+                        photos.error == null) {
+                      photos.loadMore();
+                    }
+                    return false;
+                  },
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount:
+                        photos.items.length +
+                        (editable ? 1 : 0) +
+                        (photos.hasMore ? 1 : 0),
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (context, index) {
+                      if (index < photos.items.length) {
+                        final photo = photos.items[index];
+                        return InkWell(
+                          onTap: () => setState(() => selectedId = photo.id),
+                          child: Container(
+                            width: 116,
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: selected?.id == photo.id
+                                    ? AppColors.brand
+                                    : AppColors.line,
+                                width: 2,
+                              ),
+                            ),
+                            child: photoImage(photo, height: 100),
+                          ),
+                        );
+                      }
+                      if (editable && index == photos.items.length) {
+                        return SizedBox(
+                          width: 88,
+                          child: OutlinedButton(
+                            onPressed: busy ? null : pick,
+                            child: const Text(
+                              '+',
+                              style: TextStyle(fontSize: 26),
+                            ),
+                          ),
+                        );
+                      }
+                      return SizedBox(
+                        width: 88,
+                        child: TextButton(
+                          onPressed: photos.loading ? null : photos.loadMore,
+                          child: Text(context.l10n.loadMore),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                context.l10n.photoHint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (editable)
+                TextButton.icon(
+                  onPressed: busy ? null : () => pick(camera: true),
+                  icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                  label: Text(context.l10n.camera),
+                ),
+              if (editable)
+                TextButton(
+                  onPressed: busy ? null : pick,
+                  child: Text(context.l10n.photoLibrary),
+                ),
+              if (progress != null) ...[
                 Text(context.l10n.uploading),
+                const SizedBox(height: 8),
                 LinearProgressIndicator(
                   value: progress! >= 1 ? null : progress,
                 ),
               ],
-            ),
-          ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
+              if (error != null) ...[
                 Text(
                   error is String
                       ? error as String
@@ -213,73 +419,16 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
                     child: Text(context.l10n.retry),
                   ),
               ],
-            ),
-          ),
-        Expanded(
-          child: PagedList<PlacePhoto>(
-            controller: photos,
-            emptyMessage: context.l10n.noPhotos,
-            itemBuilder: (context, photo) => Card(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Image.network(
-                    ref.read(ownerRepositoryProvider).photoUrl(photo),
-                    height: 190,
-                    fit: BoxFit.cover,
-                    semanticLabel: photo.altText.isEmpty
-                        ? context.l10n.photos
-                        : photo.altText,
-                    errorBuilder: (_, _, _) => SizedBox(
-                      height: 100,
-                      child: Center(child: Text(context.l10n.imageUnavailable)),
-                    ),
-                  ),
-                  ListTile(
-                    title: Text(
-                      photo.altText.isEmpty
-                          ? context.l10n.photos
-                          : photo.altText,
-                    ),
-                    subtitle: photo.isCover ? Text(context.l10n.cover) : null,
-                    trailing: editable
-                        ? PopupMenuButton<String>(
-                            enabled: !busy,
-                            onSelected: (value) => act(photo, value),
-                            itemBuilder: (context) => [
-                              PopupMenuItem(
-                                value: 'edit',
-                                child: Text(context.l10n.altText),
-                              ),
-                              if (!photo.isCover)
-                                PopupMenuItem(
-                                  value: 'cover',
-                                  child: Text(context.l10n.setCover),
-                                ),
-                              PopupMenuItem(
-                                value: 'up',
-                                child: Text(context.l10n.moveUp),
-                              ),
-                              PopupMenuItem(
-                                value: 'down',
-                                child: Text(context.l10n.moveDown),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text(context.l10n.delete),
-                              ),
-                            ],
-                          )
-                        : null,
-                  ),
-                ],
-              ),
-            ),
+              if (photos.error != null)
+                StatusView(
+                  message: failureMessage(context, photos.error),
+                  onRetry: photos.loadMore,
+                ),
+            ],
           ),
         ),
-      ],
-    ),
+      );
+    },
   );
 }
 

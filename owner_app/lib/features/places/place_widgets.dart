@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/network/api_client.dart';
+import '../../core/design/app_theme.dart';
+import '../../core/design/owner_widgets.dart';
+import '../../app/providers.dart';
 import '../../core/widgets/feedback.dart';
 import '../../l10n/localization.dart';
 
@@ -93,7 +96,7 @@ class FormScrollView extends StatelessWidget {
   const FormScrollView({
     super.key,
     required this.children,
-    this.padding = const EdgeInsets.all(24),
+    this.padding = const EdgeInsets.fromLTRB(20, 4, 20, 32),
   });
   final List<Widget> children;
   final EdgeInsetsGeometry padding;
@@ -107,44 +110,44 @@ class FormScrollView extends StatelessWidget {
   );
 }
 
-class PlacePage extends StatelessWidget {
+class PlacePage extends ConsumerWidget {
   const PlacePage({
     super.key,
     required this.title,
     required this.child,
+    this.subtitle,
+    this.footer,
     this.actions = const [],
   });
   final String title;
+  final String? subtitle;
   final Widget child;
+  final Widget? footer;
   final List<Widget> actions;
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context, WidgetRef ref) => Material(
+    color: AppColors.paper,
     child: Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              BackButton(
-                onPressed: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go('/places');
-                  }
-                },
-              ),
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              ...actions,
-            ],
+        OwnerHeader(
+          title: title,
+          subtitle:
+              subtitle ?? ref.watch(ownerContextProvider).organization?.name,
+          leading: IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: const OwnerDesignIcon('back', directional: true),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/places');
+              }
+            },
           ),
+          actions: actions,
         ),
         Expanded(child: child),
+        if (footer != null) OwnerActionDock(child: footer!),
       ],
     ),
   );

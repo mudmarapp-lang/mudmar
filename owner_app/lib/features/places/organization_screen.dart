@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../../core/design/owner_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -158,53 +159,68 @@ class _OrganizationScreenEditorState
             .allows('billing.manage', organizationWide: true);
     return PlacePage(
       title: title,
+      subtitle: widget.create
+          ? context.l10n.organizationStart
+          : ref.watch(ownerContextProvider).organization?.name,
+      footer: editable
+          ? FilledButton(
+              onPressed: busy ? null : submit,
+              child: Text(context.l10n.save),
+            )
+          : null,
       child: Form(
         key: form,
         child: FormScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           children: [
+            if (widget.billing) ...[
+              Text(
+                context.l10n.billingHeading,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 18),
+            ],
             for (final entry in fields.entries)
               Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: TextFormField(
-                  key: Key(entry.key),
-                  controller: entry.value,
-                  enabled: editable && !busy,
-                  maxLength: entry.key == 'billing_address'
-                      ? 1000
-                      : entry.key == 'contact_phone'
-                      ? 30
-                      : entry.key == 'registration_number'
-                      ? 100
-                      : entry.key == 'tax_number'
-                      ? 50
-                      : 255,
-                  keyboardType: entry.key.contains('email')
-                      ? TextInputType.emailAddress
-                      : TextInputType.text,
-                  decoration: InputDecoration(
-                    labelText: labels[entry.key],
-                    errorText: fieldError(entry.key),
+                padding: const EdgeInsets.only(bottom: 28),
+                child: OwnerFieldLabel(
+                  label: labels[entry.key]!,
+                  child: TextFormField(
+                    key: Key(entry.key),
+                    controller: entry.value,
+                    enabled: editable && !busy,
+                    maxLength: entry.key == 'billing_address'
+                        ? 1000
+                        : entry.key == 'contact_phone'
+                        ? 30
+                        : entry.key == 'registration_number'
+                        ? 100
+                        : entry.key == 'tax_number'
+                        ? 50
+                        : 255,
+                    keyboardType: entry.key.contains('email')
+                        ? TextInputType.emailAddress
+                        : TextInputType.text,
+                    decoration: InputDecoration(
+                      counterText: '',
+                      errorText: fieldError(entry.key),
+                    ),
+                    onChanged: (_) => changed(),
+                    validator: (value) =>
+                        [
+                          'name',
+                          'legal_name',
+                          'billing_address',
+                        ].contains(entry.key)
+                        ? FormValidation.required(context, value)
+                        : entry.key.contains('email') &&
+                              value!.trim().isNotEmpty
+                        ? FormValidation.email(context, value)
+                        : null,
                   ),
-                  onChanged: (_) => changed(),
-                  validator: (value) =>
-                      [
-                        'name',
-                        'legal_name',
-                        'billing_address',
-                      ].contains(entry.key)
-                      ? FormValidation.required(context, value)
-                      : entry.key.contains('email') && value!.trim().isNotEmpty
-                      ? FormValidation.email(context, value)
-                      : null,
                 ),
               ),
             feedback(),
-            if (editable)
-              FilledButton(
-                onPressed: busy ? null : submit,
-                child: Text(context.l10n.save),
-              ),
           ],
         ),
       ),

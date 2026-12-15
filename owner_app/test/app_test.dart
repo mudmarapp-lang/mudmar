@@ -29,14 +29,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('منشآتك في مكان واحد'), findsOneWidget);
+      expect(find.text('أعمالك، أقرب إليك'), findsOneWidget);
       expect(
         Directionality.of(tester.element(find.byType(Form))),
         TextDirection.rtl,
       );
       await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
-      expect(find.text('Your venues, together'), findsOneWidget);
+      expect(find.text('Your business, closer'), findsOneWidget);
       expect(
         Directionality.of(tester.element(find.byType(Form))),
         TextDirection.ltr,

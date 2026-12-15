@@ -5,7 +5,7 @@
     <key>GMSApiKey</key><string>$(MAPS_API_KEY)</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>حدد موقع منشأتك على الخريطة.</string>
     <key>NSPhotoLibraryUsageDescription</key><string>اختر صوراً لعرض منشأتك.</string>
-    <key>NSCameraUsageDescription</key><string>التقط صوراً لمنشأتك.</string>
+    <key>NSCameraUsageDescription</key><string>التقط صوراً لمنشأتك أو امسح رمز حجز العميل لتسجيل الوصول.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

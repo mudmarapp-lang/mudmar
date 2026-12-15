@@ -121,3 +121,17 @@ Access responses now include `can_create_organization`. New permission codes are
 Forms block duplicate submissions, retain input on failure, confirm unsaved navigation, and clear scoped state on access loss. Successful saves navigate to refreshed content rather than leaving a toast over the next screen's controls. Mutations invalidate place lists and detail loaders. Native picker operations defer resume refresh until their result/upload is handled; location editing defers that resume refresh until the result is saved or discarded. Server authorization remains active for every write.
 
 Address search uses the operating system geocoder through the installed Geocoding client, with bounded results, plus manual coordinates and a Google Maps pin when configured. It does not require a new unbounded Mudmar address-search API. GPS denial or unavailable map configuration leaves manual entry available. A restricted Google Maps SDK key is public client configuration; OpenRouter/provider secrets remain backend-only.
+
+
+## Approved home operations (local, 2026-12-16)
+
+Root: `/api/v1/owner`. All reads and writes enforce active organization membership, place scope and the relevant permission. Optional `organization_id`/`place_id` retain scope across pages; omitted organization means all accessible organizations. List page sizes are validated and capped at 100; results include pagination metadata and deterministic ordering.
+
+- `GET /dashboard`: Riyadh `date`, daily confirmed/completed slot schedules and package purchases; net paid less successful refunds; outstanding clamped per booking. Financial values require `payments.view`; next booking and pending explicit request count use authorized scope.
+- `GET /bookings`, `/bookings/{id}`, `/bookings/{id}/payments`, `/bookings/{id}/history`: filtered paginated operational reads and safe detail fields.
+- `GET /places`, `/places/{id}/booking-options/resources`, `/places/{id}/booking-options/packages`, `/places/{id}/resources/{resource}/availability`: scoped paginated selectors; availability is bounded to one day and priced server-side.
+- `POST /places/{id}/quote`, `/places/{id}/bookings`: manual booking quote and idempotent creation. Server validates customer identity, price and availability. Pay-on-arrival confirmation does not imply collected money.
+- `GET /booking-requests`, `/booking-requests/{id}`; `POST /booking-requests/{id}/accept` or `/reject`: explicit request lifecycle, expiry, price/conflict revalidation and atomic decisions. Customer submission is `POST /api/v1/booking-requests`; pending slot holds are never inferred as approval requests. Existing customer purchase submission remains separate.
+- `POST /checkins/resolve`, `/checkins`: scoped code/reference resolution and idempotent confirmation. Resolve consumes nothing. Slot admission is once per booking, period admission once per Riyadh day, session admission once per explicit operation key with atomic session decrement. UI receives current and predicted remaining balances.
+
+Production received these operations endpoints and both additive migrations on 2026-12-16; see implementation.md for deployment verification and rollback references. No provider secrets or customer identifiers are put into navigation URLs or logs.
