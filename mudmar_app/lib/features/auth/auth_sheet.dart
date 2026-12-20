@@ -169,7 +169,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     bool phone = false,
   }) {
     final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
-    final inputTopPadding = 14 + labelHeight + 10;
+    final inputTopPadding = 7 + labelHeight + 2;
     return Semantics(
       label: label,
       child: Stack(
@@ -188,7 +188,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
               isDense: true,
               hintText: phone ? '05xxxxxxxx' : null,
               hintStyle: const TextStyle(color: AppColors.muted),
-              contentPadding: EdgeInsets.fromLTRB(16, inputTopPadding, 16, 14),
+              contentPadding: EdgeInsets.fromLTRB(16, inputTopPadding, 16, 7),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
@@ -201,7 +201,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
             },
           ),
           PositionedDirectional(
-            top: 14,
+            top: 7,
             start: 16,
             child: IgnorePointer(
               child: ExcludeSemantics(
@@ -406,10 +406,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
         context.l10n.welcomeBack,
         context.l10n.signInAndContinueYourJourney,
       ),
-      AuthStep.register => (
-        context.l10n.joinMudmar,
-        context.l10n.oneAccountForYourPlacesAndExperiences,
-      ),
+      AuthStep.register => (context.l10n.joinMudmar, null),
       AuthStep.verify => (
         context.l10n.checkYourPhone,
         context.l10n.justOneMoreStep,
@@ -482,10 +479,11 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                                 title,
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
-                              Text(
-                                subtitle,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
+                              if (subtitle != null)
+                                Text(
+                                  subtitle,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                             ],
                           ),
                         ),

@@ -6,6 +6,7 @@ use App\Filament\Resources\PackageResource\Pages\ManagePackage;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Organization;
+use App\Models\OrganizationUser;
 use App\Models\Package;
 use App\Models\Place;
 use App\Models\Resource;
@@ -72,11 +73,28 @@ class BackendTest extends TestCase
         $user = User::factory()->create();
         Sanctum::actingAs($user);
         $payload = ['type' => 'slot', 'resource_id' => $resource->id, 'starts_at' => $this->start(), 'duration_minutes' => 60, 'idempotency_key' => 'slot-key-123'];
-        $booking = $this->postJson('/api/v1/bookings', $payload)->assertCreated()->assertJsonPath('total_riyal', 120)->json('id');
+        $this->postJson('/api/v1/bookings', [...$payload, 'expected_price_riyal' => 100])
+            ->assertUnprocessable()->assertJsonValidationErrors('expected_price_riyal');
+        $this->assertDatabaseCount('bookings', 0);
+        $payload['expected_price_riyal'] = 120;
+        $booking = $this->postJson('/api/v1/bookings', $payload)->assertCreated()
+            ->assertJsonPath('total_riyal', 120)->assertJsonPath('status', 'pending')->json('id');
         $this->postJson('/api/v1/bookings', $payload)->assertCreated()->assertJsonPath('id', $booking);
-        $this->postJson("/api/v1/bookings/$booking/confirm")->assertOk()->assertJsonPath('status', 'confirmed');
-        $this->postJson("/api/v1/bookings/$booking/confirm")->assertOk();
+        $this->postJson("/api/v1/bookings/$booking/confirm")->assertForbidden();
+        $this->postJson("/api/v1/owner/bookings/$booking/confirm")->assertNotFound();
+        $this->assertDatabaseCount('payments', 0);
+
+        $owner = User::factory()->create();
+        OrganizationUser::create(['organization_id' => $place->organization_id, 'user_id' => $owner->id, 'role' => 'owner', 'access_scope' => 'all']);
+        Sanctum::actingAs($owner);
+        $this->travel(1)->hour();
+        $this->getJson("/api/v1/owner/bookings/$booking")->assertOk()->assertJsonPath('can_confirm', true);
+        $this->postJson("/api/v1/owner/bookings/$booking/confirm")->assertOk()->assertJsonPath('status', 'confirmed');
+        $this->postJson("/api/v1/owner/bookings/$booking/confirm")->assertOk();
         $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('payments', ['booking_id' => $booking, 'provider' => 'pay_on_arrival', 'status' => 'pending']);
+
+        Sanctum::actingAs($user);
         $this->postJson("/api/v1/bookings/$booking/cancel")->assertOk()->assertJsonPath('status', 'cancelled');
         $this->assertFalse(Booking::find($booking)->slotBooking->blocks_availability);
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -151,8 +169,23 @@ class BackendTest extends TestCase
 
     public function test_registration_cannot_grant_admin_access(): void
     {
-        $this->postJson('/api/v1/register', ['name' => 'Customer', 'email' => 'customer@example.test', 'password' => 'ValidPassword123!', 'password_confirmation' => 'ValidPassword123!', 'is_admin' => true])->assertCreated();
-        $this->assertFalse(User::where('email', 'customer@example.test')->first()->is_admin);
+        $this->app->instance('env', 'local');
+        config(['sms.default' => 'local']);
+        $phone = '0512345678';
+
+        $challenge = $this->postJson('/api/v1/register', [
+            'name' => 'Customer',
+            'phone' => $phone,
+            'is_admin' => true,
+        ])->assertCreated()->json('challenge');
+
+        $this->postJson('/api/v1/verify-phone', [
+            'challenge' => $challenge,
+            'code' => '111111',
+            'is_admin' => true,
+        ])->assertOk();
+
+        $this->assertFalse(User::where('phone', $phone)->firstOrFail()->is_admin);
     }
 
     public function test_admin_panel_rejects_customers_and_renders_every_resource_for_admin(): void

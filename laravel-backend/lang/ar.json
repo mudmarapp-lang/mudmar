@@ -13,6 +13,7 @@
     "Availability can be checked up to 90 days ahead.": "يمكن عرض الإتاحة حتى ٩٠ يوماً مقدماً.",
     "Idempotency key was already used for a different request.": "تم استخدام مفتاح الطلب مسبقاً لطلب مختلف.",
     "Idempotency key was used for a different request.": "تم استخدام مفتاح الطلب مسبقاً لطلب مختلف.",
+    "The slot price changed. Choose the slot again to review the new price.": "تغيّر سعر الفترة. اختر الموعد مرة أخرى لمراجعة السعر الجديد.",
     "This slot has just been reserved. Choose another time.": "تم حجز هذه الفترة للتو. اختر وقتاً آخر.",
     "This request was already submitted.": "تم إرسال هذا الطلب مسبقاً.",
     "Package is unavailable.": "هذه الباقة غير متاحة حالياً.",

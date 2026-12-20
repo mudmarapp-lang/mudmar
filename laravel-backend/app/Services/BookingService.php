@@ -18,10 +18,10 @@ class BookingService
 {
     public function __construct(private AvailabilityService $availability) {}
 
-    public function reserveSlot(User $user, int $resourceId, string $startsAt, int $duration, string $key, ?string $notes = null): Booking
+    public function reserveSlot(User $user, int $resourceId, string $startsAt, int $duration, string $key, ?string $notes = null, ?int $expectedPrice = null): Booking
     {
         try {
-            return DB::transaction(function () use ($user, $resourceId, $startsAt, $duration, $key, $notes) {
+            return DB::transaction(function () use ($user, $resourceId, $startsAt, $duration, $key, $notes, $expectedPrice) {
                 User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
                 $resource = Resource::query()->lockForUpdate()->findOrFail($resourceId);
                 $start = CarbonImmutable::parse($startsAt, 'Asia/Riyadh')->setTimezone('Asia/Riyadh');
@@ -34,8 +34,12 @@ class BookingService
                 }
                 $this->expireHolds($resourceId);
                 $price = $this->availability->quote($resource, $start, $duration);
+                if ($expectedPrice !== null && $price !== $expectedPrice) {
+                    throw ValidationException::withMessages(['expected_price_riyal' => __('The slot price changed. Choose the slot again to review the new price.')]);
+                }
+                $expiresAt = $start->min(now()->addMinutes(config('mudmar.slot_request_hold_minutes')));
                 $booking = $this->newBooking($user, $resource->place, 'slot', $price, $key, $notes);
-                $booking->slotBooking()->create(['place_id' => $resource->place_id, 'resource_id' => $resource->id, 'starts_at' => $start, 'ends_at' => $start->addMinutes($duration), 'hold_expires_at' => now()->addMinutes(config('mudmar.reservation_hold_minutes')), 'blocks_availability' => true]);
+                $booking->slotBooking()->create(['place_id' => $resource->place_id, 'resource_id' => $resource->id, 'starts_at' => $start, 'ends_at' => $start->addMinutes($duration), 'hold_expires_at' => $expiresAt, 'blocks_availability' => true]);
 
                 return $booking->load('slotBooking');
             });
@@ -87,7 +91,7 @@ class BookingService
             if ($owner) {
                 app(OwnerScopeService::class)->authorize($actor, $booking->place_id, 'bookings.manage');
             } else {
-                abort_unless($actor->is_admin || ($booking->type === 'slot' && $booking->user_id === $actor->id), 403);
+                abort_unless($actor->is_admin && $booking->type === 'package', 403);
             }
             if ($booking->status === 'confirmed') {
                 return $booking;

@@ -174,7 +174,7 @@ abstract class BaseResource extends Resource
             $actions[] = EditAction::make();
         }
         if (static::getModel() === Booking::class) {
-            $actions[] = Action::make('confirm')->label(__('admin.actions.confirm'))->requiresConfirmation()->visible(fn (Booking $record) => $record->status === 'pending')->action(fn (Booking $record) => app(BookingService::class)->confirm($record, Auth::user()));
+            $actions[] = Action::make('confirm')->label(__('admin.actions.confirm'))->requiresConfirmation()->visible(fn (Booking $record) => $record->status === 'pending' && $record->type === 'package')->action(fn (Booking $record) => app(BookingService::class)->confirm($record, Auth::user()));
             $actions[] = Action::make('cancel')->label(__('admin.actions.cancel'))->color('danger')->requiresConfirmation()->visible(fn (Booking $record) => in_array($record->status, ['pending', 'confirmed']))->action(fn (Booking $record) => app(BookingService::class)->cancel($record, Auth::user()));
         }
 

@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Favorite;
 use App\Models\Organization;
+use App\Models\OrganizationUser;
 use App\Models\Place;
 use App\Models\Review;
 use App\Models\User;
@@ -29,6 +30,8 @@ class MadinahDemoSeeder extends FigmaDemoSeeder
         DB::transaction(function () use ($photos) {
             $this->call(DatabaseSeeder::class);
             $org = Organization::firstOrCreate(['slug' => 'mudmar-madinah-demo'], ['name' => 'مضمار المدينة — بيانات تجريبية']);
+            $owner = User::firstOrCreate(['email' => 'madinah.owner@mudmar.test'], ['name' => 'مشرف المكان التجريبي', 'password' => Str::random(48)]);
+            OrganizationUser::firstOrCreate(['organization_id' => $org->id, 'user_id' => $owner->id], ['role' => 'owner', 'access_scope' => 'all']);
             $customer = User::firstOrCreate(['email' => 'madinah.customer@mudmar.test'], ['name' => 'سارة المدني', 'password' => Str::random(48)]);
             $venues = [
                 ['quba-fitness', 'نادي قباء للياقة', 'gym', 'قباء', 'packages', 299, 24.439, 39.617],
@@ -84,7 +87,7 @@ class MadinahDemoSeeder extends FigmaDemoSeeder
                     $booking = $package
                         ? $service->purchasePackage($customer, $package->id, $key, 'طلب تجريبي — الدفع عند الوصول')
                         : $service->reserveSlot($customer, $resource->id, now('Asia/Riyadh')->addDay()->toDateString().'T17:00:00+03:00', 60, $key, 'حجز تجريبي — الدفع عند الوصول');
-                    $booking = $service->confirm($booking, $customer);
+                    $booking = $service->confirmForOwner($booking, $owner);
                 }
                 Review::firstOrCreate(['booking_id' => $booking->id], ['user_id' => $customer->id, 'place_id' => $place->id, 'rating' => $index % 3 === 0 ? 4 : 5, 'comment' => 'تقييم تجريبي: المكان مرتب والمرافق مريحة وتجربة الحجز سهلة.', 'status' => 'published']);
             }

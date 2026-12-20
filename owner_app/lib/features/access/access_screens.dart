@@ -498,6 +498,13 @@ class _BookingListState extends ConsumerState<_BookingList> {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            OutlinedButton(
+              onPressed: () async {
+                await context.push('/bookings/${booking.id}');
+                if (mounted) await bookings.refresh();
+              },
+              child: Text(context.l10n.bookingDetailsTitle),
+            ),
           ],
         ),
       ),

@@ -36,8 +36,8 @@ class BookingController extends Controller
 
     public function store(Request $request, BookingService $service)
     {
-        $data = $request->validate(['type' => 'required|in:slot,package', 'resource_id' => 'required_if:type,slot|integer', 'starts_at' => 'required_if:type,slot|date', 'duration_minutes' => 'required_if:type,slot|integer|min:1|max:1440', 'package_id' => 'required_if:type,package|integer', 'idempotency_key' => 'required|string|min:8|max:100', 'notes' => 'nullable|string|max:2000', 'confirmation_method' => 'sometimes|in:whatsapp,pay_on_arrival']);
-        $booking = $data['type'] === 'slot' ? $service->reserveSlot($request->user(), (int) $data['resource_id'], $data['starts_at'], (int) $data['duration_minutes'], $data['idempotency_key'], $data['notes'] ?? null) : $service->purchasePackage($request->user(), (int) $data['package_id'], $data['idempotency_key'], $data['notes'] ?? null, $data['confirmation_method'] ?? 'pay_on_arrival');
+        $data = $request->validate(['type' => 'required|in:slot,package', 'resource_id' => 'required_if:type,slot|integer', 'starts_at' => 'required_if:type,slot|date', 'duration_minutes' => 'required_if:type,slot|integer|min:1|max:1440', 'package_id' => 'required_if:type,package|integer', 'idempotency_key' => 'required|string|min:8|max:100', 'notes' => 'nullable|string|max:2000', 'expected_price_riyal' => 'sometimes|integer|min:0', 'confirmation_method' => 'sometimes|in:whatsapp,pay_on_arrival']);
+        $booking = $data['type'] === 'slot' ? $service->reserveSlot($request->user(), (int) $data['resource_id'], $data['starts_at'], (int) $data['duration_minutes'], $data['idempotency_key'], $data['notes'] ?? null, isset($data['expected_price_riyal']) ? (int) $data['expected_price_riyal'] : null) : $service->purchasePackage($request->user(), (int) $data['package_id'], $data['idempotency_key'], $data['notes'] ?? null, $data['confirmation_method'] ?? 'pay_on_arrival');
 
         return response()->json($booking, 201);
     }

@@ -38,7 +38,7 @@ class BookingTable
                 TextEntry::make('total_riyal')->label(__('admin.fields.total_riyal'))->formatStateUsing(fn ($state) => number_format((int) $state).' '.__('admin.sar')),
                 TextEntry::make('cancellation_policy_snapshot')->label(__('admin.fields.cancellation_policy'))->placeholder('—'), TextEntry::make('notes')->label(__('admin.fields.notes'))->placeholder('—'),
             ]),
-            Action::make('confirm')->label(__('admin.actions.confirm'))->icon('heroicon-o-check-circle')->color('success')->requiresConfirmation()->visible(fn (Booking $r) => $r->status === 'pending' && ($r->type === 'package' || $r->slotBooking?->hold_expires_at?->isFuture()))->action(fn (Booking $record) => app(BookingService::class)->confirm($record, auth()->user())),
+            Action::make('confirm')->label(__('admin.actions.confirm'))->icon('heroicon-o-check-circle')->color('success')->requiresConfirmation()->visible(fn (Booking $r) => $r->status === 'pending' && $r->type === 'package')->action(fn (Booking $record) => app(BookingService::class)->confirm($record, auth()->user())),
             Action::make('cancel')->label(__('admin.actions.cancel'))->icon('heroicon-o-x-circle')->color('danger')->requiresConfirmation()->visible(fn (Booking $r) => in_array($r->status, ['pending', 'confirmed']))->action(fn (Booking $record) => app(BookingService::class)->cancel($record, auth()->user())),
         ])->defaultSort('id', 'desc');
     }

@@ -668,11 +668,15 @@ class _Details extends ConsumerWidget {
           MembershipNotice(
             b.json['status'] == 'confirmed'
                 ? context.l10n.yourBookingIsConfirmed
+                : b.pending
+                ? context.l10n.awaitingVenueConfirmation
                 : context.l10n.bookingStatus(
                     (b.status(context.l10n)).toString(),
                   ),
             b.json['status'] == 'confirmed'
                 ? context.l10n.payOnArrivalAtTheVenueKeep
+                : b.pending
+                ? context.l10n.waitForVenueConfirmationBeforeVisitingAnd
                 : context.l10n.checkYourBookingStatusBeforeVisitingThe,
           )
         else if (b.pending) ...[

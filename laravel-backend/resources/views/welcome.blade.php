@@ -44,9 +44,13 @@
                             ['tennis', 'تنس', 'لاعبة تنس أثناء تسديد الكرة'],
                             ['swimming', 'سباحة', 'سبّاح أثناء التدريب في المسبح'],
                         ] as [$photo, $sport, $description])
+                            @php
+                                $photoPath = 'images/landing-'.$photo.'.jpg';
+                                $photoUrl = asset($photoPath).'?v='.filemtime(public_path($photoPath));
+                            @endphp
                             <img class="hero-photo-slide{{ $loop->first ? ' is-active' : '' }}" data-sport="{{ $sport }}"
-                                @if ($loop->first) src="{{ asset('images/landing-'.$photo.'.jpg') }}" fetchpriority="high"
-                                @else data-src="{{ asset('images/landing-'.$photo.'.jpg') }}" aria-hidden="true" @endif
+                                @if ($loop->first) src="{{ $photoUrl }}" fetchpriority="high"
+                                @else data-src="{{ $photoUrl }}" aria-hidden="true" @endif
                                 alt="{{ $description }}" width="1122" height="1402">
                         @endforeach
                     </div>

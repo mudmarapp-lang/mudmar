@@ -63,6 +63,30 @@ class SmsGatewayTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_log_gateway_records_the_recipient_and_message_in_sms_log(): void
+    {
+        $directory = sys_get_temp_dir().'/'.uniqid('mudmar-sms-', true);
+        $path = $directory.'/sms.log';
+        Http::fake();
+        config(['sms.default' => 'log', 'logging.channels.sms.path' => $path]);
+
+        try {
+            app(SmsOtpSender::class)->send('0512345678', '123456');
+            $log = file_get_contents($path);
+            $this->assertStringContainsString('0512345678', $log);
+            $this->assertStringContainsString('رمز التحقق لحساب مضمار: 123456', $log);
+            $this->assertSame(0600, fileperms($path) & 0777);
+            Http::assertNothingSent();
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+            if (is_dir($directory)) {
+                rmdir($directory);
+            }
+        }
+    }
+
     public function test_another_registered_gateway_can_be_selected_without_changing_the_sender(): void
     {
         config(['sms.default' => 'alternative', 'sms.gateways.alternative.driver' => AlternativeTestSmsGateway::class]);

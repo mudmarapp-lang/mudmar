@@ -2,6 +2,7 @@
 
 use App\Services\Sms\FourJawalyGateway;
 use App\Services\Sms\LocalSmsGateway;
+use App\Services\Sms\LogSmsGateway;
 
 return [
     'default' => env('SMS_GATEWAY', '4jawaly'),
@@ -13,5 +14,6 @@ return [
             'sender' => env('4JAWALY_SENDER_NAME'),
         ],
         'local' => ['driver' => LocalSmsGateway::class],
+        'log' => ['driver' => LogSmsGateway::class],
     ],
 ];

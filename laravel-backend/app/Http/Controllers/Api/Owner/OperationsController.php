@@ -8,6 +8,7 @@ use App\Models\OwnerBookingRequest;
 use App\Models\Place;
 use App\Models\Resource;
 use App\Services\AvailabilityService;
+use App\Services\BookingService;
 use App\Services\OwnerAdmissionService;
 use App\Services\OwnerOperationsService;
 use App\Services\OwnerScopeService;
@@ -56,11 +57,24 @@ class OperationsController extends Controller
     {
         $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
         $result = $this->operations->summary($booking, $request->user());
+        $result['can_confirm'] = $booking->type === 'slot'
+            && $booking->status === 'pending'
+            && $booking->slotBooking?->hold_expires_at?->isFuture()
+            && $booking->slotBooking->starts_at->isFuture()
+            && $this->scope->places($request->user(), 'bookings.manage', place: $booking->place_id)->exists();
         $result['created_by'] = $booking->created_by_id ? DB::table('users')->where('id', $booking->created_by_id)->value('name') : null;
         $result['notes'] = $booking->notes;
         $result['remaining_sessions'] = $booking->packageBooking?->customerPackage?->remaining_sessions;
 
         return response()->json($result);
+    }
+
+    public function confirmSlot(Request $request, Booking $booking, BookingService $bookings): JsonResponse
+    {
+        $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
+        abort_unless($booking->type === 'slot', 404);
+
+        return $this->booking($request, $bookings->confirmForOwner($booking, $request->user()));
     }
 
     public function history(Request $request, Booking $booking, string $collection): LengthAwarePaginator

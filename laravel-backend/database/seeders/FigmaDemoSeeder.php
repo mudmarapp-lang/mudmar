@@ -82,13 +82,14 @@ class FigmaDemoSeeder extends Seeder
             foreach ([$padel, $football, $tennis] as $place) {
                 Favorite::firstOrCreate(['user_id' => $customer->id, 'place_id' => $place->id]);
             }
+            $admin = User::firstOrCreate(['email' => 'figma-admin@example.test'], ['name' => 'مشرف البيانات التجريبية', 'password' => Str::password(32), 'is_admin' => true]);
             $service = app(BookingService::class);
             $date = now('Asia/Riyadh')->addDay()->toDateString();
             foreach ([17, 18] as $hour) {
                 $key = 'figma-slot-'.$date.'-'.$hour;
                 if (! Booking::where('user_id', $customer->id)->where('idempotency_key', $key)->exists()) {
                     $b = $service->reserveSlot($customer, $courts[1]->id, $date.'T'.$hour.':00:00+03:00', 60, $key, 'حجز تجريبي من مثال فيجما — الدفع عند الوصول');
-                    $service->confirm($b, $customer);
+                    $service->confirmForOwner($b, $admin);
                 }
             }
             if (! Booking::where('user_id', $customer->id)->where('idempotency_key', 'figma-pending-package')->exists()) {
@@ -98,7 +99,7 @@ class FigmaDemoSeeder extends Seeder
             $monthly = $gym->packages()->where('name', 'اشتراك شهر')->firstOrFail();
             if (! Booking::where('user_id', $customer->id)->where('idempotency_key', 'figma-monthly-package')->exists()) {
                 $b = $service->purchasePackage($customer, $monthly->id, 'figma-monthly-package', 'اشتراك تجريبي من فيجما');
-                $service->confirm($b, User::firstOrCreate(['email' => 'figma-admin@example.test'], ['name' => 'مشرف البيانات التجريبية', 'password' => Str::password(32), 'is_admin' => true]));
+                $service->confirm($b, $admin);
             }
         });
     }

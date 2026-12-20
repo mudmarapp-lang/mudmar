@@ -24,10 +24,27 @@ class OperationalBookingScreen extends ConsumerStatefulWidget {
 
 class _OperationalBookingState extends ConsumerState<OperationalBookingScreen> {
   late Future<OperationalBooking> future;
+  bool confirming = false;
   @override
   void initState() {
     super.initState();
     future = ref.read(operationsProvider).booking(widget.id);
+  }
+
+  Future<void> confirmSlot() async {
+    setState(() => confirming = true);
+    try {
+      final booking = await ref.read(operationsProvider).confirmSlot(widget.id);
+      if (mounted) setState(() => future = Future.value(booking));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(failureMessage(context, error))));
+      setState(() => future = ref.read(operationsProvider).booking(widget.id));
+    } finally {
+      if (mounted) setState(() => confirming = false);
+    }
   }
 
   @override
@@ -36,7 +53,12 @@ class _OperationalBookingState extends ConsumerState<OperationalBookingScreen> {
     builder: (context, snapshot) => PlacePage(
       title: context.l10n.bookingDetailsTitle,
       subtitle: snapshot.data?.reference ?? '',
-      footer: snapshot.data?.canCheckIn == true
+      footer: snapshot.data?.canConfirm == true
+          ? FilledButton(
+              onPressed: confirming ? null : confirmSlot,
+              child: Text(context.l10n.confirmBooking),
+            )
+          : snapshot.data?.canCheckIn == true
           ? FilledButton(
               onPressed: () => context.push(
                 '/check-in',

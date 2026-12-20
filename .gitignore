@@ -65,6 +65,7 @@ yarn-error.log*
 # Application specific
 /uploads/
 /uploads-test/
+/Samples/
 
 # Testing
 coverage/

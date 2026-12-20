@@ -124,7 +124,7 @@ php artisan queue:work redis --tries=3 --timeout=60
 php artisan schedule:work
 ```
 
-The scheduler runs reservation expiration every minute. Slot holds last ten minutes and cannot be confirmed after expiration. Confirmation currently uses pay on arrival and leaves payment unpaid.
+The scheduler runs reservation expiration every minute. Pay-on-arrival slot requests hold the slot for up to 24 hours or until the slot starts, whichever comes first. Venue staff confirm pending requests from the owner app. Confirmation leaves payment unpaid.
 
 Useful checks:
 

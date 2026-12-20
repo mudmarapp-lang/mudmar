@@ -33,8 +33,6 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
     (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
   ).join();
   Map<String, dynamic>? body;
-  String? bookingId;
-  int? serverPrice;
   bool busy = false;
   String? error;
   @override
@@ -59,32 +57,22 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
           .inMinutes,
       'idempotency_key': keyValue,
       'notes': notes.text.trim(),
+      'expected_price_riyal': selection.slot.price,
     };
     try {
-      final api = ref.read(profileApiProvider);
-      if (bookingId == null) {
-        final reserved = await api.request(
-          'bookings',
-          method: 'POST',
-          body: body,
-        );
-        bookingId = '${reserved['id']}';
-        serverPrice = reserved['total_riyal'] as int;
-      }
+      final booking = await ref
+          .read(profileApiProvider)
+          .request('bookings', method: 'POST', body: body);
       if (!mounted) return;
-      // The server's quote is authoritative. A changed quote needs review.
-      if (serverPrice != selection.slot.price) {
-        throw FormatException(context.l10n.thePriceHasChangedGoBackAnd);
-      }
-      await api.request('bookings/$bookingId/confirm', method: 'POST');
+      final bookingId = '${booking['id']}';
       ref.invalidate(profileProvider);
-      ref.invalidate(membershipProvider(bookingId!));
-      if (mounted) context.replace('/memberships/$bookingId');
+      ref.invalidate(membershipProvider(bookingId));
+      context.replace('/memberships/$bookingId');
     } catch (e) {
       if (mounted) {
         setState(() {
           busy = false;
-          error = e is FormatException ? e.message : '$e';
+          error = '$e';
         });
       }
     }
@@ -96,13 +84,10 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
     final slot = selection.slot;
     final duration = slot.end.difference(slot.start).inMinutes;
     final price = context.l10n.sar2(
-      (formatNumber(
-        serverPrice ?? slot.price,
-        context.l10n.localeName,
-      )).toString(),
+      (formatNumber(slot.price, context.l10n.localeName)).toString(),
     );
     return MembershipPage(
-      title: context.l10n.confirmBooking,
+      title: context.l10n.sendRequest,
       subtitle: context.l10n.checkTheVenueDateAndTimeBefore,
       footer: Container(
         color: Colors.white,
@@ -133,11 +118,8 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
               const SizedBox(width: 20),
               Expanded(
                 child: MembershipAction(
-                  busy ? context.l10n.confirming : context.l10n.confirmBooking,
-                  onTap:
-                      busy || (serverPrice != null && serverPrice != slot.price)
-                      ? null
-                      : submit,
+                  busy ? context.l10n.sending : context.l10n.sendRequest,
+                  onTap: busy ? null : submit,
                 ),
               ),
             ],
@@ -179,7 +161,7 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
         ),
         MembershipNotice(
           context.l10n.payOnArrival,
-          context.l10n.yourBookingIsConfirmedAfterAvailabilityIs,
+          context.l10n.waitForVenueConfirmationBeforeVisitingAnd,
         ),
         TextField(
           controller: notes,

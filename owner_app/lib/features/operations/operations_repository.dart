@@ -10,7 +10,8 @@ final operationsProvider = Provider<OperationsRepository>(
 
 class OperationalBooking {
   OperationalBooking.fromJson(Json data)
-    : canCheckIn = data['can_check_in'] as bool? ?? false,
+    : canConfirm = data['can_confirm'] == true,
+      canCheckIn = data['can_check_in'] as bool? ?? false,
       id = data['id'] as int,
       placeId = data['place_id'] as int,
       reference = data['reference'] as String,
@@ -32,7 +33,7 @@ class OperationalBooking {
       ends = DateTime.tryParse(data['ends_at'] as String? ?? ''),
       notes = data['notes'] as String? ?? '',
       createdBy = data['created_by'] as String?;
-  final bool canCheckIn;
+  final bool canConfirm, canCheckIn;
   final int id, placeId;
   final String reference,
       placeName,
@@ -99,6 +100,8 @@ class OperationsRepository {
   );
   Future<OperationalBooking> booking(int id) async =>
       OperationalBooking.fromJson(await get('owner/bookings/$id'));
+  Future<OperationalBooking> confirmSlot(int id) async =>
+      OperationalBooking.fromJson(await post('owner/bookings/$id/confirm', {}));
   Future<Page<OwnerPlace>> places(PageQuery query, String permission) => list(
     'owner/places',
     PageQuery(

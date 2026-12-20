@@ -152,7 +152,7 @@ void main() {
     'reference': 'slot-review',
     'place_id': 1,
     'type': 'slot',
-    'status': 'confirmed',
+    'status': 'pending',
     'total_riyal': 120,
     'place': {'name': place.name},
     'slot_booking': {
@@ -161,46 +161,39 @@ void main() {
       'resource': {'name': 'ملعب ١'},
     },
   };
-  testWidgets(
-    'slot checkout reserves and confirms with safe retries at both steps',
-    (tester) async {
-      final reservations = <Map<String, dynamic>>[];
-      var confirms = 0;
-      await launch(tester, SlotCheckoutScreen(selection: slotSelection), (
-        request,
-      ) async {
-        if (request.method == 'GET') return json(slotBooking());
-        if (request.url.path.endsWith('/confirm')) {
-          confirms++;
-          return confirms == 1
-              ? json({'message': 'حاول مرة أخرى'}, 500)
-              : json(slotBooking());
-        }
-        reservations.add(jsonDecode(request.body) as Map<String, dynamic>);
-        return reservations.length == 1
-            ? json({'message': 'تعذر الاتصال'}, 500)
-            : json({'id': 42, 'total_riyal': 120}, 201);
-      });
-      expect(find.text('ملعب ١'), findsOneWidget);
-      expect(find.text('١٨:٠٠ — ١٩:٠٠'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'حجز مسائي');
-      for (var attempt = 0; attempt < 3; attempt++) {
-        await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
-        await tester.pumpAndSettle();
-      }
-      expect(reservations.length, 2);
-      expect(reservations[0], reservations[1]);
-      expect(reservations[0]['resource_id'], 3);
-      expect(reservations[0]['starts_at'], '2030-12-09T15:00:00.000Z');
-      expect(reservations[0]['duration_minutes'], 60);
-      expect(reservations[0]['notes'], 'حجز مسائي');
-      expect(confirms, 2);
-      expect(find.text('حجزك مؤكد'), findsOneWidget);
-      expect(find.text('تفاصيل الحجز'), findsOneWidget);
-      expect(find.textContaining('لن يبدأ الاشتراك'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('slot checkout submits a pending request with a safe retry', (
+    tester,
+  ) async {
+    final reservations = <Map<String, dynamic>>[];
+    await launch(tester, SlotCheckoutScreen(selection: slotSelection), (
+      request,
+    ) async {
+      if (request.method == 'GET') return json(slotBooking());
+      expect(request.url.path, endsWith('/bookings'));
+      reservations.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return reservations.length == 1
+          ? json({'message': 'تعذر الاتصال'}, 500)
+          : json({'id': 42, 'total_riyal': 120}, 201);
+    });
+    expect(find.text('ملعب ١'), findsOneWidget);
+    expect(find.text('١٨:٠٠ — ١٩:٠٠'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'حجز مسائي');
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await tester.tap(find.widgetWithText(FilledButton, 'إرسال الطلب'));
+      await tester.pumpAndSettle();
+    }
+    expect(reservations.length, 2);
+    expect(reservations[0], reservations[1]);
+    expect(reservations[0]['resource_id'], 3);
+    expect(reservations[0]['starts_at'], '2030-12-09T15:00:00.000Z');
+    expect(reservations[0]['duration_minutes'], 60);
+    expect(reservations[0]['expected_price_riyal'], 120);
+    expect(reservations[0]['notes'], 'حجز مسائي');
+    expect(find.text('بانتظار تأكيد المكان'), findsOneWidget);
+    expect(find.text('تفاصيل الحجز'), findsOneWidget);
+    expect(find.textContaining('لن يبدأ الاشتراك'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('unavailable slot remains on checkout without confirming', (
     tester,
   ) async {
@@ -212,14 +205,14 @@ void main() {
       return json({'message': 'الفترة محجوزة. اختر موعدًا آخر.'}, 422);
     }, width: 320);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+    await tester.tap(find.widgetWithText(FilledButton, 'إرسال الطلب'));
     await tester.pumpAndSettle();
     expect(requests.length, 1);
     expect(find.text('الفترة محجوزة. اختر موعدًا آخر.'), findsOneWidget);
     expect(find.text('حجزك مؤكد'), findsNothing);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('changed server price requires reselection before confirmation', (
+  testWidgets('changed server price prevents booking submission', (
     tester,
   ) async {
     final requests = <http.Request>[];
@@ -227,20 +220,13 @@ void main() {
       request,
     ) async {
       requests.add(request);
-      return json({'id': 42, 'total_riyal': 140}, 201);
+      return json({'message': 'تغيّر سعر الفترة. اختر الموعد مرة أخرى.'}, 422);
     });
-    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+    await tester.tap(find.widgetWithText(FilledButton, 'إرسال الطلب'));
     await tester.pumpAndSettle();
     expect(requests.length, 1);
     expect(find.textContaining('تغيّر سعر الفترة'), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'تأكيد الحجز'),
-          )
-          .onPressed,
-      isNull,
-    );
+    expect(find.text('تفاصيل الحجز'), findsNothing);
   });
   testWidgets('checkout retries the same pending request without activation', (
     tester,
