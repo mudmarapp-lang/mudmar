@@ -45,19 +45,36 @@ class FavoriteRevision extends Notifier<int> {
   void changed() => state++;
 }
 
+class _FavoriteEdit {
+  _FavoriteEdit(this.token, this.value);
+
+  final String token;
+  bool value;
+}
+
 class FavoriteController extends AsyncNotifier<bool> {
   FavoriteController(this.placeId);
   final String placeId;
-  bool _saving = false;
+  _FavoriteEdit? _pending;
+
+  bool _active(_FavoriteEdit edit) =>
+      ref.mounted &&
+      identical(_pending, edit) &&
+      ref.read(authProvider).value?.token == edit.token;
 
   @override
   Future<bool> build() async {
     final session = await ref.watch(authProvider.future);
     if (session == null) return false;
-    return ref.watch(
+    final saved =
+        ref.watch(
           catalogFavoritesProvider.select((values) => values[placeId]),
         ) ??
         false;
+    final pending = _pending;
+    return pending != null && pending.token == session.token
+        ? pending.value
+        : saved;
   }
 
   Future<bool> _status(String token) async {
@@ -83,21 +100,37 @@ class FavoriteController extends AsyncNotifier<bool> {
   }
 
   Future<void> toggle() async {
-    if (_saving) return;
-    _saving = true;
+    final session =
+        ref.read(authProvider).value ?? await ref.read(authProvider.future);
+    if (!ref.mounted) return;
+    if (session == null) {
+      throw AuthFailure(
+        ref.read(appLocalizationsProvider).signInToSaveFavourites,
+      );
+    }
+    final token = session.token;
+    if (!state.hasValue) await future;
+    if (!ref.mounted || ref.read(authProvider).value?.token != token) return;
+
+    // Only the first tap runs the writer. Later taps replace its target.
+    final pending = _pending;
+    if (pending != null && pending.token == token) {
+      pending.value = !pending.value;
+      state = AsyncData(pending.value);
+      return;
+    }
+
+    final cached = ref.read(catalogFavoritesProvider)[placeId];
+    final displayed = state.value ?? cached ?? false;
+    bool? confirmed;
+    final edit = _FavoriteEdit(token, !displayed);
+    _pending = edit;
+    state = AsyncData(edit.value);
+    var wrote = false;
     try {
-      final session = await ref.read(authProvider.future);
-      if (session == null) {
-        throw AuthFailure(
-          ref.read(appLocalizationsProvider).signInToSaveFavourites,
-        );
-      }
-      final token = session.token;
-      await future;
-      // A guest may sign in after this card was loaded. Only that first tap
-      // needs a status lookup if the authenticated catalog has not loaded yet.
-      final current =
-          ref.read(catalogFavoritesProvider)[placeId] ?? await _status(token);
+      // A card loaded before login may have no authenticated catalog state.
+      confirmed = cached ?? await _status(token);
+      if (!_active(edit)) return;
       final client = ref.read(authClientProvider);
       final uri = Uri.parse('${ApiConfig.baseUrl}/favorites/$placeId');
       final headers = {
@@ -105,27 +138,49 @@ class FavoriteController extends AsyncNotifier<bool> {
         'Accept-Language': ref.read(localeProvider).languageCode,
         'Authorization': 'Bearer $token',
       };
-      final response =
-          await (current
-                  ? client.delete(uri, headers: headers)
-                  : client.put(uri, headers: headers))
-              .timeout(const Duration(seconds: 20));
-      if (response.statusCode != (current ? 204 : 200)) {
-        throw AuthFailure(
-          ref
-              .read(appLocalizationsProvider)
-              .unableToSaveFavouritesPleaseTryAgain,
-        );
-      }
-      if (ref.mounted && ref.read(authProvider).value?.token == token) {
-        ref.read(catalogFavoritesProvider.notifier).merge(token, {
-          placeId: !current,
-        });
-        state = AsyncData(!current);
-        ref.read(favoriteRevisionProvider.notifier).changed();
+      var uncertain = false;
+      while (uncertain || edit.value != confirmed) {
+        final target = edit.value;
+        try {
+          final response =
+              await (target
+                      ? client.put(uri, headers: headers)
+                      : client.delete(uri, headers: headers))
+                  .timeout(const Duration(seconds: 20));
+          if (!_active(edit)) return;
+          if (response.statusCode != (target ? 200 : 204)) {
+            throw AuthFailure(
+              ref
+                  .read(appLocalizationsProvider)
+                  .unableToSaveFavouritesPleaseTryAgain,
+            );
+          }
+          uncertain = false;
+          confirmed = target;
+          wrote = true;
+        } catch (_) {
+          if (!_active(edit)) return;
+          if (edit.value == target) rethrow;
+          // The superseded write may have reached the server despite a
+          // connection error. Explicitly send the latest selection.
+          uncertain = true;
+        }
       }
     } finally {
-      _saving = false;
+      if (_active(edit)) {
+        _pending = null;
+        if (confirmed != null) {
+          ref.read(catalogFavoritesProvider.notifier).merge(token, {
+            placeId: confirmed,
+          });
+        }
+        state = AsyncData(
+          confirmed ?? ref.read(catalogFavoritesProvider)[placeId] ?? displayed,
+        );
+        if (wrote) ref.read(favoriteRevisionProvider.notifier).changed();
+      } else if (identical(_pending, edit)) {
+        _pending = null;
+      }
     }
   }
 }

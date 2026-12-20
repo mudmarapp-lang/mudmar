@@ -88,6 +88,36 @@ void main() {
     ]);
   });
 
+  for (final saved in [true, false]) {
+    test(
+      'heart flips before response and rolls back on error (saved=$saved)',
+      () async {
+        final response = Completer<http.Response>();
+        final started = Completer<void>();
+        final app = container(
+          MockClient((request) async {
+            started.complete();
+            return response.future;
+          }),
+        );
+        await app.read(authProvider.future);
+        app.read(catalogFavoritesProvider.notifier).merge('test-token', {
+          '1': saved,
+        });
+        final provider = favoriteProvider('1');
+        await app.read(provider.future);
+        final saving = app.read(provider.notifier).toggle();
+        await started.future;
+        expect(app.read(provider).value, !saved);
+        expect(app.read(favoriteRevisionProvider), 0);
+        response.complete(http.Response('', 500));
+        await expectLater(saving, throwsA(isA<AuthFailure>()));
+        expect(app.read(provider).value, saved);
+        expect(app.read(favoriteRevisionProvider), 0);
+      },
+    );
+  }
+
   test('failed save preserves confirmed state and allows retry', () async {
     var fail = true;
     final app = container(
@@ -111,7 +141,69 @@ void main() {
     expect(app.read(provider).value, isTrue);
   });
 
-  test('waits for saved status and suppresses duplicate taps', () async {
+  for (final taps in [2, 3, 4]) {
+    test('$taps rapid taps preview immediately and serialize writes', () async {
+      final first = Completer<http.Response>();
+      final started = Completer<void>();
+      final methods = <String>[];
+      final app = container(
+        MockClient((request) async {
+          methods.add(request.method);
+          if (methods.length == 1) {
+            started.complete();
+            return first.future;
+          }
+          return http.Response('', 204);
+        }),
+      );
+      await app.read(authProvider.future);
+      app.read(catalogFavoritesProvider.notifier).merge('test-token', {
+        '1': false,
+      });
+      final provider = favoriteProvider('1');
+      await app.read(provider.future);
+      final controller = app.read(provider.notifier);
+      final saving = controller.toggle();
+      await started.future;
+      for (var count = 2; count <= taps; count++) {
+        await controller.toggle();
+        expect(app.read(provider).value, count.isOdd);
+        expect(methods, ['PUT']);
+      }
+      first.complete(http.Response('{}', 200));
+      await saving;
+      await app.pump();
+      expect(methods, ['PUT', if (taps.isEven) 'DELETE']);
+      expect(app.read(provider).value, taps.isOdd);
+      expect(app.read(catalogFavoritesProvider)['1'], taps.isOdd);
+      expect(app.read(favoriteRevisionProvider), 1);
+    });
+  }
+
+  test('failed final removal restores the successful add', () async {
+    final first = Completer<http.Response>();
+    final app = container(
+      MockClient(
+        (request) async =>
+            request.method == 'PUT' ? first.future : http.Response('', 500),
+      ),
+    );
+    await app.read(authProvider.future);
+    app.read(catalogFavoritesProvider.notifier).merge('test-token', {
+      '1': false,
+    });
+    final provider = favoriteProvider('1');
+    await app.read(provider.future);
+    final controller = app.read(provider.notifier);
+    final saving = controller.toggle();
+    await controller.toggle();
+    first.complete(http.Response('{}', 200));
+    await expectLater(saving, throwsA(isA<AuthFailure>()));
+    expect(app.read(provider).value, isTrue);
+    expect(app.read(catalogFavoritesProvider)['1'], isTrue);
+  });
+
+  test('last tap wins while the initial status is loading', () async {
     final status = Completer<http.Response>();
     final methods = <String>[];
     final app = container(
