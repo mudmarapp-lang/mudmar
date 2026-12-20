@@ -19,6 +19,7 @@ import 'widgets/place_widgets.dart';
 import 'widgets/working_hours.dart';
 import 'place_support_screens.dart';
 import 'place_time_booking.dart';
+import '../../memberships/membership.dart' show membershipTime;
 
 final placeDetailsRepositoryProvider = Provider<PlaceDetailsRepository>(
   (ref) => ref.watch(venueRepositoryProvider) as PlaceDetailsRepository,
@@ -43,6 +44,23 @@ Uri directionsLink(Venue place) => Uri.https('www.google.com', '/maps/dir/', {
       ? '${place.address} ${place.city}'
       : '${place.point!.latitude},${place.point!.longitude}',
 });
+
+class PlacePackagesPage extends Page<void> {
+  const PlacePackagesPage({super.key, required this.id, this.initialPlace});
+  final String id;
+  final Venue? initialPlace;
+
+  @override
+  Route<void> createRoute(BuildContext context) => ModalBottomSheetRoute<void>(
+    settings: this,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    builder: (_) =>
+        PlaceScreen(id: id, section: 'packages', initialPlace: initialPlace),
+  );
+}
 
 class PlaceScreen extends ConsumerStatefulWidget {
   const PlaceScreen({
@@ -91,6 +109,27 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
   Widget build(BuildContext context) => FutureBuilder<Venue>(
     future: _place,
     builder: (context, snapshot) {
+      if (widget.section == 'packages') {
+        final place = snapshot.data;
+        if (snapshot.hasError) {
+          return DetailFeedback(
+            context.l10n.unableToLoadData,
+            retry: () => setState(() => _place = _open()),
+          );
+        }
+        if (place == null) {
+          return const Padding(
+            padding: EdgeInsets.all(32),
+            child: CircularProgressIndicator(),
+          );
+        }
+        return PlacePackagesSheet(
+          place: place,
+          initialPackageId: GoRouterState.of(
+            context,
+          ).uri.queryParameters['packageId'],
+        );
+      }
       if (snapshot.hasError) {
         return DiscoveryShell(
           navigation: false,
@@ -114,7 +153,6 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
         return const DiscoveryShell(navigation: false, child: SearchLoading());
       }
       return switch (widget.section) {
-        'packages' => PlacePackagesScreen(place: place),
         'gallery' => PlaceGalleryScreen(place: place),
         'branches' => PlaceBranchesScreen(place: place),
         'facilities' => PlaceFacilitiesScreen(place: place),
@@ -136,6 +174,9 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
   final _contactKey = GlobalKey();
   final _reviewsKey = GlobalKey();
   int _photo = 0;
+  late bool _showTimes =
+      widget.place.bookingType == 'slots' ||
+      (widget.place.bookingType == 'both' && widget.place.packages.isEmpty);
   PlaceSlot? _slot;
   PlaceResource? _resource;
   final _photos = PageController();
@@ -147,6 +188,37 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
 
   void _navigate(String section) =>
       context.push('/places/${widget.place.id}/$section', extra: widget.place);
+
+  void _openPackage([PlacePackage? package]) {
+    final place = widget.place;
+    if (place.hasSinglePackage) {
+      showBookingHandoff(context, place, package: place.packages.single);
+      return;
+    }
+    context.push(
+      Uri(
+        path: '/places/${place.id}/packages',
+        queryParameters: package == null ? null : {'packageId': package.id},
+      ).toString(),
+      extra: place,
+    );
+  }
+
+  void _selectMode(bool times) {
+    if (_showTimes == times) {
+      _scroll(_bookingKey);
+      return;
+    }
+    setState(() {
+      _showTimes = times;
+      _slot = null;
+      _resource = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scroll(_bookingKey);
+    });
+  }
+
   void _scroll(GlobalKey key) {
     final target = key.currentContext;
     if (target != null) {
@@ -190,7 +262,8 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                 (formatNumber(distance, context.l10n.localeName)).toString(),
               ));
     final photos = p.photos.isEmpty ? [PlacePhoto(p.image, '')] : p.photos;
-    final timed = p.bookingType == 'slots';
+    final mixed = p.bookingType == 'both';
+    final timed = mixed ? _showTimes : p.bookingType == 'slots';
     return Scaffold(
       body: ListView(
         padding: EdgeInsets.zero,
@@ -493,31 +566,68 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                     ],
                   ),
                 ),
-                DetailCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 16,
-                    children: [
-                      DetailText(
-                        '${p.category} · ${timed
-                            ? context.l10n.timedBooking2
-                            : p.bookingType == 'both'
-                            ? context.l10n.packagesAndTimedBooking
-                            : context.l10n.packages}',
-                        bold: true,
-                        size: 16,
+                if (mixed) ...[
+                  DetailText(
+                    context.l10n.bookingModeTitle,
+                    key: _bookingKey,
+                    bold: true,
+                    size: 20,
+                  ),
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.brand,
+                      selectedBackgroundColor: AppColors.brand,
+                      selectedForegroundColor: Colors.white,
+                      side: const BorderSide(color: AppColors.line),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      DetailText(
-                        timed
-                            ? context.l10n.chooseYourPreferredDayAndTime
-                            : context.l10n.chooseTheRightPackageForYou,
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        icon: const Icon(Icons.layers_outlined, size: 19),
+                        label: Text(context.l10n.packages),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        icon: const Icon(
+                          Icons.calendar_month_outlined,
+                          size: 19,
+                        ),
+                        label: Text(context.l10n.timedBooking2),
                       ),
                     ],
+                    selected: {timed},
+                    onSelectionChanged: (selection) =>
+                        _selectMode(selection.single),
                   ),
-                ),
+                ] else
+                  DetailCard(
+                    key: _bookingKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 16,
+                      children: [
+                        DetailText(
+                          '${p.category} · ${timed ? context.l10n.timedBooking2 : context.l10n.packages}',
+                          bold: true,
+                          size: 16,
+                        ),
+                        DetailText(
+                          timed
+                              ? context.l10n.chooseYourPreferredDayAndTime
+                              : context.l10n.chooseTheRightPackageForYou,
+                        ),
+                      ],
+                    ),
+                  ),
                 if (timed)
                   PlaceTimeBooking(
-                    key: _bookingKey,
                     place: p,
                     onSelectionChanged: (resource, slot) => setState(() {
                       _resource = resource;
@@ -527,14 +637,16 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                 else ...[
                   DetailSection(
                     context.l10n.packagesAndPrices,
-                    key: _bookingKey,
-                    action: context.l10n.allPackages,
-                    onTap: () => _navigate('packages'),
+                    action: p.packages.isEmpty || p.hasSinglePackage
+                        ? null
+                        : context.l10n.allPackages,
+                    onTap: _openPackage,
                   ),
                   if (p.packages.isEmpty)
                     DetailFeedback(context.l10n.noPackagesAvailable)
                   else ...[
                     DetailCard(
+                      onTap: () => _openPackage(p.packages.first),
                       color: AppColors.lime,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -570,9 +682,11 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                               color: AppColors.muted,
                             ),
                           DetailAction(
-                            context.l10n.chooseThisPackage,
+                            p.hasSinglePackage
+                                ? context.l10n.continueBooking
+                                : context.l10n.chooseThisPackage,
                             primary: true,
-                            onTap: () => _navigate('packages'),
+                            onTap: () => _openPackage(p.packages.first),
                           ),
                         ],
                       ),
@@ -584,7 +698,7 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                           for (final pack in p.packages.skip(1).take(2))
                             Expanded(
                               child: DetailCard(
-                                onTap: () => _navigate('packages'),
+                                onTap: () => _openPackage(pack),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 10,
@@ -610,7 +724,6 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                         ],
                       ),
                   ],
-                  if (p.bookingType == 'both') PlaceTimeBooking(place: p),
                 ],
                 DetailSection(
                   context.l10n.everythingYouNeed,
@@ -910,61 +1023,140 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
             border: Border(top: BorderSide(color: AppColors.line)),
           ),
           padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
-          child: Row(
-            spacing: 22,
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DetailText(
-                      context.l10n.from,
-                      size: 11,
-                      color: AppColors.muted,
-                    ),
-                    DetailText(
-                      timed
-                          ? (_slot == null
-                                ? context.l10n.chooseYourTime
-                                : context.l10n.sar2(
-                                    (formatNumber(
-                                      _slot!.price,
-                                      context.l10n.localeName,
-                                    )).toString(),
-                                  ))
-                          : p.priceLabel(context.l10n),
-                      size: 18,
-                      bold: true,
-                      color: AppColors.brand,
-                    ),
-                  ],
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.center,
+              children: [
+                for (final child in previous) IgnorePointer(child: child),
+                ?current,
+              ],
+            ),
+            child: _bookingFooter(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _modeAction({required bool times}) {
+    final l = context.l10n;
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.brand,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(
+          fontFamily: 'ThmanyahSans',
+          fontWeight: FontWeight.bold,
+          fontSize: 13,
+        ),
+      ),
+      onPressed: () => _selectMode(times),
+      icon: Icon(
+        times ? Icons.calendar_month_outlined : Icons.layers_outlined,
+        size: 19,
+      ),
+      label: Text(
+        times ? l.bookTime : l.choosePackage,
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+
+  Widget _bookingFooter(BuildContext context) {
+    final place = widget.place;
+    final l = context.l10n;
+    final slot = _slot;
+    final resource = _resource;
+    if (slot != null && resource != null) {
+      return Row(
+        key: ValueKey(slot),
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DetailText(
+                  '${slot.timeLabel(l)} — ${membershipTime(slot.end, l)}',
+                  size: 13,
+                  color: AppColors.muted,
                 ),
+                DetailText(
+                  l.sar2(formatNumber(slot.price, l.localeName)),
+                  size: 18,
+                  bold: true,
+                  color: AppColors.brand,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: DetailAction(
+              l.continueBooking,
+              primary: true,
+              onTap: () => showBookingHandoff(
+                context,
+                place,
+                slot: slot,
+                resource: resource,
               ),
-              Expanded(
-                child: DetailAction(
-                  timed
-                      ? context.l10n.continueBooking
-                      : context.l10n.chooseYourPackage,
-                  primary: true,
-                  onTap: timed
-                      ? (_slot == null
-                            ? null
-                            : () => showBookingHandoff(
-                                context,
-                                p,
-                                slot: _slot,
-                                resource: _resource,
-                              ))
-                      : p.packages.isEmpty
-                      ? null
-                      : () => _navigate('packages'),
-                ),
+            ),
+          ),
+        ],
+      );
+    }
+    if (place.bookingType == 'both') {
+      return Row(
+        key: const ValueKey('booking-modes'),
+        spacing: 12,
+        children: [
+          Expanded(child: _modeAction(times: false)),
+          Expanded(child: _modeAction(times: true)),
+        ],
+      );
+    }
+    if (place.bookingType == 'slots') {
+      return SizedBox(
+        width: double.infinity,
+        child: DetailAction(
+          l.chooseDateAndTime,
+          primary: true,
+          onTap: () => _selectMode(true),
+        ),
+      );
+    }
+    return Row(
+      spacing: 22,
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!place.hasSinglePackage)
+                DetailText(l.from, size: 11, color: AppColors.muted),
+              DetailText(
+                place.priceLabel(l),
+                size: 18,
+                bold: true,
+                color: AppColors.brand,
               ),
             ],
           ),
         ),
-      ),
+        Expanded(
+          child: DetailAction(
+            place.hasSinglePackage ? l.continueBooking : l.chooseYourPackage,
+            primary: true,
+            onTap: place.packages.isEmpty ? null : _openPackage,
+          ),
+        ),
+      ],
     );
   }
 

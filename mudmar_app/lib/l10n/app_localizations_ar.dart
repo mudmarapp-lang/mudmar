@@ -9,6 +9,48 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get bookingModeTitle => 'كيف تود الحجز؟';
+
+  @override
+  String get choosePackage => 'اختر باقة';
+
+  @override
+  String get bookTime => 'احجز موعدًا';
+
+  @override
+  String get paymentMethod => 'طريقة الدفع';
+
+  @override
+  String get payOnline => 'الدفع عبر البطاقة';
+
+  @override
+  String get onlineConfirmation => 'يُؤكّد حجزك تلقائيًا بعد الدفع.';
+
+  @override
+  String get checkingPayment => 'جارٍ التحقق من الدفع';
+
+  @override
+  String get paymentFailed => 'تعذّر الدفع';
+
+  @override
+  String get paymentPending => 'بانتظار الدفع';
+
+  @override
+  String get paymentReview => 'تم استلام المبلغ. تواصل مع الدعم لمراجعة الحجز.';
+
+  @override
+  String get paymentReceived => 'تم الدفع';
+
+  @override
+  String get checkAgain => 'تحقق مرة أخرى';
+
+  @override
+  String get resumePayment => 'متابعة الدفع';
+
+  @override
+  String get paymentUnavailable => 'تعذّر فتح صفحة الدفع. حاول مرة أخرى.';
+
+  @override
   String get enableLocationServicesOnYourDeviceThen =>
       'فعّل خدمة الموقع في جهازك ثم أعد المحاولة';
 

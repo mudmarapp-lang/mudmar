@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Services\BookingAccessService;
 use App\Services\BookingService;
+use App\Services\PaymentService;
 use Illuminate\Http\Request;
 
 class BookingController extends Controller
@@ -36,8 +37,21 @@ class BookingController extends Controller
 
     public function store(Request $request, BookingService $service)
     {
-        $data = $request->validate(['type' => 'required|in:slot,package', 'resource_id' => 'required_if:type,slot|integer', 'starts_at' => 'required_if:type,slot|date', 'duration_minutes' => 'required_if:type,slot|integer|min:1|max:1440', 'package_id' => 'required_if:type,package|integer', 'idempotency_key' => 'required|string|min:8|max:100', 'notes' => 'nullable|string|max:2000', 'expected_price_riyal' => 'sometimes|integer|min:0', 'confirmation_method' => 'sometimes|in:whatsapp,pay_on_arrival']);
-        $booking = $data['type'] === 'slot' ? $service->reserveSlot($request->user(), (int) $data['resource_id'], $data['starts_at'], (int) $data['duration_minutes'], $data['idempotency_key'], $data['notes'] ?? null, isset($data['expected_price_riyal']) ? (int) $data['expected_price_riyal'] : null) : $service->purchasePackage($request->user(), (int) $data['package_id'], $data['idempotency_key'], $data['notes'] ?? null, $data['confirmation_method'] ?? 'pay_on_arrival');
+        $data = $request->validate(['type' => 'required|in:slot,package', 'resource_id' => 'required_if:type,slot|integer', 'starts_at' => 'required_if:type,slot|date', 'duration_minutes' => 'required_if:type,slot|integer|min:1|max:1440', 'package_id' => 'required_if:type,package|integer', 'idempotency_key' => 'required|string|min:8|max:100', 'notes' => 'nullable|string|max:2000', 'expected_price_riyal' => 'sometimes|integer|min:0', 'confirmation_method' => 'sometimes|in:whatsapp,pay_on_arrival,online']);
+        $method = $data['confirmation_method'] ?? 'pay_on_arrival';
+        if ($method === 'online') {
+            abort_unless(app(PaymentService::class)->enabled(), 503);
+        }
+        $expectedPrice = isset($data['expected_price_riyal']) ? (int) $data['expected_price_riyal'] : null;
+        $booking = $data['type'] === 'slot'
+            ? $service->reserveSlot(
+                $request->user(), (int) $data['resource_id'], $data['starts_at'], (int) $data['duration_minutes'],
+                $data['idempotency_key'], $data['notes'] ?? null, $expectedPrice, $method === 'online' ? 'online' : 'pay_on_arrival'
+            )
+            : $service->purchasePackage(
+                $request->user(), (int) $data['package_id'], $data['idempotency_key'],
+                $data['notes'] ?? null, $method, $expectedPrice
+            );
 
         return response()->json($booking, 201);
     }

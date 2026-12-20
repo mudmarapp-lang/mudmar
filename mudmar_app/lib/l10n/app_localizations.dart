@@ -98,6 +98,90 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @bookingModeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'كيف تود الحجز؟'**
+  String get bookingModeTitle;
+
+  /// No description provided for @choosePackage.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر باقة'**
+  String get choosePackage;
+
+  /// No description provided for @bookTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'احجز موعدًا'**
+  String get bookTime;
+
+  /// No description provided for @paymentMethod.
+  ///
+  /// In ar, this message translates to:
+  /// **'طريقة الدفع'**
+  String get paymentMethod;
+
+  /// No description provided for @payOnline.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدفع عبر البطاقة'**
+  String get payOnline;
+
+  /// No description provided for @onlineConfirmation.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُؤكّد حجزك تلقائيًا بعد الدفع.'**
+  String get onlineConfirmation;
+
+  /// No description provided for @checkingPayment.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحقق من الدفع'**
+  String get checkingPayment;
+
+  /// No description provided for @paymentFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الدفع'**
+  String get paymentFailed;
+
+  /// No description provided for @paymentPending.
+  ///
+  /// In ar, this message translates to:
+  /// **'بانتظار الدفع'**
+  String get paymentPending;
+
+  /// No description provided for @paymentReview.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم استلام المبلغ. تواصل مع الدعم لمراجعة الحجز.'**
+  String get paymentReview;
+
+  /// No description provided for @paymentReceived.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم الدفع'**
+  String get paymentReceived;
+
+  /// No description provided for @checkAgain.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحقق مرة أخرى'**
+  String get checkAgain;
+
+  /// No description provided for @resumePayment.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة الدفع'**
+  String get resumePayment;
+
+  /// No description provided for @paymentUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح صفحة الدفع. حاول مرة أخرى.'**
+  String get paymentUnavailable;
+
   /// No description provided for @enableLocationServicesOnYourDeviceThen.
   ///
   /// In ar, this message translates to:

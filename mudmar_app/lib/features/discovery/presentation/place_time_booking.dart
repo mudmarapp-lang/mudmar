@@ -361,20 +361,21 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
               );
             },
           ),
-        DetailAction(
-          _selected == null
-              ? context.l10n.chooseDateAndTime
-              : context.l10n.continueBooking,
-          primary: true,
-          onTap: _selected == null
-              ? null
-              : () => showBookingHandoff(
-                  context,
-                  widget.place,
-                  slot: _selected,
-                  resource: _resource,
-                ),
-        ),
+        if (widget.onSelectionChanged == null)
+          DetailAction(
+            _selected == null
+                ? context.l10n.chooseDateAndTime
+                : context.l10n.continueBooking,
+            primary: true,
+            onTap: _selected == null
+                ? null
+                : () => showBookingHandoff(
+                    context,
+                    widget.place,
+                    slot: _selected,
+                    resource: _resource,
+                  ),
+          ),
       ],
     );
   }

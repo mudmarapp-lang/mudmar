@@ -1,6 +1,8 @@
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mudmar_app/l10n/localization.dart';
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mudmar_app/features/memberships/online_payment.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -45,6 +47,50 @@ Map<String, dynamic> booking(String status, [int id = 1]) => {
   },
 };
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  test(
+    'payment options persist across checkouts for seven days after success',
+    () async {
+      var calls = 0;
+      Future<bool> readOptions() async {
+        final container = ProviderContainer.test(
+          overrides: [
+            authProvider.overrideWith(SignedInAuthController.new),
+            authClientProvider.overrideWithValue(
+              MockClient((request) async {
+                calls++;
+                if (calls == 1) return http.Response('{}', 503);
+                return http.Response(jsonEncode({'online': calls == 2}), 200);
+              }),
+            ),
+          ],
+        );
+        return container.read(onlinePaymentProvider.future);
+      }
+
+      await expectLater(readOptions(), throwsA(isA<AuthFailure>()));
+      expect(await readOptions(), isTrue);
+      expect(await readOptions(), isTrue);
+      expect(calls, 2);
+      final prefs = await SharedPreferences.getInstance();
+      final key = prefs.getKeys().singleWhere(
+        (key) => key.startsWith('payment-options:'),
+      );
+      await prefs.setString(
+        key,
+        jsonEncode({
+          'online': true,
+          'savedAt': DateTime.now()
+              .subtract(const Duration(days: 7))
+              .millisecondsSinceEpoch,
+        }),
+      );
+      expect(await readOptions(), isFalse);
+      expect(await readOptions(), isFalse);
+      expect(calls, 3);
+    },
+  );
+
   setUpAll(() async {
     final fonts = FontLoader('ThmanyahSans')
       ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
@@ -56,6 +102,7 @@ void main() {
     Widget screen,
     Future<http.Response> Function(http.Request) handler, {
     double width = 390,
+    bool online = false,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.physicalSize = Size(width, 844);
@@ -84,7 +131,14 @@ void main() {
       ProviderScope(
         overrides: [
           authProvider.overrideWith(SignedInAuthController.new),
-          authClientProvider.overrideWithValue(MockClient(handler)),
+          authClientProvider.overrideWithValue(
+            MockClient((request) async {
+              if (request.url.path.endsWith('/payment-options')) {
+                return http.Response(jsonEncode({'online': online}), 200);
+              }
+              return handler(request);
+            }),
+          ),
         ],
         child: RepaintBoundary(
           key: const ValueKey('capture'),
@@ -161,6 +215,86 @@ void main() {
       'resource': {'name': 'ملعب ١'},
     },
   };
+  testWidgets('online package checkout opens confirmed details after payment', (
+    tester,
+  ) async {
+    final requests = <String>[];
+    final paid = {...booking('confirmed'), 'confirmation_method': 'online'};
+    await launch(tester, const CheckoutScreen(selection: selection), (
+      request,
+    ) async {
+      final path = request.url.path;
+      requests.add(path);
+      if (path.endsWith('/bookings')) {
+        expect(jsonDecode(request.body)['confirmation_method'], 'online');
+        return json(booking('pending'), 201);
+      }
+      if (path.endsWith('/checkout')) {
+        return json({'reference': 'abc', 'checkout_url': null});
+      }
+      if (path.endsWith('/check')) {
+        return json({'status': 'paid', 'confirmed': true});
+      }
+      return json(paid);
+    }, online: true);
+    expect(find.text(selection.package.name), findsOneWidget);
+    expect(find.text('مدة الاشتراك'), findsOneWidget);
+    await capture(tester, 'package_card');
+    expect(
+      tester.getTopLeft(find.text('الدفع عبر البطاقة').first).dy,
+      lessThan(tester.getTopLeft(find.text('الدفع عند الوصول')).dy),
+    );
+    for (final scheme in ['Mada', 'Visa', 'Mastercard', 'Google Pay']) {
+      expect(find.bySemanticsLabel(scheme), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel('Apple Pay'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'الدفع عبر البطاقة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('جارٍ التحقق من الدفع'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(requests, contains('/api/v1/payments/abc/check'));
+    expect(find.text('اشتراكك نشط'), findsOneWidget);
+  });
+
+  testWidgets(
+    'iOS shows Apple Pay and hides Google Pay',
+    (tester) async {
+      await launch(
+        tester,
+        SlotCheckoutScreen(selection: slotSelection),
+        (request) async => json(slotBooking()),
+        online: true,
+      );
+      expect(find.bySemanticsLabel('Apple Pay'), findsOneWidget);
+      expect(find.bySemanticsLabel('Google Pay'), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets('slot defaults to card and allows switching to arrival', (
+    tester,
+  ) async {
+    await launch(
+      tester,
+      SlotCheckoutScreen(selection: slotSelection),
+      (request) async => json(slotBooking()),
+      online: true,
+    );
+    expect(
+      find.widgetWithText(FilledButton, 'الدفع عبر البطاقة'),
+      findsOneWidget,
+    );
+    expect(find.byType(SwitchListTile), findsNothing);
+    await capture(tester, 'slot_card');
+    final arrival = find.text('الدفع عند الوصول');
+    await tester.ensureVisible(arrival);
+    await tester.tap(arrival);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'إرسال الطلب'), findsOneWidget);
+  });
+
   testWidgets('slot checkout submits a pending request with a safe retry', (
     tester,
   ) async {

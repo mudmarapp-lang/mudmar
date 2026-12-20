@@ -8,13 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Payment extends DomainModel
 {
+    protected $hidden = ['checkout_url'];
+
     protected $table = 'payments';
 
     protected function casts(): array
     {
         return [
             'amount_riyal' => WholeRiyal::class,
-            'paid_at' => 'datetime',
+            'checkout_url' => 'encrypted', 'checkout_expires_at' => 'datetime', 'needs_review' => 'boolean', 'paid_at' => 'datetime',
         ];
     }
 

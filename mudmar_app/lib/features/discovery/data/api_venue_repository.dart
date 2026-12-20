@@ -283,6 +283,7 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
           )
           .toList(),
       imageCount: row['images_count'] as int? ?? images.length,
+      packageCount: row['packages_count'] as int?,
       packages: packages
           .where((p) => p['id'] != null)
           .map(PlacePackage.fromJson)

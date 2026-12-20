@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AppleWalletController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\FavoriteController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlaceController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReviewController;
@@ -14,6 +15,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('throttle:api')->group(function () {
+    Route::post('payments/{payment:idempotency_key}/callback', [PaymentController::class, 'callback'])->whereUuid('payment')->name('payments.callback');
+    Route::get('payments/{reference}/return', [PaymentController::class, 'complete'])->whereUuid('reference')->name('payments.return');
     require __DIR__.'/owner.php';
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:auth');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth');
@@ -41,6 +44,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('places/{place}/review-bookings', [ReviewController::class, 'eligible']);
         Route::post('bookings/{booking}/review', [ReviewController::class, 'store']);
         Route::post('reviews/{review}/reports', [ReviewController::class, 'report']);
+        Route::get('payment-options', [PaymentController::class, 'options']);
+        Route::post('bookings/{booking}/checkout', [PaymentController::class, 'start'])->middleware('throttle:10,1');
+        Route::post('payments/{payment:idempotency_key}/check', [PaymentController::class, 'check'])->whereUuid('payment')->middleware('throttle:20,1');
         Route::get('bookings', [BookingController::class, 'index']);
         Route::get('bookings/{booking}/wallet', [WalletController::class, 'show']);
         Route::post('bookings/{booking}/wallet', [WalletController::class, 'store'])->middleware('throttle:10,1');

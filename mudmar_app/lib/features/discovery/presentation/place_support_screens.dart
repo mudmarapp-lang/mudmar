@@ -3,6 +3,7 @@ import '../../../l10n/localization.dart';
 import '../../auth/auth_sheet.dart';
 import 'package:flutter/material.dart';
 import '../../memberships/checkout_screen.dart';
+import '../../memberships/membership.dart' show membershipDuration;
 import '../../memberships/slot_checkout_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -59,11 +60,13 @@ class DetailFeedList<T> extends StatelessWidget {
     this.header,
     this.footer,
     this.empty,
+    this.shrinkWrap = false,
   });
   final DetailFeed<T> feed;
   final Widget Function(T item) itemBuilder;
   final Widget? header, footer;
   final String? empty;
+  final bool shrinkWrap;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: feed,
@@ -73,7 +76,8 @@ class DetailFeedList<T> extends StatelessWidget {
         return false;
       },
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        shrinkWrap: shrinkWrap,
+        padding: EdgeInsets.fromLTRB(24, 0, 24, shrinkWrap ? 0 : 24),
         itemCount: feed.items.length + 3,
         itemBuilder: (context, index) {
           if (index == 0) return header ?? const SizedBox.shrink();
@@ -114,15 +118,19 @@ class DetailFeedList<T> extends StatelessWidget {
   );
 }
 
-class PlacePackagesScreen extends ConsumerStatefulWidget {
-  const PlacePackagesScreen({super.key, required this.place});
+class PlacePackagesSheet extends ConsumerStatefulWidget {
+  const PlacePackagesSheet({
+    super.key,
+    required this.place,
+    this.initialPackageId,
+  });
+  final String? initialPackageId;
   final Venue place;
   @override
-  ConsumerState<PlacePackagesScreen> createState() =>
-      _PlacePackagesScreenState();
+  ConsumerState<PlacePackagesSheet> createState() => _PlacePackagesSheetState();
 }
 
-class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
+class _PlacePackagesSheetState extends ConsumerState<PlacePackagesSheet> {
   late final DetailFeed<PlacePackage> _feed;
   PlacePackage? _selected;
   @override
@@ -140,7 +148,11 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
   void _updated() {
     if (mounted) {
       setState(() {
-        _selected ??= _feed.items.firstOrNull;
+        _selected ??=
+            _feed.items
+                .where((pack) => pack.id == widget.initialPackageId)
+                .firstOrNull ??
+            _feed.items.firstOrNull;
       });
     }
   }
@@ -153,164 +165,133 @@ class _PlacePackagesScreenState extends ConsumerState<PlacePackagesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .85,
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageHeading(
-            context.l10n.chooseYourPackage,
-            subtitle: widget.place.name,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: Text(
+              context.l10n.chooseYourPackage,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           ),
-          Expanded(
+          Flexible(
             child: DetailFeedList(
+              shrinkWrap: true,
               feed: _feed,
-              header: Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: DetailText(
-                  context.l10n.chooseTheRightPackageForYou,
-                  bold: true,
-                ),
-              ),
-              itemBuilder: (pack) => Semantics(
+              itemBuilder: (pack) => _PackageOption(
+                package: pack,
                 selected: _selected?.id == pack.id,
-                button: true,
-                child: DetailCard(
-                  selected: _selected?.id == pack.id,
-                  color: _selected?.id == pack.id
-                      ? AppColors.soft
-                      : Colors.white,
-                  onTap: () => setState(() => _selected = pack),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Column(
-                    spacing: 5,
-                    children: [
-                      Row(
-                        children: [
-                          PlaceIcon(
-                            _selected?.id == pack.id ? 'Radio' : 'Radio1',
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: DetailText(pack.name, bold: true, size: 16),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: DetailText(
-                              pack.priceLabel(context.l10n),
-                              size: 20,
-                              bold: true,
-                              color: AppColors.brand,
-                            ),
-                          ),
-                          Expanded(
-                            child: DetailText(
-                              pack.equivalent(context.l10n),
-                              size: 11,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                onTap: () => setState(() => _selected = pack),
               ),
-              footer: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: [
-                  if (_selected?.description.isNotEmpty ?? false) ...[
-                    DetailText(context.l10n.packageIncludes, bold: true),
-                    for (final benefit
-                        in _selected!.description
-                            .split(RegExp(r' · |\n'))
-                            .where((v) => v.trim().isNotEmpty))
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const PlaceIcon('IconCheck', size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: DetailText(
-                              benefit,
-                              size: 12,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                  DetailText(
-                    context.l10n.pricesMayChangeTheVenueConfirmsThe,
-                    size: 11,
-                    color: AppColors.muted,
-                  ),
-                ],
-              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+            child: DetailAction(
+              context.l10n.continueLabel,
+              primary: true,
+              onTap: _selected == null
+                  ? null
+                  : () => showBookingHandoff(
+                      context,
+                      widget.place,
+                      package: _selected,
+                    ),
             ),
           ),
         ],
       ),
     ),
-    bottomNavigationBar: SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.line)),
-        ),
+  );
+}
+
+class _PackageOption extends StatelessWidget {
+  const _PackageOption({
+    required this.package,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PlacePackage package;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final benefits = package.description
+        .split(RegExp(r' · |\n'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty && line != package.name);
+    return Semantics(
+      selected: selected,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      child: DetailCard(
+        selected: selected,
+        color: selected ? AppColors.soft : Colors.white,
+        onTap: onTap,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
+              spacing: 10,
               children: [
+                PlaceIcon(selected ? 'Radio' : 'Radio1', size: 20),
                 Expanded(
-                  child: DetailText(
-                    _selected == null
-                        ? context.l10n.chooseAPackageToContinue
-                        : context.l10n.totalFor((_selected!.name).toString()),
-                    size: 12,
-                    color: AppColors.muted,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      DetailText(package.name, bold: true, size: 16),
+                      DetailText(
+                        l.membershipDuration2(
+                          membershipDuration(package.days, l),
+                        ),
+                        size: 12,
+                        color: AppColors.muted,
+                      ),
+                    ],
                   ),
                 ),
                 DetailText(
-                  _selected?.priceLabel(context.l10n) ?? '—',
-                  size: 20,
+                  package.priceLabel(l),
+                  size: 19,
                   bold: true,
                   color: AppColors.brand,
                 ),
               ],
             ),
-            SizedBox(
-              width: double.infinity,
-              child: DetailAction(
-                _selected == null
-                    ? context.l10n.continueLabel
-                    : context.l10n.continue2((_selected!.name).toString()),
-                primary: true,
-                onTap: _selected == null
-                    ? null
-                    : () => showBookingHandoff(
-                        context,
-                        widget.place,
-                        package: _selected,
-                      ),
+            if (selected && benefits.isNotEmpty) ...[
+              const Divider(height: 24, color: AppColors.line),
+              Column(
+                spacing: 6,
+                children: [
+                  for (final benefit in benefits)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        const PlaceIcon('IconCheck', size: 18),
+                        Expanded(child: DetailText(benefit, size: 13)),
+                      ],
+                    ),
+                ],
               ),
-            ),
+            ],
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 void showBookingHandoff(

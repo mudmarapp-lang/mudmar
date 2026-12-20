@@ -57,7 +57,7 @@ class OperationsController extends Controller
     {
         $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
         $result = $this->operations->summary($booking, $request->user());
-        $result['can_confirm'] = $booking->type === 'slot'
+        $result['can_confirm'] = $booking->confirmation_method !== 'online' && $booking->type === 'slot'
             && $booking->status === 'pending'
             && $booking->slotBooking?->hold_expires_at?->isFuture()
             && $booking->slotBooking->starts_at->isFuture()

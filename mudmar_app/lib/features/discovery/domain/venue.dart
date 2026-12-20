@@ -29,6 +29,7 @@ class Venue {
     this.point,
     this.photos = const [],
     this.packages = const [],
+    this.packageCount,
     this.bookingType = 'packages',
     this.section = 'both',
     this.phone = '',
@@ -40,6 +41,9 @@ class Venue {
   });
   final List<PlacePhoto> photos;
   final List<PlacePackage> packages;
+  final int? packageCount;
+  bool get hasSinglePackage =>
+      packages.length == 1 && (packageCount ?? packages.length) == 1;
   final String bookingType, section, phone, whatsapp, address, reviewPreview;
   final List<OpeningPeriod> openingHours;
   WeeklyHours get schedule => WeeklyHours(openingHours);

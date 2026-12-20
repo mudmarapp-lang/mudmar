@@ -12,6 +12,7 @@ import '../profile/profile_screens.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
 import '../discovery/presentation/widgets/place_widgets.dart';
 import 'membership.dart';
+import 'online_payment.dart';
 import 'wallet_action.dart';
 import 'membership_widgets.dart';
 
@@ -629,7 +630,9 @@ class _Details extends ConsumerWidget {
                               : b.active
                               ? context.l10n.yourMembershipIsActive
                               : b.pending
-                              ? context.l10n.awaitingVenueConfirmation
+                              ? b.online
+                                    ? context.l10n.paymentPending
+                                    : context.l10n.awaitingVenueConfirmation
                               : b.expired
                               ? context.l10n.yourMembershipHasExpired
                               : context.l10n.theRequestWasnTActivated,
@@ -646,7 +649,9 @@ class _Details extends ConsumerWidget {
                 b.isSlot
                     ? b.dates(context.l10n)
                     : b.pending
-                    ? context.l10n.yourRequestHasBeenSentMembershipStarts
+                    ? b.online
+                          ? context.l10n.onlineConfirmation
+                          : context.l10n.yourRequestHasBeenSentMembershipStarts
                     : b.expired
                     ? context.l10n.yourMembershipHasExpiredAndTheEntry
                     : b.active
@@ -664,7 +669,14 @@ class _Details extends ConsumerWidget {
           meta: '${b.price(context.l10n)} · ${b.method(context.l10n)}',
           photo: b.photo,
         ),
-        if (b.isSlot)
+        if (b.online && b.pending)
+          _ResumePayment(b.id)
+        else if (b.online && b.isSlot && b.json['status'] == 'confirmed')
+          MembershipNotice(
+            context.l10n.yourBookingIsConfirmed,
+            context.l10n.paymentReceived,
+          )
+        else if (b.isSlot)
           MembershipNotice(
             b.json['status'] == 'confirmed'
                 ? context.l10n.yourBookingIsConfirmed
@@ -980,5 +992,30 @@ class _BookingQr extends ConsumerWidget {
             ],
           ),
         ),
+  );
+}
+
+class _ResumePayment extends ConsumerStatefulWidget {
+  const _ResumePayment(this.id);
+  final String id;
+  @override
+  ConsumerState<_ResumePayment> createState() => _ResumePaymentState();
+}
+
+class _ResumePaymentState extends ConsumerState<_ResumePayment> {
+  bool busy = false;
+  @override
+  Widget build(BuildContext context) => MembershipAction(
+    context.l10n.resumePayment,
+    onTap: busy
+        ? null
+        : () async {
+            setState(() => busy = true);
+            await payOnline(context, ref.read(profileApiProvider), widget.id);
+            if (!mounted) return;
+            setState(() => busy = false);
+            ref.invalidate(profileProvider);
+            ref.invalidate(membershipProvider(widget.id));
+          },
   );
 }

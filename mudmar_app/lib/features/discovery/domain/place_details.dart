@@ -14,14 +14,6 @@ class PlacePackage {
   final int price, days;
   String priceLabel(AppLocalizations l10n) =>
       l10n.sar2((formatNumber(price, l10n.localeName)).toString());
-  String equivalent(AppLocalizations l10n) => days > 30
-      ? l10n.aboutSarMonth(
-          (formatNumber(
-            (price / (days == 365 ? 12 : days / 30)).floor(),
-            l10n.localeName,
-          )).toString(),
-        )
-      : '${priceLabel(l10n)} / ${days == 30 ? l10n.month : l10n.days((formatNumber(days, l10n.localeName)).toString(), days)}';
   factory PlacePackage.fromJson(Map<String, dynamic> row) => PlacePackage(
     id: '${row['id']}',
     name: row['name'] as String,

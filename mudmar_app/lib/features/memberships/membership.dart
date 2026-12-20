@@ -32,6 +32,7 @@ class Membership {
       end!.isAfter(DateTime.now()) &&
       (entitlement['remaining_sessions'] == null ||
           (entitlement['remaining_sessions'] as int) > 0);
+  bool get online => json['confirmation_method'] == 'online';
   bool get pending => json['status'] == 'pending';
   bool get expired =>
       json['status'] == 'expired' ||
@@ -40,6 +41,8 @@ class Membership {
       entitlement['remaining_sessions'] == 0;
   String status(AppLocalizations l10n) => active
       ? l10n.active
+      : pending && online
+      ? l10n.paymentPending
       : pending
       ? l10n.awaitingConfirmation
       : expired
@@ -63,12 +66,15 @@ class Membership {
       l10n.localeName,
     )).toString(),
   );
-  String method(AppLocalizations l10n) =>
-      json['confirmation_method'] == 'whatsapp'
+  String method(AppLocalizations l10n) => online
+      ? l10n.payOnline
+      : json['confirmation_method'] == 'whatsapp'
       ? l10n.whatsapp
       : l10n.payOnArrival;
   String dates(AppLocalizations l10n) => isSlot
       ? '${membershipDate(start, l10n)} · ${membershipTime(start, l10n)} — ${membershipTime(end, l10n)}'
+      : pending && online
+      ? l10n.paymentPending
       : pending
       ? l10n.requestSentMembershipHasnTStartedYet
       : '${membershipDate(start, l10n)} — ${membershipDate(end, l10n)}';

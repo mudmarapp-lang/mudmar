@@ -19,6 +19,7 @@ use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
@@ -49,6 +50,89 @@ class BackendTest extends TestCase
     private function start(): string
     {
         return CarbonImmutable::now('Asia/Riyadh')->addDay()->setTime(18, 0)->toIso8601String();
+    }
+
+    private function onlineCheckout(string $type): array
+    {
+        config(['app.url' => 'https://api.example.test', 'payments.default' => 'geidea', 'payments.gateways.geidea.mode' => 'sandbox', 'payments.gateways.geidea.sandbox' => ['key' => 'merchant', 'password' => 'secret']]);
+        Http::preventStrayRequests();
+        Http::fake(['*/direct/session' => Http::response(['session' => ['id' => (string) Str::uuid()]])]);
+        [, $resource,$package] = $this->catalog();
+        Sanctum::actingAs(User::factory()->create());
+        $payload = $type === 'slot' ? ['resource_id' => $resource->id, 'starts_at' => $this->start(), 'duration_minutes' => 60] : ['package_id' => $package->id];
+        $id = $this->postJson('/api/v1/bookings', [...$payload, 'type' => $type, 'confirmation_method' => 'online', 'idempotency_key' => 'online-checkout'])->assertCreated()->json('id');
+        $session = $this->postJson("/api/v1/bookings/$id/checkout")->assertOk()->json();
+        $this->postJson("/api/v1/bookings/$id/checkout")->assertJsonPath('checkout_url', $session['checkout_url']);
+        Http::assertSentCount(1);
+
+        return [$id, $session['reference']];
+    }
+
+    public function test_signed_callback_activates_package_once_after_server_verification(): void
+    {
+        [$id,$reference] = $this->onlineCheckout('package');
+        $orderId = (string) Str::uuid();
+        $order = ['merchantReferenceId' => $reference, 'orderId' => $orderId, 'amount' => 420, 'currency' => 'SAR', 'status' => 'Success', 'detailedStatus' => 'Paid'];
+        $path = "/api/v1/payments/$reference";
+        $payload = ['order' => $order, 'timeStamp' => '2026-12-21', 'signature' => 'invalid'];
+        $this->postJson("$path/callback", $payload)->assertForbidden();
+        $this->assertDatabaseCount('customer_packages', 0);
+        Http::fake(['*/direct/order*' => Http::response(['orders' => [$order]])]);
+        $payload['signature'] = base64_encode(hash_hmac('sha256', "merchant420.00SAR{$orderId}Success{$reference}2026-12-21", 'secret', true));
+        $this->postJson("$path/callback", $payload)->assertNoContent();
+        $this->postJson("$path/callback", $payload)->assertNoContent();
+        $this->postJson("$path/check")->assertOk()->assertJsonPath('confirmed', true);
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'confirmed']);
+        $this->assertDatabaseCount('customer_packages', 1);
+        $this->assertDatabaseCount('payment_webhook_events', 1);
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_slot_return_needs_matching_paid_order_and_retries_after_decline(): void
+    {
+        [$id,$reference] = $this->onlineCheckout('slot');
+        $order = ['merchantReferenceId' => $reference, 'orderId' => (string) Str::uuid(), 'amount' => 120, 'currency' => 'SAR', 'status' => 'Success', 'detailedStatus' => 'Paid'];
+        $path = "/api/v1/payments/$reference";
+        $this->get("$path/return?status=Success")->assertNoContent();
+        $responses = Http::sequence()->push(['orders' => [[...$order, 'amount' => 1]]])->push(['orders' => [[...$order, 'status' => 'Failed', 'detailedStatus' => 'OrderFailed']]]);
+        Http::fake(['*/direct/order*' => $responses]);
+        $this->postJson("$path/check")->assertStatus(502);
+        $this->postJson("$path/check")->assertJsonPath('status', 'failed');
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'pending']);
+        $retry = $this->postJson("/api/v1/bookings/$id/checkout")->assertOk()->json('reference');
+        $this->assertNotSame($reference, $retry);
+        $responses->push(['orders' => [[...$order, 'merchantReferenceId' => $retry, 'orderId' => (string) Str::uuid()]]]);
+        $this->postJson("/api/v1/payments/$retry/check")->assertJsonPath('confirmed', true);
+        $this->assertDatabaseHas('payments', ['booking_id' => $id, 'status' => 'paid', 'provider' => 'geidea']);
+        $this->assertDatabaseCount('payments', 2);
+    }
+
+    public function test_reconciliation_recovers_paid_slot_before_release_without_app_or_callback(): void
+    {
+        [$id,$reference] = $this->onlineCheckout('slot');
+        $this->travel(16)->minutes();
+        $this->assertSame(0, app(BookingService::class)->expireHolds());
+        Http::fake(['*/direct/order*' => Http::response(['orders' => [[
+            'merchantReferenceId' => $reference, 'orderId' => (string) Str::uuid(), 'amount' => 120,
+            'currency' => 'SAR', 'status' => 'Success', 'detailedStatus' => 'Paid',
+        ]]])]);
+        $this->artisan('mudmar:reconcile-payments')->assertSuccessful();
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'confirmed']);
+        $this->assertDatabaseHas('payments', ['booking_id' => $id, 'status' => 'paid', 'needs_review' => false]);
+    }
+
+    public function test_late_payment_after_release_is_flagged_for_review_and_cannot_reactivate_slot(): void
+    {
+        [$id,$reference] = $this->onlineCheckout('slot');
+        $this->travel(20)->minutes();
+        $this->assertSame(1, app(BookingService::class)->expireHolds());
+        Http::fake(['*/direct/order*' => Http::response(['orders' => [[
+            'merchantReferenceId' => $reference, 'orderId' => (string) Str::uuid(), 'amount' => 120,
+            'currency' => 'SAR', 'status' => 'Success', 'detailedStatus' => 'Paid',
+        ]]])]);
+        $this->postJson("/api/v1/payments/$reference/check")->assertJsonPath('status', 'review');
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'expired']);
+        $this->assertDatabaseHas('payments', ['booking_id' => $id, 'status' => 'paid', 'needs_review' => true]);
     }
 
     public function test_riyal_amounts_are_integers_and_fractional_input_is_rejected(): void

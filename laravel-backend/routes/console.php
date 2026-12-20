@@ -2,9 +2,11 @@
 
 use App\Jobs\ExpireReservationHolds;
 use App\Jobs\SyncWalletPass;
+use App\Models\Payment;
 use App\Models\User;
 use App\Models\WalletPass;
 use App\Services\BookingService;
+use App\Services\PaymentService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -24,6 +26,18 @@ Artisan::command('mudmar:create-admin {email} {--name=Administrator}', function 
 Artisan::command('mudmar:expire-holds', function (BookingService $service) {
     $this->info('Expired '.$service->expireHolds().' reservations.');
 });
+
+Artisan::command('mudmar:reconcile-payments', function (PaymentService $service) {
+    $pending = Payment::whereNotNull('gateway_mode')->where('status', 'pending')->where('created_at', '<=', now()->subSeconds(30))->lazyById(100);
+    foreach ($pending as $payment) {
+        try {
+            $service->check($payment);
+        } catch (Throwable $error) {
+            report($error);
+        }
+    }
+});
+Schedule::command('mudmar:reconcile-payments')->everyMinute()->withoutOverlapping()->onOneServer();
 
 Schedule::command('mudmar:expire-holds')->everyMinute()->withoutOverlapping()->onOneServer();
 

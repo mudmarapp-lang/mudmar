@@ -122,12 +122,15 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          for (final section in [
-            'packages',
-            'gallery',
-            'branches',
-            'facilities',
-          ])
+          GoRoute(
+            path: 'packages',
+            pageBuilder: (_, state) => PlacePackagesPage(
+              key: state.pageKey,
+              id: state.pathParameters['id']!,
+              initialPlace: state.extra is Venue ? state.extra as Venue : null,
+            ),
+          ),
+          for (final section in ['gallery', 'branches', 'facilities'])
             GoRoute(
               path: section,
               builder: (_, state) => PlaceScreen(

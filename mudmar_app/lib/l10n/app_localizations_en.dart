@@ -9,6 +9,50 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get bookingModeTitle => 'How would you like to book?';
+
+  @override
+  String get choosePackage => 'Choose a package';
+
+  @override
+  String get bookTime => 'Book a time';
+
+  @override
+  String get paymentMethod => 'Payment method';
+
+  @override
+  String get payOnline => 'Pay by card';
+
+  @override
+  String get onlineConfirmation =>
+      'Your booking is confirmed automatically after payment.';
+
+  @override
+  String get checkingPayment => 'Checking payment';
+
+  @override
+  String get paymentFailed => 'Payment failed';
+
+  @override
+  String get paymentPending => 'Payment pending';
+
+  @override
+  String get paymentReview =>
+      'Payment received. Please contact support about this booking.';
+
+  @override
+  String get paymentReceived => 'Payment received';
+
+  @override
+  String get checkAgain => 'Check again';
+
+  @override
+  String get resumePayment => 'Continue payment';
+
+  @override
+  String get paymentUnavailable => 'Unable to open checkout. Please try again.';
+
+  @override
   String get enableLocationServicesOnYourDeviceThen =>
       'Enable location services on your device, then try again';
 

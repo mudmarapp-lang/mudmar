@@ -5,6 +5,7 @@ import 'package:mudmar_app/features/memberships/slot_checkout_screen.dart';
 import '../../support/auth_fixture.dart';
 import 'package:mudmar_app/features/auth/auth_controller.dart';
 import 'dart:io';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -30,7 +31,11 @@ const plans = [
   PlacePackage(id: '2', name: 'اشتراك ٣ أشهر', price: 799, days: 90),
   PlacePackage(id: '3', name: 'اشتراك سنة', price: 2499, days: 365),
 ];
-Venue venue({bool timed = false}) => Venue(
+Venue venue({
+  bool timed = false,
+  bool mixed = false,
+  List<PlacePackage> packages = plans,
+}) => Venue(
   id: '1',
   name: 'وقت اللياقة — الياسمين',
   district: 'الياسمين',
@@ -38,12 +43,16 @@ Venue venue({bool timed = false}) => Venue(
   rating: 4.8,
   distance: 1.2,
   image: 'assets/design/4_43_imgGymPhoto.png',
-  bookingType: timed ? 'slots' : 'packages',
+  bookingType: mixed
+      ? 'both'
+      : timed
+      ? 'slots'
+      : 'packages',
   section: 'men',
   reviewCount: 128,
   description:
       'تجهيزات حديثة، مرافق متكاملة، وفريق يساعدك تستمتع بتجربتك. اختر الحجز اللي يناسب يومك.',
-  packages: plans,
+  packages: packages,
   imageCount: 3,
   photos: const [
     PlacePhoto('assets/design/4_43_imgGymPhoto.png', 'صالة الأجهزة'),
@@ -162,6 +171,7 @@ void main() {
     },
   );
 
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   setUpAll(() async {
     final loader = FontLoader('ThmanyahSans')
       ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
@@ -172,10 +182,12 @@ void main() {
     WidgetTester tester,
     String? section, {
     bool timed = false,
+    bool mixed = false,
     double height = 844,
     double width = 390,
     Locale locale = const Locale('ar'),
     DetailsFake? repository,
+    List<PlacePackage> packages = plans,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -198,10 +210,24 @@ void main() {
         ),
         GoRoute(
           path: '/',
-          builder: (_, _) => PlaceScreen(
+          builder: (_, _) => section == 'packages'
+              ? const Scaffold()
+              : PlaceScreen(
+                  id: '1',
+                  section: section,
+                  initialPlace: venue(
+                    timed: timed,
+                    mixed: mixed,
+                    packages: packages,
+                  ),
+                ),
+        ),
+        GoRoute(
+          path: '/places/1/packages',
+          pageBuilder: (_, state) => PlacePackagesPage(
+            key: state.pageKey,
             id: '1',
-            section: section,
-            initialPlace: venue(timed: timed),
+            initialPlace: venue(),
           ),
         ),
       ],
@@ -227,6 +253,7 @@ void main() {
         ),
       ),
     );
+    if (section == 'packages') router.push('/places/1/packages');
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       final context = tester.element(find.byType(MaterialApp));
@@ -309,18 +336,91 @@ void main() {
       );
     }
   }
+  testWidgets('short screens scroll packages with a fixed continue button', (
+    tester,
+  ) async {
+    await launch(tester, 'packages', height: 420);
+    final button = find.text('متابعة');
+    final before = tester.getCenter(button);
+    final list = find.descendant(
+      of: find.byType(PlacePackagesSheet),
+      matching: find.byType(ListView),
+    );
+    final first = tester.getTopLeft(find.text(plans.first.name));
+    await tester.drag(list, const Offset(0, -70));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text(plans.first.name)).dy,
+      lessThan(first.dy),
+    );
+    expect(tester.getCenter(button), before);
+    await tester.tapAt(const Offset(10, 15));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlacePackagesSheet), findsNothing);
+  });
+  for (final footer in [false, true]) {
+    testWidgets(
+      'single package skips picker from ${footer ? "footer" : "card"}',
+      (tester) async {
+        final repo = await launch(
+          tester,
+          null,
+          height: 1832,
+          packages: [plans.last],
+        );
+        expect(find.text('كل الباقات'), findsNothing);
+        await tester.tap(
+          footer ? find.text('متابعة الحجز').last : find.text(plans.last.name),
+        );
+        await tester.pumpAndSettle();
+        expect(repo.packagePages, isEmpty);
+        expect(
+          find.byType(PlacePackagesSheet, skipOffstage: false),
+          findsNothing,
+        );
+        expect(find.byType(CheckoutScreen), findsOneWidget);
+        expect(find.text(plans.last.name), findsOneWidget);
+      },
+    );
+  }
+  for (final plan in plans) {
+    testWidgets('tapping package ${plan.id} preselects it through checkout', (
+      tester,
+    ) async {
+      await launch(tester, null, height: 1832);
+      await tester.tap(find.text(plan.name));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(PlacePackagesSheet);
+      expect(sheet, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: sheet, matching: find.text('متابعة')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(CheckoutScreen),
+          matching: find.text(plan.name),
+        ),
+        findsOneWidget,
+      );
+    });
+  }
   testWidgets(
-    'package selection updates total and hands off without confirming',
+    'package picker shows each price once and continues with the chosen plan',
     (tester) async {
       final repo = await launch(tester, 'packages');
       expect(repo.packagePages, [1]);
+      expect(tester.getTopLeft(find.byType(BottomSheet)).dy, greaterThan(100));
+      expect(find.text('أجهزة اللياقة والمقاومة'), findsOneWidget);
+      expect(find.text('٢٩٩ ر.س'), findsOneWidget);
       await tester.tap(find.text('اشتراك ٣ أشهر'));
       await tester.pumpAndSettle();
-      expect(find.text('متابعة · اشتراك ٣ أشهر'), findsOneWidget);
-      expect(find.text('٧٩٩ ر.س'), findsNWidgets(2));
-      await tester.tap(find.text('متابعة · اشتراك ٣ أشهر'));
+      expect(find.text('أجهزة اللياقة والمقاومة'), findsNothing);
+      expect(find.text('٧٩٩ ر.س'), findsOneWidget);
+      await tester.tap(find.text('متابعة'));
       await tester.pumpAndSettle();
       expect(find.text('تأكيد الاشتراك'), findsOneWidget);
+      expect(find.text('اشتراك ٣ أشهر'), findsOneWidget);
       expect(
         find.textContaining('إرسال الطلب لا يفعّل الاشتراك'),
         findsOneWidget,
@@ -337,7 +437,7 @@ void main() {
       expect(find.text('اختر التاريخ والوقت'), findsOneWidget);
       await tester.tap(find.text('١٨:٠٠'));
       await tester.pumpAndSettle();
-      expect(find.text('متابعة الحجز'), findsNWidgets(2));
+      expect(find.text('متابعة الحجز'), findsOneWidget);
       final dates = find.byWidgetPredicate(
         (w) => w is SizedBox && w.width == 46,
       );
@@ -345,6 +445,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.slotRequests, 2);
       expect(find.text('اختر التاريخ والوقت'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'mixed venue switches modes and only continues with a current slot',
+    (tester) async {
+      final repo = await launch(tester, null, mixed: true, width: 320);
+      expect(repo.slotRequests, 0);
+      expect(find.text('اختر باقة'), findsOneWidget);
+      await tester.tap(find.text('احجز موعدًا'));
+      await tester.pumpAndSettle();
+      expect(repo.slotRequests, 1);
+      expect(find.text('اشتراك شهر'), findsNothing);
+      await capture(tester, 'mixed-times');
+      await tester.tap(find.text('١٨:٠٠'));
+      await tester.pumpAndSettle();
+      expect(find.text('متابعة الحجز'), findsOneWidget);
+      expect(find.text('١٨:٠٠ — ١٩:٠٠'), findsOneWidget);
+      expect(find.text('١٢٠ ر.س'), findsNWidgets(2));
+      await capture(tester, 'mixed-selected');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SegmentedButton<bool>),
+          matching: find.text('باقات'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('متابعة الحجز'), findsNothing);
+      expect(find.text('اشتراك شهر'), findsOneWidget);
+      await tester.tap(find.text('احجز موعدًا'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('اختر باقة'));
+      await tester.pumpAndSettle();
+      expect(find.text('اشتراك شهر'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -357,7 +491,7 @@ void main() {
     await tester.tap(find.text('متابعة الحجز').first);
     await tester.pumpAndSettle();
     expect(find.byType(SlotCheckoutScreen), findsOneWidget);
-    expect(find.text('موعد الحجز'), findsOneWidget);
+    expect(find.text('تأكيد الحجز'), findsOneWidget);
     expect(find.textContaining('إتمام الحجز سيكون متاحًا'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -454,7 +588,7 @@ void main() {
       await tester.ensureVisible(find.text('١٢:٠٠'));
       await tester.tap(find.text('١٢:٠٠'));
       await tester.pumpAndSettle();
-      expect(find.text('متابعة الحجز'), findsNWidgets(2));
+      expect(find.text('متابعة الحجز'), findsOneWidget);
       expect(repo.slotRequests, 1);
       expect(tester.takeException(), isNull);
     },
