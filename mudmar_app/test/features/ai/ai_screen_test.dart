@@ -257,6 +257,105 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openOption(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip('المحادثات والإعدادات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, label));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('assistant sheets explain empty lists and close in RTL', (
+    tester,
+  ) async {
+    final client = MockClient(
+      (request) async =>
+          http.Response('{"data":[],"total":0,"last_page":1}', 200),
+    );
+    addTearDown(client.close);
+    await mount(tester, client: client);
+    for (final entry in {
+      'المحادثات': 'ستظهر محادثاتك',
+      'حجوزاتي': 'ليس لديك حجوزات',
+      'اشتراكاتي': 'ليس لديك اشتراكات',
+      'احجز مجددًا': 'لا توجد حجوزات سابقة',
+      'تنبيهاتي': 'لا توجد تنبيهات',
+    }.entries) {
+      await openOption(tester, entry.key);
+      expect(find.textContaining(entry.value), findsOneWidget);
+      await tester.tap(find.byTooltip('إغلاق').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsNothing);
+    }
+  });
+
+  testWidgets(
+    'memory erase requires confirmation and preserves the draft on back',
+    (tester) async {
+      final writes = <Object?>[];
+      final client = MockClient((request) async {
+        if (request.method == 'PUT') {
+          writes.add(jsonDecode(utf8.decode(request.bodyBytes))['preferences']);
+        }
+        return http.Response('{"preferences":"padel"}', 200);
+      });
+      addTearDown(client.close);
+      await mount(tester, client: client);
+      await openOption(tester, 'ذاكرة المساعد');
+      await tester.enterText(find.byType(TextFormField), 'indoor');
+      await tester.tap(find.text('مسح الذاكرة'));
+      await tester.pumpAndSettle();
+      expect(find.text('مسح الذاكرة؟'), findsOneWidget);
+      await tester.tap(find.text('رجوع'));
+      await tester.pumpAndSettle();
+      expect(find.text('indoor'), findsOneWidget);
+      expect(writes, isEmpty);
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      expect(writes, ['indoor']);
+    },
+  );
+
+  testWidgets('booking reminder submits only after reviewing the interval', (
+    tester,
+  ) async {
+    final writes = <Object?>[];
+    final client = MockClient((request) async {
+      if (request.method == 'POST') writes.add(jsonDecode(request.body));
+      return http.Response(
+        jsonEncode({
+          'data': [
+            {
+              'id': 42,
+              'type': 'slot',
+              'status': 'confirmed',
+              'place': {'name': 'Padel Club'},
+              'slot_booking': {
+                'starts_at': '2099-12-20T14:00:00Z',
+                'ends_at': '2099-12-20T15:00:00Z',
+              },
+            },
+          ],
+          'total': 1,
+          'last_page': 1,
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    await mount(tester, client: client);
+    await openOption(tester, 'حجوزاتي');
+    await tester.tap(find.text('ذكّرني'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ساعتين'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.tap(find.text('ضبط التذكير'));
+    await tester.pumpAndSettle();
+    expect(writes, [
+      {'booking_id': 42, 'minutes': 120},
+    ]);
+  });
+
   testWidgets(
     'saved conversation can resume without stale cards or another prompt',
     (tester) async {

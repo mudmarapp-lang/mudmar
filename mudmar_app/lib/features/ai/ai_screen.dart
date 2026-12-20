@@ -216,15 +216,13 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       useSafeArea: true,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => FractionallySizedBox(
-        heightFactor: .8,
-        child: AiWorkspace(
-          panel: panel,
-          minutes: minutes,
-          onDeleted: (id) {
-            if (mounted && thread == id) clearConversation();
-          },
-        ),
+      backgroundColor: AppColors.paper,
+      builder: (_) => AiWorkspace(
+        panel: panel,
+        minutes: minutes,
+        onDeleted: (id) {
+          if (mounted && thread == id) clearConversation();
+        },
       ),
     );
     if (snapshot == null || !mounted || owner != token) return;
@@ -1793,6 +1791,12 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                   icon: const Icon(Icons.add_comment_outlined),
                 ),
                 PopupMenuButton<String>(
+                  color: Colors.white,
+                  elevation: 4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: const BorderSide(color: AppColors.line),
+                  ),
                   enabled: !busy && !paging,
                   tooltip: tr('المحادثات والإعدادات', 'Chats and settings'),
                   onSelected: (value) => requireAuth(context, () {
@@ -1831,9 +1835,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                         value: item.$1,
                         child: Row(
                           children: [
-                            Icon(item.$2),
+                            Icon(item.$2, color: AppColors.brand, size: 22),
                             const SizedBox(width: 12),
-                            Text(item.$3),
+                            Flexible(child: Text(item.$3)),
                           ],
                         ),
                       ),

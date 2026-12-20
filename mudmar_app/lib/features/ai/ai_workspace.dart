@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design/app_theme.dart';
 import '../../l10n/localization.dart';
 import '../auth/auth_controller.dart';
 import '../profile/profile_controller.dart';
@@ -15,6 +16,7 @@ import '../memberships/membership_screens.dart';
 import '../memberships/slot_checkout_screen.dart';
 import '../memberships/checkout_screen.dart';
 import 'ai_assistant.dart';
+import 'ai_workspace_ui.dart';
 
 String newThread() {
   final random = Random.secure();
@@ -40,21 +42,30 @@ Future<bool> confirmAi(
   BuildContext context,
   String title,
   String details,
-  String action,
-) async {
+  String action, {
+  IconData icon = Icons.notifications_active_outlined,
+  bool destructive = false,
+}) async {
   return await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(title),
-          content: Text(details),
-          actions: [
+        builder: (ctx) => WorkspaceDialog(
+          title: title,
+          icon: icon,
+          danger: destructive,
+          children: [
+            WorkspaceCard(child: Text(details)),
+            FilledButton(
+              style: destructive
+                  ? FilledButton.styleFrom(
+                      backgroundColor: Theme.of(ctx).colorScheme.error,
+                    )
+                  : null,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(action, textAlign: TextAlign.center),
+            ),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text(ctx.l10n.back),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(action),
             ),
           ],
         ),
@@ -64,76 +75,158 @@ Future<bool> confirmAi(
 
 Future<void> editMemory(BuildContext context, WidgetRef ref) async {
   final owner = ref.read(authProvider).value?.token;
-  try {
-    final old = await ref.read(aiMemoryProvider.future);
-    if (!context.mounted || owner != ref.read(authProvider).value?.token) {
+  final saved = await showDialog<String>(
+    context: context,
+    builder: (_) => _MemoryEditor(owner),
+  );
+  if (!context.mounted ||
+      saved == null ||
+      owner != ref.read(authProvider).value?.token) {
+    return;
+  }
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        saved.isEmpty
+            ? _copy(context, 'تم مسح الذاكرة', 'Memory erased')
+            : _copy(context, 'تم حفظ التفضيلات', 'Preferences saved'),
+      ),
+    ),
+  );
+}
+
+class _MemoryEditor extends ConsumerStatefulWidget {
+  const _MemoryEditor(this.owner);
+  final String? owner;
+  @override
+  ConsumerState<_MemoryEditor> createState() => _MemoryEditorState();
+}
+
+class _MemoryEditorState extends ConsumerState<_MemoryEditor> {
+  String? draft;
+  bool saving = false, failed = false;
+  String tr(String ar, String en) => _copy(context, ar, en);
+
+  Future<void> save(String value) async {
+    if (saving) return;
+    if (value.isEmpty &&
+        !await confirmAi(
+          context,
+          tr('مسح الذاكرة؟', 'Erase memory?'),
+          tr(
+            'سيحذف المساعد تفضيلاتك المحفوظة. ستبقى محادثاتك كما هي.',
+            'Your saved preferences will be deleted. Your chats will stay in your history.',
+          ),
+          tr('مسح الذاكرة', 'Erase memory'),
+          icon: Icons.delete_outline,
+          destructive: true,
+        )) {
       return;
     }
-    var draft = old ?? '';
-    final next = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        title: Text(_copy(ctx, 'ذاكرة المساعد', 'Assistant memory')),
-        content: Column(
-          children: [
-            Text(
-              _copy(
-                ctx,
-                'اختياري. اكتب تفضيلاتك لتُرسل مع طلباتك القادمة. تقدر تعدّلها أو تمسحها في أي وقت.',
-                'Optional. These preferences accompany future assistant requests. Edit or erase them anytime.',
-              ),
+    if (!mounted || widget.owner != ref.read(authProvider).value?.token) return;
+    setState(() {
+      saving = true;
+      failed = false;
+    });
+    try {
+      await ref
+          .read(profileApiProvider)
+          .request(
+            'ai/memory',
+            method: 'PUT',
+            body: {'preferences': value.isEmpty ? null : value},
+          );
+      if (!mounted || widget.owner != ref.read(authProvider).value?.token) {
+        return;
+      }
+      ref.invalidate(aiMemoryProvider);
+      Navigator.pop(context, value);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(authProvider, (_, next) {
+      if (!next.isLoading && next.value?.token != widget.owner) {
+        final route = ModalRoute.of(context);
+        if (route != null) Navigator.of(context).removeRoute(route);
+      }
+    });
+    final memory = ref.watch(aiMemoryProvider);
+    final old = memory.asData?.value ?? '';
+    final value = (draft ?? old).trim();
+    return WorkspaceDialog(
+      title: tr('ذاكرة المساعد', 'Assistant memory'),
+      icon: Icons.psychology_outlined,
+      busy: saving,
+      children: [
+        if (memory.isLoading || saving)
+          const LinearProgressIndicator()
+        else if (memory.hasError) ...[
+          Text(context.l10n.unableToLoadData),
+          OutlinedButton(
+            onPressed: () => ref.invalidate(aiMemoryProvider),
+            child: Text(tr('إعادة المحاولة', 'Try again')),
+          ),
+        ] else ...[
+          Text(
+            tr(
+              'تفضيلاتك اختيارية وتُرسل مع كل طلب جديد للمساعد. يمكنك تعديلها أو مسحها في أي وقت.',
+              'These optional preferences are sent with each new assistant request. Edit or erase them anytime.',
             ),
-            const SizedBox(height: 14),
-            TextFormField(
-              initialValue: draft,
-              maxLength: 500,
-              minLines: 3,
-              maxLines: 6,
-              onChanged: (v) => draft = v,
-              decoration: InputDecoration(
-                hintText: _copy(
-                  ctx,
-                  'أفضل البادل الداخلي مساءً',
-                  'I prefer indoor padel after work',
+          ),
+          TextFormField(
+            initialValue: draft ?? old,
+            maxLength: 500,
+            minLines: 3,
+            maxLines: 6,
+            onChanged: (v) => setState(() => draft = v),
+            decoration: InputDecoration(
+              labelText: tr('تفضيلاتي', 'My preferences'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              hintText: tr(
+                'مثلاً، أفضل البادل الداخلي مساءً',
+                'For example, I prefer indoor padel after work',
+              ),
+              hintMaxLines: 2,
+            ),
+          ),
+          if (failed)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                tr(
+                  'تعذّر حفظ التغييرات. حاول مرة أخرى.',
+                  'Couldn’t save changes. Try again.',
                 ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          if (old != null)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, ''),
-              child: Text(_copy(ctx, 'مسح الذاكرة', 'Erase memory')),
             ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, draft.trim()),
-            child: Text(_copy(ctx, 'حفظ', 'Save')),
+            onPressed: value == old.trim() || value.isEmpty
+                ? null
+                : () => save(value),
+            child: Text(tr('حفظ', 'Save')),
           ),
+          if (old.isNotEmpty)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: () => save(''),
+              icon: const Icon(Icons.delete_outline),
+              label: Text(tr('مسح الذاكرة', 'Erase memory')),
+            ),
         ],
-      ),
+      ],
     );
-    if (!context.mounted ||
-        next == null ||
-        owner != ref.read(authProvider).value?.token) {
-      return;
-    }
-    await ref
-        .read(profileApiProvider)
-        .request(
-          'ai/memory',
-          method: 'PUT',
-          body: {'preferences': next.isEmpty ? null : next},
-        );
-    if (context.mounted) ref.invalidate(aiMemoryProvider);
-  } catch (e) {
-    if (context.mounted) {
-      ref.invalidate(aiMemoryProvider);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.unableToLoadData)));
-    }
   }
 }
 
@@ -259,11 +352,7 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
               'Booking reminder #${row['booking_id']}',
             )
           : tr('تنبيه توفر حتى', 'Availability watch until');
-      return ListTile(
-        title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          '${membershipDate(date, context.l10n)} · ${membershipTime(date, context.l10n)}',
-        ),
+      return WorkspaceCard(
         onTap: !chat
             ? null
             : () => run(() async {
@@ -272,25 +361,65 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
                   Navigator.pop(context, {...data, 'thread': row['thread']});
                 }
               }),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline),
-          tooltip: tr('حذف', 'Delete'),
-          onPressed: () => run(() async {
-            if (!await confirmAi(
-                  context,
-                  tr('حذف؟', 'Delete?'),
-                  title,
-                  tr('حذف', 'Delete'),
-                ) ||
-                !mounted ||
-                !current) {
-              return;
-            }
-            await ref.read(profileApiProvider).request(path, method: 'DELETE');
-            if (!mounted || !current) return;
-            if (chat) widget.onDeleted(row['thread']);
-            refresh();
-          }),
+        child: Row(
+          children: [
+            WorkspaceIcon(
+              chat
+                  ? Icons.chat_bubble_outline_rounded
+                  : row['booking_id'] != null
+                  ? Icons.alarm
+                  : Icons.notifications_active_outlined,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: chat ? 2 : null,
+                    overflow: chat ? TextOverflow.ellipsis : null,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${membershipDate(date, context.l10n)} · ${membershipTime(date, context.l10n)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.muted,
+                size: 21,
+              ),
+              tooltip: tr('حذف', 'Delete'),
+              onPressed: () => run(() async {
+                if (!await confirmAi(
+                      context,
+                      chat
+                          ? tr('حذف المحادثة؟', 'Delete chat?')
+                          : tr('حذف التنبيه؟', 'Delete alert?'),
+                      title,
+                      tr('حذف', 'Delete'),
+                      icon: Icons.delete_outline,
+                      destructive: true,
+                    ) ||
+                    !mounted ||
+                    !current) {
+                  return;
+                }
+                await ref
+                    .read(profileApiProvider)
+                    .request(path, method: 'DELETE');
+                if (!mounted || !current) return;
+                if (chat) widget.onDeleted(row['thread']);
+                refresh();
+              }),
+            ),
+          ],
         ),
       );
     }
@@ -300,53 +429,115 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
         booking.isSlot &&
         row['status'] == 'confirmed' &&
         booking.start?.isAfter(DateTime.now()) == true;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              booking.name(l),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Text('${booking.packageName(l)} · ${booking.status(l)}'),
-            Text(booking.dates(l)),
-            Wrap(
-              spacing: 6,
-              children: [
-                if (upcoming)
-                  TextButton.icon(
-                    onPressed: () => run(() => remind(booking)),
-                    icon: const Icon(Icons.alarm_add),
-                    label: Text(tr('ذكّرني', 'Remind me')),
-                  ),
-                if (panel == AiPanel.repeat)
-                  TextButton(
-                    onPressed: () => run(() => repeat(booking)),
-                    child: Text(tr('احجز مجددًا', 'Book again')),
-                  ),
-                if (upcoming && panel != AiPanel.repeat)
-                  TextButton(
-                    onPressed: () => run(() => repeat(booking, change: true)),
-                    child: Text(tr('تغيير الموعد', 'Change time')),
-                  ),
-                if ((booking.pending || row['status'] == 'confirmed') &&
-                    (panel == AiPanel.cancel ||
-                        panel == AiPanel.bookings ||
-                        panel == AiPanel.upcoming))
-                  TextButton(
-                    onPressed: () => run(() => cancel(booking)),
-                    child: Text(tr('إلغاء الحجز', 'Cancel booking')),
-                  ),
-                TextButton(
-                  onPressed: () => context.push('/memberships/${booking.id}'),
-                  child: Text(tr('التفاصيل', 'Details')),
+    final cancellable =
+        (booking.pending || row['status'] == 'confirmed') &&
+        {AiPanel.cancel, AiPanel.bookings, AiPanel.upcoming}.contains(panel);
+    final statusColor = booking.pending
+        ? const Color(0xff875000)
+        : booking.active || upcoming
+        ? AppColors.brand
+        : AppColors.muted;
+    return WorkspaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Row(
+            children: [
+              WorkspaceIcon(
+                booking.isSlot
+                    ? Icons.calendar_month_outlined
+                    : Icons.card_membership_rounded,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      booking.name(l),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(booking.packageName(l)),
+                  ],
                 ),
-              ],
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  booking.status(l),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: statusColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (booking.dates(l) != booking.status(l))
+                Text(booking.dates(l), style: const TextStyle(fontSize: 13)),
+            ],
+          ),
+          if (booking.active &&
+              booking.entitlement['remaining_sessions'] != null)
+            Text(
+              tr(
+                "الجلسات المتبقية: ${booking.entitlement['remaining_sessions']}",
+                "Sessions left: ${booking.entitlement['remaining_sessions']}",
+              ),
             ),
-          ],
-        ),
+          const Divider(height: 1, color: AppColors.line),
+          if (panel == AiPanel.repeat)
+            FilledButton.icon(
+              onPressed: () => run(() => repeat(booking)),
+              icon: const Icon(Icons.replay),
+              label: Text(tr('احجز مجددًا', 'Book again')),
+            ),
+          Wrap(
+            spacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                onPressed: () => context.push('/memberships/${booking.id}'),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: Text(tr('التفاصيل', 'Details')),
+              ),
+              if (upcoming)
+                TextButton.icon(
+                  onPressed: () => run(() => remind(booking)),
+                  icon: const Icon(Icons.alarm_add),
+                  label: Text(tr('ذكّرني', 'Remind me')),
+                ),
+              if (upcoming && panel != AiPanel.repeat)
+                TextButton.icon(
+                  onPressed: () => run(() => repeat(booking, change: true)),
+                  icon: const Icon(Icons.edit_calendar_outlined),
+                  label: Text(tr('تغيير الموعد', 'Change time')),
+                ),
+              if (cancellable)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: () => run(() => cancel(booking)),
+                  child: Text(tr('إلغاء الحجز', 'Cancel booking')),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -364,6 +555,8 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
               b.json['cancellation_policy_snapshot'],
           ].join('\n'),
           tr('تأكيد الإلغاء', 'Confirm cancellation'),
+          icon: Icons.event_busy_outlined,
+          destructive: true,
         ) ||
         !mounted ||
         !current) {
@@ -379,27 +572,49 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
   }
 
   Future<void> remind(Membership b) async {
-    final options = {widget.minutes, 15, 30, 60, 120, 1440};
+    final options = {widget.minutes, 15, 30, 60, 120, 1440}.toList()..sort();
+    var selected = widget.minutes;
     final minutes = await showDialog<int>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(
-          tr(
-            'تأكيد تذكير قبل حجز ${b.name(ctx.l10n)}',
-            'Confirm reminder for ${b.name(ctx.l10n)}',
-          ),
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(b.dates(ctx.l10n)),
-          ),
-          for (final n in options)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, n),
-              child: Text(tr('قبل $n دقيقة', '$n minutes before')),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => WorkspaceDialog(
+          title: _copy(ctx, 'تذكير بالحجز', 'Booking reminder'),
+          icon: Icons.alarm_add,
+          children: [
+            WorkspaceCard(
+              child: Text('${b.name(ctx.l10n)}\n${b.dates(ctx.l10n)}'),
             ),
-        ],
+            Text(
+              _copy(
+                ctx,
+                'ذكّرني قبل الموعد بـ',
+                'Remind me before the booking by',
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final n in options)
+                  ChoiceChip(
+                    selected: selected == n,
+                    selectedColor: AppColors.lime,
+                    onSelected: (_) => update(() => selected = n),
+                    label: Text(switch (n) {
+                      60 => _copy(ctx, 'ساعة', '1 hour'),
+                      120 => _copy(ctx, 'ساعتين', '2 hours'),
+                      1440 => _copy(ctx, 'يوم', '1 day'),
+                      _ => _copy(ctx, '$n دقيقة', '$n min'),
+                    }),
+                  ),
+              ],
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, selected),
+              child: Text(_copy(ctx, 'ضبط التذكير', 'Set reminder')),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted || !current || minutes == null) return;
@@ -431,6 +646,9 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
     final today = DateTime.parse(riyadhToday());
     final day = await showDatePicker(
       context: context,
+      helpText: change
+          ? tr('اختر الموعد الجديد', 'Choose a new date')
+          : tr('اختر تاريخ الحجز', 'Choose a booking date'),
       firstDate: today,
       lastDate: today.add(const Duration(days: 90)),
       initialDate: today,
@@ -450,18 +668,63 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
       context: context,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (ctx) => DetailFeedList<PlaceSlot>(
-        feed: slots,
-        header: Text(
-          '${resource.name} · $duration ${tr('دقيقة', 'min')}\n${tr('الموعد السابق', 'Previous time')} · ${membershipTime(b.start, ctx.l10n)}',
-        ),
-        itemBuilder: (s) => ListTile(
-          enabled: s.available,
-          title: Text(s.timeLabel(ctx.l10n)),
-          trailing: Text(
-            s.available ? ctx.l10n.sar2('${s.price}') : ctx.l10n.booked,
+      isScrollControlled: true,
+      backgroundColor: AppColors.paper,
+      builder: (ctx) => WorkspaceSheet(
+        title: _copy(ctx, 'اختر الوقت', 'Choose a time'),
+        icon: Icons.schedule,
+        child: DetailFeedList<PlaceSlot>(
+          feed: slots,
+          empty: _copy(
+            ctx,
+            'لا توجد مواعيد لهذا اليوم',
+            'No time slots for this date',
           ),
-          onTap: () => Navigator.pop(ctx, s),
+          header: Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${resource.name} · $duration ${_copy(ctx, 'دقيقة', 'min')}',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                Text(
+                  formatDate(
+                    day,
+                    ctx.l10n.localeName,
+                    _copy(ctx, 'EEEE، d MMMM y', 'EEEE, d MMMM y'),
+                  ),
+                ),
+                Text(
+                  '${_copy(ctx, 'الموعد السابق', 'Previous time')} · ${membershipTime(b.start, ctx.l10n)}',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          itemBuilder: (s) => WorkspaceCard(
+            onTap: s.available ? () => Navigator.pop(ctx, s) : null,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                Text(
+                  s.timeLabel(ctx.l10n),
+                  style: TextStyle(
+                    color: s.available ? AppColors.ink : AppColors.muted,
+                  ),
+                ),
+                Text(
+                  s.available ? ctx.l10n.sar2('${s.price}') : ctx.l10n.booked,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: s.available ? AppColors.brand : AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -482,6 +745,7 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
               '$when\nYour original booking stays in place until the venue approves.',
             ),
             tr('فتح واتساب', 'Open WhatsApp'),
+            icon: Icons.edit_calendar_outlined,
           ) ||
           !mounted ||
           !current) {
@@ -523,20 +787,69 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
       AiPanel.reschedule => tr('تغيير الموعد', 'Change booking time'),
       _ => tr('حجوزاتي', 'My bookings'),
     };
-    return SafeArea(
-      child: Column(
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          if (busy) const LinearProgressIndicator(),
-          if (error != null)
-            Padding(padding: const EdgeInsets.all(12), child: Text(error!)),
-          Expanded(
-            child: AbsorbPointer(
-              absorbing: busy,
-              child: DetailFeedList(feed: feed, itemBuilder: item),
-            ),
-          ),
-        ],
+    final (icon, empty) = switch (panel) {
+      AiPanel.chats => (
+        Icons.history,
+        tr(
+          'ستظهر محادثاتك هنا بعد أول رسالة.',
+          'Your chats will appear here after your first message.',
+        ),
+      ),
+      AiPanel.alerts => (
+        Icons.notifications_outlined,
+        tr(
+          'لا توجد تنبيهات. يمكنك ضبط تذكير من حجوزاتك القادمة.',
+          'No alerts yet. Set a reminder from an upcoming booking.',
+        ),
+      ),
+      AiPanel.repeat => (
+        Icons.replay,
+        tr(
+          'لا توجد حجوزات سابقة متاحة لإعادة الحجز.',
+          'No previous bookings available to book again.',
+        ),
+      ),
+      AiPanel.memberships => (
+        Icons.card_membership,
+        tr('ليس لديك اشتراكات نشطة حاليًا.', 'You have no active memberships.'),
+      ),
+      AiPanel.bookings || AiPanel.cancel => (
+        Icons.calendar_month_outlined,
+        tr('ليس لديك حجوزات حتى الآن.', 'You have no bookings yet.'),
+      ),
+      _ => (
+        Icons.event_available_outlined,
+        tr('لا توجد حجوزات قادمة.', 'You have no upcoming bookings.'),
+      ),
+    };
+    return WorkspaceSheet(
+      title: title,
+      icon: icon,
+      busy: busy,
+      error: error,
+      child: ListenableBuilder(
+        listenable: feed,
+        builder: (context, _) {
+          if (feed.items.isEmpty && !feed.failed) {
+            if (feed.loading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            return Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 14,
+                  children: [
+                    Icon(icon, size: 48, color: AppColors.brand),
+                    Text(empty, textAlign: TextAlign.center),
+                  ],
+                ),
+              ),
+            );
+          }
+          return DetailFeedList(feed: feed, itemBuilder: item);
+        },
       ),
     );
   }
