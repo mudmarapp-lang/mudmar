@@ -6,6 +6,8 @@ import '../../../core/location/location_service.dart';
 
 const homeVenueRadiusKm = 15.0;
 
+typedef CourtQuote = ({PlaceResource resource, PlaceSlot slot});
+
 class Venue {
   const Venue({
     required this.id,
@@ -38,7 +40,9 @@ class Venue {
     this.openingHours = const [],
     this.imageCount = 0,
     this.reviewPreview = '',
+    this.quotes = const [],
   });
+  final List<CourtQuote> quotes;
   final List<PlacePhoto> photos;
   final List<PlacePackage> packages;
   final int? packageCount;
@@ -58,14 +62,15 @@ class Venue {
   final double? rating, distance;
   final String city, priceUnit;
   final int? priceDurationDays;
-  String get pricePeriod =>
-      priceDurationDays?.toString() ??
-      switch (priceUnit) {
-        'شهر' || 'month' => '30',
-        'سنة' || 'year' => '365',
-        'باقة' || 'package' => 'package',
-        _ => priceUnit,
-      };
+  String get pricePeriod => quotes.isNotEmpty
+      ? "slot-${quotes.first.resource.durations.first}"
+      : priceDurationDays?.toString() ??
+            switch (priceUnit) {
+              'شهر' || 'month' => '30',
+              'سنة' || 'year' => '365',
+              'باقة' || 'package' => 'package',
+              _ => priceUnit,
+            };
   String priceUnitLabel(AppLocalizations l10n) => switch (pricePeriod) {
     '30' => l10n.month,
     '365' => l10n.year,
@@ -89,7 +94,9 @@ class Venue {
         city,
       ].where((part) => part.isNotEmpty).join(l10n.formattedValue) +
       (distance == null ? '' : ' · ${formatDistance(distance!, l10n)}');
-  String priceLabel(AppLocalizations l10n) => price == null
+  String priceLabel(AppLocalizations l10n) => quotes.isNotEmpty
+      ? l10n.sar2(formatNumber(quotes.first.slot.price, l10n.localeName))
+      : price == null
       ? l10n.priceUnavailable
       : l10n.sar(
           (formatNumber(price!, l10n.localeName)).toString(),
@@ -139,6 +146,11 @@ class VenueQuery {
   const VenueQuery({
     this.text = '',
     this.favoritesOnly = false,
+    this.assistantSort,
+    this.slotDate,
+    this.slotTime,
+    this.slotBudget,
+    this.minutes,
     this.bookingType,
     this.category,
     this.sort = VenueSort.distance,
@@ -149,6 +161,8 @@ class VenueQuery {
     this.collection = VenueCollection.all,
     this.filters = const VenueFilters(),
   });
+  final String? assistantSort, slotDate, slotTime;
+  final int? slotBudget, minutes;
   final bool favoritesOnly;
   final String? bookingType;
   final VenueFilters filters;
@@ -172,6 +186,11 @@ class VenueQuery {
     VenueCollection? collection,
     VenueFilters? filters,
   }) => VenueQuery(
+    assistantSort: assistantSort,
+    slotDate: slotDate,
+    slotTime: slotTime,
+    slotBudget: slotBudget,
+    minutes: minutes,
     favoritesOnly: favoritesOnly,
     bookingType: bookingType,
     text: text ?? this.text,
@@ -216,7 +235,15 @@ class VenueCategory {
 }
 
 class VenuePage {
-  const VenuePage({required this.items, required this.total, this.nextPage});
+  const VenuePage({
+    required this.items,
+    required this.total,
+    this.nextPage,
+    this.alternatives = const {},
+    this.watch,
+  });
+  final Map<String, dynamic> alternatives;
+  final String? watch;
   final List<Venue> items;
   final int total;
   final int? nextPage;

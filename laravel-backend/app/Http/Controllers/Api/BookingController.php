@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\SlotBooking;
 use App\Services\BookingAccessService;
 use App\Services\BookingService;
 use App\Services\PaymentService;
@@ -13,11 +14,16 @@ class BookingController extends Controller
 {
     public function index(Request $request)
     {
-        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:50', 'status' => 'sometimes|in:all,active,pending,expired']);
+        $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:50', 'status' => 'sometimes|in:all,active,pending,expired,upcoming,repeat']);
 
         $query = $request->user()->bookings()->with(['slotBooking.resource', 'packageBooking.customerPackage', 'place.coverImage', 'place.category']);
         $status = $data['status'] ?? 'all';
-        if ($status === 'pending') {
+        if ($status === 'upcoming') {
+            $query->where('status', 'confirmed')->whereHas('slotBooking', fn ($q) => $q->where('starts_at', '>', now()))
+                ->orderBy(SlotBooking::select('starts_at')->whereColumn('booking_id', 'bookings.id')->limit(1));
+        } elseif ($status === 'repeat') {
+            $query->with(['packageBooking.package' => fn ($q) => $q->where('is_active', true)])->whereIn('status', ['confirmed', 'completed'])->whereHas('place', fn ($q) => $q->where('status', 'published'));
+        } elseif ($status === 'pending') {
             $query->where('status', 'pending');
         } elseif ($status === 'active') {
             $query->where('status', 'confirmed')->whereHas('packageBooking.customerPackage', fn ($q) => $q->where('status', 'active')->where('activated_at', '<=', now())->where('expires_at', '>', now())->where(fn ($q) => $q->whereNull('remaining_sessions')->orWhere('remaining_sessions', '>', 0)));

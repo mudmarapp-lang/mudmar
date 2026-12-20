@@ -8,7 +8,15 @@ enum AiAction {
   searchPlaces('search_places'),
   showResults('show_results'),
   comparePlaces('compare_places'),
-  selectPlace('select_place');
+  selectPlace('select_place'),
+  myBookings('my_bookings'),
+  upcoming('upcoming'),
+  repeatBooking('repeat_booking'),
+  reminder('reminder'),
+  availabilityAlert('availability_alert'),
+  memberships('memberships'),
+  cancelBooking('cancel_booking'),
+  reschedule('reschedule');
 
   const AiAction(this.value);
   final String value;
@@ -61,6 +69,7 @@ class AiConfirmedLocation {
 
 class AiRequestContext {
   const AiRequestContext({
+    this.onPreview,
     this.history = const [],
     this.pendingQuestion,
     this.location,
@@ -68,6 +77,7 @@ class AiRequestContext {
     this.total,
     this.filters = const {},
   });
+  final ValueChanged<String>? onPreview;
   final List<Map<String, String>> history;
   final AiPendingQuestion? pendingQuestion;
   final AiConfirmedLocation? location;
@@ -93,6 +103,17 @@ class AiRequestContext {
           'position': index + 1,
           'name': place.name.characters.take(200).join(),
           'price': place.price,
+          if (place.quotes.isNotEmpty)
+            'quotes': [
+              for (final q in place.quotes.take(3))
+                {
+                  'time': q.slot.riyadhStart.toIso8601String().substring(
+                    11,
+                    16,
+                  ),
+                  'price': q.slot.price,
+                },
+            ],
           'price_period': place.pricePeriod,
           'rating': place.rating,
           'distance_km': place.distance,

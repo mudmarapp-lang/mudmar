@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\PackageResource\Pages\ManagePackage;
+use App\Jobs\CheckAssistantAlert;
 use App\Jobs\SendBookingPush;
 use App\Models\Booking;
 use App\Models\Category;
@@ -27,6 +28,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BackendTest extends TestCase
@@ -91,7 +93,7 @@ class BackendTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('fallbackCases')]
+    #[DataProvider('fallbackCases')]
     public function test_venue_can_confirm_after_unpaid_checkout(string $type, string $method, bool $closed): void
     {
         [$id, $reference] = $this->onlineCheckout($type, $method);
@@ -472,5 +474,86 @@ class BackendTest extends TestCase
         $this->assertNotSame($first->json('data.0.starts_at'), $second->json('data.0.starts_at'));
         $this->getJson($url.'&page=0')->assertUnprocessable();
         $this->getJson($url.'&per_page=51')->assertUnprocessable();
+    }
+
+    public function test_assistant_filters_live_quotes_and_notifies_once_after_release(): void
+    {
+        $this->freezeTime();
+        [$place,$resource] = $this->catalog();
+        $place->update(['latitude' => 24.7, 'longitude' => 46.6]);
+        Sanctum::actingAs($user = User::factory()->create()->refresh());
+        $filters = ['booking_type' => 'slots', 'sort' => 'price', 'slot_date' => substr($this->start(), 0, 10), 'slot_time' => '18:00', 'duration_minutes' => 60, 'latitude' => 24.7, 'longitude' => 46.6, 'radius_km' => 10, 'slot_budget' => 120];
+        $url = '/api/v1/ai/search';
+        $this->postJson($url, [...$filters, 'per_page' => 11])->assertUnprocessable();
+        $this->postJson($url, $filters)->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.slot_preview.0.price_riyal', 120)->assertJsonPath('data.0.slot_preview.0.resource_id', $resource->id);
+        $this->postJson($url, [...$filters, 'slot_budget' => 99])->assertJsonPath('total', 0)->assertJsonPath('alternatives.slot_budget.value', 120);
+        $booking = app(BookingService::class)->reserveSlot($user, $resource->id, $this->start(), 60, 'hold-court');
+        $watch = $this->postJson($url, $filters)->assertJsonPath('total', 0)->assertJsonPath('alternatives.slot_time.total', 1)->json('watch');
+        Sanctum::actingAs(User::factory()->create()->refresh());
+        $this->postJson('/api/v1/ai/alerts', ['watch' => $watch])->assertUnprocessable();
+        Sanctum::actingAs($user);
+        $this->postJson('/api/v1/ai/alerts', ['watch' => $watch])->assertOk();
+        $id = $this->getJson('/api/v1/ai/alerts')->json('data.0.id');
+        $push = $this->mock(FirebasePush::class);
+        $push->shouldReceive('send')->once()->withArgs(fn ($recipient, $title, $body) => $recipient->is($user) && str_contains($body, '18:00'))->andReturn(1);
+        CheckAssistantAlert::dispatchSync($id);
+        $this->assertDatabaseCount('assistant_alerts', 1);
+        app(BookingService::class)->cancel($booking, $user);
+        CheckAssistantAlert::dispatchSync($id);
+        $this->assertDatabaseCount('assistant_alerts', 0);
+        $resource->availabilityExceptions()->create(['date' => $filters['slot_date'], 'is_closed' => true]);
+        $this->postJson($url, $filters)->assertJsonPath('total', 0);
+    }
+
+    public function test_reminder_requires_own_upcoming_booking_and_fires_once_at_requested_time(): void
+    {
+        $this->freezeTime();
+        [$place,$resource] = $this->catalog();
+        $user = User::factory()->create()->refresh();
+        $owner = User::factory()->create()->refresh();
+        OrganizationUser::create(['organization_id' => $place->organization_id, 'user_id' => $owner->id, 'role' => 'owner', 'access_scope' => 'all']);
+        $booking = app(BookingService::class)->reserveSlot($user, $resource->id, $this->start(), 60, 'remind-court');
+        Sanctum::actingAs($owner);
+        $this->postJson("/api/v1/owner/bookings/$booking->id/confirm")->assertOk();
+        $data = ['booking_id' => $booking->id, 'minutes' => 60];
+        $this->postJson('/api/v1/ai/alerts', $data)->assertNotFound();
+        Sanctum::actingAs($user);
+        $this->getJson('/api/v1/bookings?status=upcoming')->assertJsonPath('data.0.id', $booking->id);
+        $this->getJson('/api/v1/bookings?status=repeat')->assertJsonPath('data.0.slot_booking.resource_id', $resource->id);
+        $this->postJson('/api/v1/ai/alerts', $data)->assertOk();
+        $this->postJson('/api/v1/ai/alerts', $data)->assertOk();
+        $id = $this->getJson('/api/v1/ai/alerts')->assertJsonPath('total', 1)->json('data.0.id');
+        $push = $this->mock(FirebasePush::class);
+        $push->shouldReceive('send')->once()->withArgs(fn ($recipient, $title, $body, $id) => $recipient->is($user) && $id === $booking->id && str_contains($body, '18:00'))->andReturn(1);
+        CheckAssistantAlert::dispatchSync($id);
+        $this->assertDatabaseCount('assistant_alerts', 1);
+        $this->travelTo(CarbonImmutable::parse($this->start())->subHour());
+        CheckAssistantAlert::dispatchSync($id);
+        CheckAssistantAlert::dispatchSync($id);
+        $this->assertDatabaseCount('assistant_alerts', 0);
+    }
+
+    public function test_court_ranking_and_pagination_keep_availability_and_distance_constraints(): void
+    {
+        $this->freezeTime();
+        Sanctum::actingAs(User::factory()->create());
+        [$near] = $this->catalog();
+        [$far,$resource] = $this->catalog();
+        [$outside] = $this->catalog();
+        $near->update(['latitude' => 24.7, 'longitude' => 46.6]);
+        $far->update(['latitude' => 24.72, 'longitude' => 46.6]);
+        $outside->update(['latitude' => 24.95, 'longitude' => 46.6]);
+        $date = substr($this->start(), 0, 10);
+        $resource->priceRules()->update(['price_riyal' => 90]);
+        $resource->availabilityExceptions()->create(['date' => $date, 'starts_at' => '10:00', 'ends_at' => '19:00', 'is_closed' => false]);
+        $filters = ['booking_type' => 'slots', 'sort' => 'best', 'slot_date' => $date, 'duration_minutes' => 60, 'latitude' => 24.7, 'longitude' => 46.6, 'radius_km' => 10, 'per_page' => 1];
+        $url = '/api/v1/ai/search';
+        $this->postJson($url, $filters)->assertOk()->assertJsonPath('total', 2)->assertJsonPath('data.0.id', $near->id)->assertJsonCount(3, 'data.0.slot_preview');
+        $this->postJson($url, [...$filters, 'page' => 2])->assertJsonPath('data.0.id', $far->id)->assertJsonPath('next_page_url', null);
+        $this->postJson($url, [...$filters, 'sort' => 'earliest'])->assertJsonPath('data.0.id', $near->id);
+        $this->postJson($url, [...$filters, 'sort' => 'price'])->assertJsonPath('data.0.id', $far->id);
+        $this->postJson($url, [...$filters, 'slot_time' => '09:00', 'slot_budget' => 100])->assertJsonPath('total', 0)->assertJsonPath('alternatives.slot_time.total', 1);
+        $this->postJson($url, [...$filters, 'slot_time' => '09:15'])->assertJsonPath('total', 0);
+        $this->postJson($url, [...$filters, 'radius_km' => 16])->assertUnprocessable();
     }
 }

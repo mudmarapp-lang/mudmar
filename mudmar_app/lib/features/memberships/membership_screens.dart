@@ -1,6 +1,5 @@
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../l10n/localization.dart';
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,31 +11,12 @@ import '../profile/profile_screens.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
 import '../discovery/presentation/widgets/place_widgets.dart';
 import 'membership.dart';
+import 'booking_controller.dart';
 import 'online_payment.dart';
 import 'wallet_action.dart';
 import 'membership_widgets.dart';
 
-final membershipProvider = FutureProvider.autoDispose
-    .family<Membership, String>((ref, id) async {
-      ref.watch(authProvider.select((value) => value.value?.token));
-      final booking = Membership(
-        await ref.read(profileApiProvider).request('bookings/$id'),
-      );
-      final expiry = booking.end;
-      if (expiry != null && expiry.isAfter(DateTime.now())) {
-        final timer = Timer(
-          expiry.difference(DateTime.now()),
-          ref.invalidateSelf,
-        );
-        ref.onDispose(timer.cancel);
-      }
-      return booking;
-    }, retry: (_, _) => null);
-final accessProvider = FutureProvider.autoDispose
-    .family<Map<String, dynamic>, String>((ref, id) {
-      ref.watch(authProvider.select((value) => value.value?.token));
-      return ref.read(profileApiProvider).request('bookings/$id/access');
-    }, retry: (_, _) => null);
+export 'booking_controller.dart' show membershipProvider, accessProvider;
 
 Future<void> openMembershipLink(BuildContext context, Uri uri) async {
   try {
@@ -81,63 +61,26 @@ class BookingsScreen extends ConsumerStatefulWidget {
 
 class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   final scroll = ScrollController();
-  final rows = <Membership>[];
-  int? next = 1;
-  int generation = 0;
-  String filter = 'all';
-  bool busy = false;
-  String? error;
+  final bookingsId = Object();
   @override
   void initState() {
     super.initState();
     scroll.addListener(() {
       if (scroll.position.extentAfter < 300) load();
     });
-    Future.microtask(load);
+    Future.microtask(() {
+      if (mounted) load();
+    });
   }
 
-  Future<void> load() async {
-    if (busy || next == null) return;
-    final run = generation, page = next!, selected = filter;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final data = await ref
-          .read(profileApiProvider)
-          .request('bookings?page=$page&per_page=10&status=$selected');
-      if (!mounted || run != generation) return;
-      setState(() {
-        rows.addAll(
-          (data['data'] as List).map(
-            (row) => Membership(row as Map<String, dynamic>),
-          ),
-        );
-        next = page < (data['last_page'] as int) ? page + 1 : null;
-        busy = false;
-      });
-    } catch (e) {
-      if (mounted && run == generation) {
-        setState(() {
-          busy = false;
-          error = '$e';
-        });
-      }
-    }
-  }
+  Future<void> load() => ref.read(bookingsProvider(bookingsId).notifier).load();
 
   Future<void> refresh([String? status]) async {
-    generation++;
-    setState(() {
-      filter = status ?? filter;
-      rows.clear();
-      next = 1;
-      busy = false;
-      error = null;
-    });
+    final refreshing = ref
+        .read(bookingsProvider(bookingsId).notifier)
+        .refresh(status);
     if (scroll.hasClients) scroll.jumpTo(0);
-    await load();
+    await refreshing;
   }
 
   @override
@@ -153,11 +96,13 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
       current,
     ) {
       if (previous != null && previous != current) {
-        generation++;
         if (mounted) context.go('/profile');
       }
     });
+    final state = ref.watch(bookingsProvider(bookingsId));
     if (ref.watch(authProvider).value == null) return const ProfileScreen();
+    final rows = state.items, next = state.nextPage, filter = state.filter;
+    final busy = state.busy, error = state.error;
     final empty = rows.isEmpty && !busy && error == null && filter == 'all';
     return DiscoveryShell(
       child: Column(
@@ -1055,7 +1000,11 @@ class _ResumePaymentState extends ConsumerState<_ResumePayment> {
                 return;
               }
             }
-            await payOnline(context, ref.read(profileApiProvider), widget.id);
+            await payOnline(
+              context,
+              ref.read(bookingRepositoryProvider),
+              widget.id,
+            );
             if (!mounted) return;
             setState(() => busy = false);
             ref.invalidate(profileProvider);

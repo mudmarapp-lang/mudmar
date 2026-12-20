@@ -113,6 +113,10 @@ void main() {
       routes: [
         GoRoute(path: '/', builder: (_, _) => screen),
         GoRoute(
+          path: '/second-bookings',
+          builder: (_, _) => const BookingsScreen(),
+        ),
+        GoRoute(
           path: '/memberships/:id/submitted',
           builder: (_, state) => MembershipScreen(
             id: state.pathParameters['id']!,
@@ -387,6 +391,7 @@ void main() {
     expect(bodies.length, 2);
     expect(bodies[0], bodies[1]);
     expect(bodies[0]['confirmation_method'], 'pay_on_arrival');
+    expect(bodies[0]['expected_price_riyal'], selection.package.price);
     expect(bodies[0]['notes'], 'زيارة مسائية');
     expect(find.text('تم إرسال طلبك'), findsOneWidget);
     expect(find.text('بانتظار تأكيد المكان'), findsOneWidget);
@@ -518,6 +523,46 @@ void main() {
       await capture(tester, 'list');
     },
   );
+  testWidgets('stacked booking screens keep independent filters and pages', (
+    tester,
+  ) async {
+    final calls = <Uri>[];
+    await launch(tester, const BookingsScreen(), (request) async {
+      calls.add(request.url);
+      final current = int.parse(request.url.queryParameters['page']!);
+      return json({
+        'data': List.generate(
+          10,
+          (i) => booking('pending', (current - 1) * 10 + i + 1),
+        ),
+        'last_page': 2,
+      });
+    });
+    final router = GoRouter.of(tester.element(find.byType(BookingsScreen)));
+    expect(calls.map((uri) => uri.queryParameters['page']), ['1']);
+    router.push<void>('/second-bookings');
+    await tester.pumpAndSettle();
+    expect(calls.map((uri) => uri.queryParameters['page']), ['1', '1']);
+    expect(calls.last.queryParameters['status'], 'all');
+    await tester.tap(find.text('نشط'));
+    await tester.pumpAndSettle();
+    expect(calls.last.queryParameters['status'], 'active');
+    expect(calls.last.queryParameters['page'], '1');
+    await tester.drag(find.byType(ListView), const Offset(0, -2400));
+    await tester.pumpAndSettle();
+    expect(calls.last.queryParameters['status'], 'active');
+    expect(calls.last.queryParameters['page'], '2');
+    router.pop();
+    await tester.pumpAndSettle();
+    final previousCalls = calls.length;
+    await tester.drag(find.byType(ListView), const Offset(0, -2400));
+    await tester.pumpAndSettle();
+    expect(calls.length, previousCalls + 1);
+    expect(calls.last.queryParameters['status'], 'all');
+    expect(calls.last.queryParameters['page'], '2');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('empty list offers discovery', (tester) async {
     await launch(
       tester,

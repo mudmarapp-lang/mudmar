@@ -1,3 +1,8 @@
+import '../../core/network/maps_config.dart';
+import 'ai_result_map.dart';
+import 'ai_workspace.dart';
+import '../profile/profile_controller.dart';
+import '../memberships/slot_checkout_screen.dart';
 import '../../l10n/localization.dart';
 import '../../core/location/location_service.dart';
 import '../auth/auth_controller.dart';
@@ -38,8 +43,11 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   final animatedReplies = <int>{};
   final selected = <String, Venue>{};
   String? owner;
-  GoRouter? observedRouter;
-  String? previousPath;
+  String thread = newThread();
+  String? preview, watch;
+  Map<String, dynamic> alternatives = {};
+  Future<void> saving = Future.value();
+  bool saveFailed = false;
   bool previousResults = false;
   GeoPoint? searchOrigin;
   String? resolvedLocationRequest;
@@ -54,6 +62,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     'category': null,
     'amenities': <String>[],
     'max_price': null,
+    'slot_budget': null,
+    'duration_minutes': null,
     'duration_days': null,
     'section': null,
     'sort': 'rating',
@@ -62,6 +72,15 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     'date': null,
     'time': null,
     ...values,
+    if (values['booking_type'] == 'slots') ...{
+      'date': values['date'] ?? riyadhToday(),
+      'duration_minutes': values['duration_minutes'] ?? 60,
+      'max_price': null,
+      'duration_days': null,
+    } else ...{
+      'slot_budget': null,
+      'duration_minutes': null,
+    },
     'radius_km': aiSearchRadius(values),
     'use_location': true,
   };
@@ -72,6 +91,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     if (busy || paging) return;
     final request = ++generation;
     setState(() {
+      retryMessage = null;
       preferences = normalized(updated);
       pendingQuestion = null;
       busy = true;
@@ -85,6 +105,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     if (!mounted || request != generation) return;
     setState(() => busy = false);
     if (ready) await more();
+    if (mounted && request == generation) saveChat();
   }
 
   Future<bool> prepareQuery(int request) async {
@@ -153,30 +174,136 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   void initState() {
     super.initState();
 
-    owner = ref.read(authProvider).value?.email;
+    owner = ref.read(authProvider).value?.token;
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final router = GoRouter.maybeOf(context);
-    if (router == observedRouter) return;
-    observedRouter?.routeInformationProvider.removeListener(routeChanged);
-    observedRouter = router;
-    previousPath = router?.routeInformationProvider.value.uri.path;
-    router?.routeInformationProvider.addListener(routeChanged);
+  void saveChat() {
+    if (messages.isEmpty || owner == null) return;
+    final token = owner, id = thread;
+    final data = {
+      'history': messages
+          .skip(maxHistoryOffset())
+          .map(
+            (m) => {'role': m.user ? 'user' : 'assistant', 'content': m.text},
+          )
+          .toList(),
+      'preferences': Map.of(preferences),
+      'pending_question': pendingQuestion?.toJson(),
+    };
+    saving = saving.then((_) async {
+      if (!mounted || owner != token) return;
+      try {
+        await ref
+            .read(profileApiProvider)
+            .request('ai/chats/$id', method: 'PUT', body: data);
+        if (mounted && thread == id && saveFailed) {
+          setState(() => saveFailed = false);
+        }
+      } catch (_) {
+        if (mounted && thread == id) setState(() => saveFailed = true);
+      }
+    });
   }
 
-  void routeChanged() {
-    final path = observedRouter?.routeInformationProvider.value.uri.path;
-    final reopening = path == '/ai' && previousPath != '/ai';
-    previousPath = path;
-    if (mounted && reopening) clearConversation();
+  int maxHistoryOffset() => messages.length > 100 ? messages.length - 100 : 0;
+
+  Future<void> openPanel(AiPanel panel, {int minutes = 60}) async {
+    final token = owner;
+    if (panel == AiPanel.chats) await saving;
+    if (!mounted || owner != token) return;
+    final snapshot = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: .8,
+        child: AiWorkspace(
+          panel: panel,
+          minutes: minutes,
+          onDeleted: (id) {
+            if (mounted && thread == id) clearConversation();
+          },
+        ),
+      ),
+    );
+    if (snapshot == null || !mounted || owner != token) return;
+    clearConversation();
+    setState(() {
+      thread = snapshot['thread'];
+      for (final turn in snapshot['history']) {
+        messages.add((user: turn['role'] == 'user', text: turn['content']));
+      }
+      final saved = snapshot['preferences'] is Map
+          ? Map<String, dynamic>.from(snapshot['preferences'])
+          : <String, dynamic>{};
+      if (saved.isNotEmpty) {
+        if (saved['date'] != null &&
+            (saved['date'] as String).compareTo(riyadhToday()) < 0) {
+          saved['date'] = null;
+          saved['time'] = null;
+        }
+        preferences = normalized(saved);
+      }
+      final question = snapshot['pending_question'];
+      if (question != null) {
+        pendingQuestion = AiPendingQuestion(
+          question['field'],
+          question['text'],
+        );
+      }
+    });
+    revealLatest();
+  }
+
+  Future<void> subscribe() async {
+    final key = watch;
+    if (key == null ||
+        !await confirmAi(
+          context,
+          tr('تنبيه عند التوفر', 'Availability alert'),
+          tr(
+            'نحفظ شروط البحث والموقع حتى موعدك ونرسل إشعارًا واحدًا إذا توفر ملعب. لن يتم الحجز تلقائيًا.',
+            'Save this search and location until the requested time and notify me once if a court opens. No automatic booking.',
+          ),
+          tr('فعّل التنبيه', 'Enable alert'),
+        ) ||
+        !mounted ||
+        key != watch) {
+      return;
+    }
+    try {
+      await ref
+          .read(profileApiProvider)
+          .request('ai/alerts', method: 'POST', body: {'watch': key});
+      if (mounted && key == watch) {
+        setState(() {
+          watch = null;
+          addAssistant(tr('تم تفعيل التنبيه', 'Availability alert enabled'));
+        });
+        saveChat();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is AuthFailure ? e.message : context.l10n.unableToLoadData,
+            ),
+          ),
+        );
+      }
+    }
   }
 
   void clearConversation() {
     ++generation;
     setState(() {
+      thread = newThread();
+      saveFailed = false;
+      preview = null;
+      watch = null;
+      alternatives = {};
       animatedReplies.clear();
       messages.clear();
       preferences = {};
@@ -206,7 +333,6 @@ class _AiScreenState extends ConsumerState<AiScreen> {
 
   @override
   void dispose() {
-    observedRouter?.routeInformationProvider.removeListener(routeChanged);
     input.dispose();
     scroll.dispose();
     super.dispose();
@@ -237,7 +363,15 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     final history = (current < 0 ? messages : messages.take(current))
         .map((m) => {'role': m.user ? 'user' : 'assistant', 'content': m.text})
         .toList();
+    final request = generation;
     return AiRequestContext(
+      onPreview: (value) {
+        if (!mounted || generation != request || !busy) return;
+        setState(() => preview = value);
+        if (scroll.hasClients && scroll.position.extentAfter < 90) {
+          revealLatest(whileBusy: true);
+        }
+      },
       history: history,
       pendingQuestion: pendingQuestion,
       location: confirmedLocation,
@@ -356,7 +490,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             .send(text, preferences, context: contextSnapshot)
             .timeout(const Duration(seconds: 45));
         if (!mounted || request != generation) return;
-        final action = reply.nextAction;
+        final action = reply.nextAction == AiAction.availabilityAlert
+            ? AiAction.searchPlaces
+            : reply.nextAction;
         setState(() {
           pendingQuestion = action == AiAction.askQuestion
               ? AiPendingQuestion(reply.questionField, reply.text)
@@ -382,6 +518,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             previousResults = false;
           }
           addAssistant(reply.text);
+          if (preview != null) animatedReplies.remove(messages.length - 1);
+          preview = null;
           if (action == AiAction.askQuestion ||
               action == AiAction.confirmLocation) {
             query = null;
@@ -389,7 +527,21 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           }
           retryMessage = null;
         });
-        if (action == AiAction.confirmLocation) {
+        saveChat();
+        final panel = switch (action) {
+          AiAction.myBookings => AiPanel.bookings,
+          AiAction.upcoming => AiPanel.upcoming,
+          AiAction.reminder => AiPanel.reminder,
+          AiAction.repeatBooking => AiPanel.repeat,
+          AiAction.memberships => AiPanel.memberships,
+          AiAction.cancelBooking => AiPanel.cancel,
+          AiAction.reschedule => AiPanel.reschedule,
+          _ => null,
+        };
+        if (panel != null) {
+          setState(() => busy = false);
+          await openPanel(panel, minutes: reply.reminderMinutes);
+        } else if (action == AiAction.confirmLocation) {
           pendingLocationQuery = preferences['location'] as String?;
           final ready = await prepareQuery(request);
           if (!mounted || request != generation) return;
@@ -412,16 +564,26 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                 ids.toSet().length == ids.length &&
                 ids.every(available.containsKey);
             if (valid && action == AiAction.comparePlaces && ids.length == 2) {
-              context.push(
-                '/compare',
-                extra: ids.map((id) => available[id]!).toList(),
-              );
+              setState(() {
+                selected.clear();
+                for (final id in ids) {
+                  selected[id] = available[id]!;
+                }
+              });
             } else if (valid &&
                 action == AiAction.selectPlace &&
                 ids.length == 1) {
               final venue = available[ids.single]!;
               if (reply.intent == 'book') {
-                await book(venue);
+                if (venue.quotes.length == 1) {
+                  final quote = venue.quotes.single;
+                  context.push(
+                    '/slot-checkout',
+                    extra: SlotCheckout(venue, quote.resource, quote.slot),
+                  );
+                } else {
+                  await book(venue);
+                }
               } else {
                 context.push('/places/${venue.id}');
               }
@@ -442,6 +604,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         if (mounted && request == generation) {
           setState(() {
             busy = false;
+            preview = null;
             error = tr(
               'تعذّر الوصول للمساعد. جرّب مرة ثانية، أو استخدم البحث المباشر.',
               'Could not reach the assistant. Try again or use direct search.',
@@ -470,6 +633,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         if (page == 1) {
           ++resultsRevision;
           resultTotal = result.total;
+          alternatives = result.alternatives;
+          watch = result.watch;
           resultLocationLabel = confirmedLocation?.label;
           resultFilters = Map.of(preferences);
           venues.clear();
@@ -582,7 +747,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   }
 
   Future<void> book(Venue venue) async {
-    if (venue.bookingType == 'packages') {
+    if (venue.bookingType == 'packages' ||
+        (venue.bookingType == 'both' &&
+            preferences['booking_type'] == 'packages')) {
       context.push('/places/${venue.id}/packages', extra: venue);
       return;
     }
@@ -628,7 +795,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          keyboardType: key == 'max_price' || key == 'radius_km'
+          keyboardType: ['slot_budget', 'max_price', 'radius_km'].contains(key)
               ? TextInputType.number
               : TextInputType.text,
           decoration: InputDecoration(hintText: label),
@@ -644,7 +811,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                 RegExp('[٠-٩]'),
                 (m) => '٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!).toString(),
               );
-              if ((key == 'max_price' || key == 'radius_km') &&
+              if ((['slot_budget', 'max_price', 'radius_km'].contains(key)) &&
                   (int.tryParse(text) == null ||
                       int.parse(text) < 1 ||
                       int.parse(text) >
@@ -662,7 +829,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     Future<void>.delayed(const Duration(seconds: 1), controller.dispose);
     if (!mounted || value == null) return;
     final updated = Map<String, dynamic>.of(preferences);
-    updated[key] = key == 'max_price' || key == 'radius_km'
+    updated[key] = ['slot_budget', 'max_price', 'radius_km'].contains(key)
         ? int.parse(value)
         : value;
 
@@ -683,7 +850,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           ? tr('اشتراك', 'Membership')
           : tr('حجز بالوقت', 'Timed booking');
     }
-    if (key == 'max_price') {
+    if (key == 'max_price' || key == 'slot_budget') {
       return '${formatNumber(value as num, context.l10n.localeName)} ${tr('ريال', 'SAR')}';
     }
     if (value is num) return formatNumber(value, context.l10n.localeName);
@@ -704,7 +871,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       };
 
   Future<void> choosePreference(String key, String label) async {
-    if (key == 'max_price' || key == 'radius_km') {
+    if (['slot_budget', 'max_price', 'radius_km'].contains(key)) {
       await editPreference(key, label);
       return;
     }
@@ -748,6 +915,12 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         'packages': tr('اشتراك', 'Membership'),
         'slots': tr('حجز بالوقت', 'Timed booking'),
       },
+      if (key == 'duration_minutes')
+        for (final minutes in [30, 45, 60, 90, 120, 180])
+          '$minutes': context.l10n.minutes(
+            formatNumber(minutes, context.l10n.localeName),
+            minutes,
+          ),
       if (key == 'duration_days')
         for (final days in [1, 7, 30, 90, 365])
           '$days':
@@ -791,7 +964,14 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     );
     if (!mounted || value == null) return;
     final updated = Map<String, dynamic>.of(preferences)
-      ..[key] = key == 'duration_days' ? int.parse(value) : value;
+      ..[key] = key == 'duration_days' || key == 'duration_minutes'
+          ? int.parse(value)
+          : value;
+    if (key == 'booking_type' && value == 'packages') {
+      updated['date'] = null;
+      updated['time'] = null;
+      if (updated['sort'] == 'earliest') updated['sort'] = 'best';
+    }
     if (key == 'booking_type' && value == 'slots') {
       updated['max_price'] = null;
       updated['duration_days'] = null;
@@ -805,6 +985,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       'category': tr('النشاط', 'Activity'),
       'section': tr('القسم', 'Section'),
       'max_price': tr('الميزانية', 'Budget'),
+      'slot_budget': tr('ميزانية الملعب', 'Court budget'),
+      'duration_minutes': tr('المدة بالدقائق', 'Minutes'),
       'duration_days': tr('مدة الباقة بالأيام', 'Package days'),
       'date': tr('التاريخ', 'Date'),
       'time': tr('الوقت', 'Time'),
@@ -834,7 +1016,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                         ? null
                         : () {
                             if (entry.key == 'search') {
-                              location();
+                              editPreference(entry.key, entry.value);
                             } else {
                               choosePreference(entry.key, entry.value);
                             }
@@ -957,6 +1139,32 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       children: [
         if (venues.isNotEmpty) ...[
           ActionChip(
+            label: Text(tr('الأنسب لي', 'Best match')),
+            onPressed: () =>
+                searchPreferences({...preferences, 'sort': 'best'}),
+          ),
+          ActionChip(
+            label: Text(tr('الأقرب', 'Nearest')),
+            onPressed: () =>
+                searchPreferences({...preferences, 'sort': 'distance'}),
+          ),
+          if (preferences['booking_type'] == 'slots') ...[
+            ActionChip(
+              label: Text(tr('أقرب موعد', 'Earliest')),
+              onPressed: () =>
+                  searchPreferences({...preferences, 'sort': 'earliest'}),
+            ),
+            ActionChip(
+              label: Text(tr('ميزانية الملعب', 'Court budget')),
+              onPressed: () =>
+                  editPreference('slot_budget', tr('الميزانية', 'Budget')),
+            ),
+            ActionChip(
+              label: Text(tr('وقت محدد', 'Exact time')),
+              onPressed: () => choosePreference('time', ''),
+            ),
+          ],
+          ActionChip(
             label: Text(context.l10n.aLittleCheaper),
             onPressed: () =>
                 searchPreferences(Map.of(preferences)..['sort'] = 'price'),
@@ -985,6 +1193,15 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     final filters = resultFilters;
     final parts = <String>[
       '${tr('ضمن', 'Within')} ${formatNumber(aiSearchRadius(filters), context.l10n.localeName)} ${tr('كم من', 'km of')} ${resultLocationLabel ?? tr('الموقع المحدد', 'the selected location')}',
+      if (filters['date'] != null)
+        '${filters['date']} ${filters['time'] ?? ''}',
+      if (filters['duration_minutes'] != null)
+        context.l10n.minutes(
+          '${filters['duration_minutes']}',
+          filters['duration_minutes'],
+        ),
+      if (filters['slot_budget'] != null)
+        context.l10n.sar2('${filters['slot_budget']}'),
       if (filters['category'] != null) '${filters['category']}',
       if (filters['max_price'] is num)
         '${tr('حتى', 'Up to')} ${formatNumber(filters['max_price'] as num, context.l10n.localeName)} ${tr('ريال', 'SAR')}${filters['duration_days'] == null ? '' : ' / ${filters['duration_days']} ${tr('يوم', 'days')}'}',
@@ -1035,46 +1252,144 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     spacing: 8,
     runSpacing: 8,
     children: [
-      if (preferences['max_price'] is num &&
-          (preferences['max_price'] as num) > 0 &&
-          (preferences['max_price'] as num) < 1000000)
+      if (watch != null)
         ActionChip(
-          label: Text(tr('زيادة الميزانية ٢٠٪', 'Increase budget 20%')),
-          onPressed: busy || paging ? null : increaseBudget,
+          avatar: const Icon(Icons.notifications_active_outlined),
+          label: Text(tr('نبّهني إذا توفر', 'Notify me when available')),
+          onPressed: subscribe,
         ),
-      if (preferences['use_location'] == true &&
-          aiSearchRadius(preferences) < aiMaxRadiusKm)
-        ActionChip(
-          label: Text(tr('توسيع المسافة', 'Expand distance')),
-          onPressed: () => searchPreferences(
-            Map.of(preferences)
-              ..['radius_km'] = (aiSearchRadius(preferences) * 2).clamp(
-                .1,
-                aiMaxRadiusKm,
-              ),
+      for (final option in alternatives.entries)
+        alternative(option.key, option.value),
+      if (alternatives.isEmpty) ...[
+        if (preferences['max_price'] is num &&
+            (preferences['max_price'] as num) > 0 &&
+            (preferences['max_price'] as num) < 1000000)
+          ActionChip(
+            label: Text(tr('زيادة الميزانية ٢٠٪', 'Increase budget 20%')),
+            onPressed: busy || paging ? null : increaseBudget,
           ),
-        ),
-      for (final amenity in preferences['amenities'] as List? ?? [])
-        ActionChip(
-          label: Text(
-            tr(
-              'بدون ${amenityLabel('$amenity')}',
-              'Without ${amenityLabel('$amenity')}',
+        if (preferences['use_location'] == true &&
+            aiSearchRadius(preferences) < aiMaxRadiusKm)
+          ActionChip(
+            label: Text(tr('توسيع المسافة', 'Expand distance')),
+            onPressed: () => searchPreferences(
+              Map.of(preferences)
+                ..['radius_km'] = (aiSearchRadius(preferences) * 2).clamp(
+                  .1,
+                  aiMaxRadiusKm,
+                ),
             ),
           ),
-          onPressed: () => searchPreferences(
-            Map.of(preferences)
-              ..['amenities'] = (preferences['amenities'] as List)
-                  .where((a) => a != amenity)
-                  .toList(),
+        for (final amenity in preferences['amenities'] as List? ?? [])
+          ActionChip(
+            label: Text(
+              tr(
+                'بدون ${amenityLabel('$amenity')}',
+                'Without ${amenityLabel('$amenity')}',
+              ),
+            ),
+            onPressed: () => searchPreferences(
+              Map.of(preferences)
+                ..['amenities'] = (preferences['amenities'] as List)
+                    .where((a) => a != amenity)
+                    .toList(),
+            ),
           ),
-        ),
+      ],
       ActionChip(
         label: Text(context.l10n.changeLocation2),
         onPressed: location,
       ),
     ],
   );
+
+  Widget alternative(String key, Map<String, dynamic> option) {
+    final value = option['value'];
+    final label = switch (key) {
+      'slot_time' => tr('أوقات أخرى', 'Other times'),
+      'radius_km' => tr('ضمن ١٥ كم', 'Within 15 km'),
+      'slot_budget' || 'max_price' => tr('حتى $value ريال', 'Up to SAR $value'),
+      _ => tr('بدون ${amenityLabel(value)}', 'Without ${amenityLabel(value)}'),
+    };
+    return ActionChip(
+      label: Text('$label · ${option['total']}'),
+      onPressed: () {
+        final updated = Map.of(preferences);
+        if (key.startsWith('without_')) {
+          updated['amenities'] = (preferences['amenities'] as List)
+              .where((a) => a != value)
+              .toList();
+        } else {
+          updated[key == 'slot_time' ? 'time' : key] = value;
+        }
+        searchPreferences(updated);
+      },
+    );
+  }
+
+  Widget inlineComparison() {
+    final pair = selected.values.toList();
+    final l = context.l10n;
+    String cost(Venue v) => v.quotes.isEmpty
+        ? v.priceLabel(l)
+        : '${v.priceLabel(l)} · ${l.minutes('${v.quotes.first.resource.durations.first}', v.quotes.first.resource.durations.first)}';
+    final rows = <List<String>>[
+      [tr('المكان', 'Venue'), for (final v in pair) v.name],
+      [tr('السعر', 'Price'), for (final v in pair) cost(v)],
+      [
+        tr('المسافة', 'Distance'),
+        for (final v in pair)
+          v.distance == null ? '—' : formatDistance(v.distance!, l),
+      ],
+      [
+        tr('التقييم', 'Rating'),
+        for (final v in pair) '${v.ratingLabel(l)} (${v.reviewCount})',
+      ],
+      if (pair.any((v) => v.quotes.isNotEmpty))
+        [
+          tr('الوقت', 'Time'),
+          for (final v in pair)
+            v.quotes.map((q) => q.slot.timeLabel(l)).join(' · '),
+        ],
+      [
+        tr('المرافق', 'Amenities'),
+        for (final v in pair) v.amenities.take(4).join(' · '),
+      ],
+    ];
+    return Card(
+      key: const ValueKey('ai-inline-comparison'),
+      clipBehavior: Clip.antiAlias,
+      child: Table(
+        columnWidths: const {0: FractionColumnWidth(.25)},
+        children: [
+          for (final (i, row) in rows.indexed)
+            TableRow(
+              decoration: BoxDecoration(
+                color: i == 0
+                    ? AppColors.brand
+                    : i.isOdd
+                    ? Colors.white
+                    : AppColors.soft,
+              ),
+              children: [
+                for (final value in row)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        fontWeight: i == 0 ? FontWeight.bold : null,
+                        color: i == 0 ? Colors.white : AppColors.ink,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget recommendations() => LayoutBuilder(
     builder: (context, constraints) {
@@ -1121,7 +1436,14 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   );
 
   Widget recommendation(Venue venue) {
+    final quotes = venue.quotes;
+    final package =
+        venue.bookingType == 'packages' ||
+        (venue.bookingType == 'both' &&
+            resultFilters['booking_type'] == 'packages');
     final reasons = <String>[
+      if (quotes.isNotEmpty && resultFilters['slot_budget'] != null)
+        tr('ضمن ميزانيتك', 'Within budget'),
       if (venue.price != null &&
           preferences['max_price'] is num &&
           venue.price! <= (preferences['max_price'] as num) &&
@@ -1135,6 +1457,26 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         ),
     ];
     final checked = selected.containsKey(venue.id);
+    final badge = previousResults || venues.first.id != venue.id
+        ? null
+        : switch (resultFilters['sort']) {
+            'best' => tr('الأنسب لك', 'Best match'),
+            'earliest' when quotes.isNotEmpty => tr(
+              'أقرب موعد',
+              'Earliest available',
+            ),
+            'price'
+                when quotes.isNotEmpty ||
+                    (venue.price != null &&
+                        resultFilters['duration_days'] != null) =>
+              tr('الأقل سعرًا', 'Lowest price'),
+            'rating' when venue.rating != null => tr(
+              'الأعلى تقييمًا',
+              'Highest rated',
+            ),
+            'distance' when venue.distance != null => tr('الأقرب', 'Nearest'),
+            _ => null,
+          };
     final favorite = ref.watch(favoriteProvider(venue.id)).value ?? false;
     return Card(
       margin: EdgeInsets.zero,
@@ -1156,8 +1498,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: SizedBox(
-                            width: 64,
-                            height: 72,
+                            width: 82,
+                            height: 86,
                             child: venue.image.startsWith('assets/')
                                 ? Image.asset(
                                     venue.image,
@@ -1178,6 +1520,15 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (badge != null)
+                                Text(
+                                  badge,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: AppColors.brand,
+                                  ),
+                                ),
                               Text(
                                 venue.name,
                                 maxLines: 2,
@@ -1218,10 +1569,38 @@ class _AiScreenState extends ConsumerState<AiScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(
-              venue.priceLabel(context.l10n),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
+            if (quotes.isNotEmpty) ...[
+              Text(
+                '${resultFilters['date']} · ${context.l10n.minutes('${quotes.first.resource.durations.first}', quotes.first.resource.durations.first)} · ${tr('توقيت الرياض', 'Riyadh time')}',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final quote in quotes)
+                    ActionChip(
+                      backgroundColor: AppColors.soft,
+                      label: Text(
+                        '${quote.slot.timeLabel(context.l10n)} · ${context.l10n.sar2(formatNumber(quote.slot.price, context.l10n.localeName))}',
+                      ),
+                      onPressed: busy || paging || previousResults
+                          ? null
+                          : () => context.push(
+                              '/slot-checkout',
+                              extra: SlotCheckout(
+                                venue,
+                                quote.resource,
+                                quote.slot,
+                              ),
+                            ),
+                    ),
+                ],
+              ),
+            ] else
+              Text(
+                venue.priceLabel(context.l10n),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             if (reasons.isNotEmpty && !previousResults)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1230,10 +1609,15 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                 ),
               ),
             Text(
-              tr(
-                'التوفر والسعر النهائي يتأكدون عند اختيار الباقة أو الموعد.',
-                'Availability and final price are checked when you choose a package or time.',
-              ),
+              quotes.isNotEmpty
+                  ? tr(
+                      'اختر موعدًا لمراجعة الحجز. نتحقق من السعر والتوفر مرة ثانية قبل الإرسال.',
+                      'Choose a time to review. We recheck availability and price on submission.',
+                    )
+                  : tr(
+                      'التوفر والسعر النهائي يتأكدون عند اختيار الباقة أو الموعد.',
+                      'Availability and final price are checked when you choose a package or time.',
+                    ),
               style: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
             CheckboxListTile(
@@ -1254,7 +1638,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             FilledButton(
               onPressed: busy || paging ? null : () => book(venue),
               child: Text(
-                venue.bookingType == 'packages'
+                package
                     ? context.l10n.viewPackages
                     : context.l10n.chooseDateAndTime2,
               ),
@@ -1266,6 +1650,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   }
 
   void cancelSearch() {
+    preview = null;
     final wasBusy = busy;
     ++generation;
     setState(() {
@@ -1381,15 +1766,18 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   Widget build(BuildContext context) {
     final neighborhood =
         ref.watch(locationProvider).address?.neighborhood.trim() ?? '';
+    final name =
+        ref.watch(authProvider).value?.name.split(' ').firstOrNull ?? '';
+    final memory = ref.watch(aiMemoryProvider).asData?.value;
     final gymStarter = neighborhood.isEmpty
         ? context.l10n.gymNearbyForAround
         : context.l10n.gymInNeighborhoodForAround(neighborhood);
     ref.watch(categoriesProvider);
     ref.watch(amenitiesProvider);
     ref.listen(authProvider, (previous, next) {
-      final email = next.value?.email;
-      if (next.isLoading || email == owner) return;
-      owner = email;
+      final token = next.value?.token;
+      if (next.isLoading || token == owner) return;
+      owner = token;
       clearConversation();
     });
     return Scaffold(
@@ -1398,16 +1786,58 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           children: [
             Row(
               children: [
-                Expanded(
-                  child: PageHeading(
-                    context.l10n.mudmarAssistant,
-                    subtitle: context.l10n.tellMeWhatMattersToYouAnd,
-                  ),
-                ),
+                Expanded(child: PageHeading(context.l10n.mudmarAssistant)),
                 IconButton(
-                  tooltip: tr('مسح المحادثة', 'Clear chat'),
+                  tooltip: tr('محادثة جديدة', 'New chat'),
                   onPressed: busy || paging ? null : clearConversation,
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const Icon(Icons.add_comment_outlined),
+                ),
+                PopupMenuButton<String>(
+                  enabled: !busy && !paging,
+                  tooltip: tr('المحادثات والإعدادات', 'Chats and settings'),
+                  onSelected: (value) => requireAuth(context, () {
+                    if (value == 'memory') {
+                      editMemory(context, ref);
+                    } else {
+                      openPanel(AiPanel.values.byName(value));
+                    }
+                  }),
+                  itemBuilder: (_) => [
+                    for (final item in [
+                      ('chats', Icons.history, tr('المحادثات', 'Chat history')),
+                      (
+                        'memory',
+                        Icons.psychology_outlined,
+                        tr('ذاكرة المساعد', 'Assistant memory'),
+                      ),
+                      (
+                        'bookings',
+                        Icons.calendar_month_outlined,
+                        tr('حجوزاتي', 'My bookings'),
+                      ),
+                      (
+                        'memberships',
+                        Icons.card_membership,
+                        tr('اشتراكاتي', 'Memberships'),
+                      ),
+                      ('repeat', Icons.replay, tr('احجز مجددًا', 'Book again')),
+                      (
+                        'alerts',
+                        Icons.notifications_outlined,
+                        tr('تنبيهاتي', 'My alerts'),
+                      ),
+                    ])
+                      PopupMenuItem(
+                        value: item.$1,
+                        child: Row(
+                          children: [
+                            Icon(item.$2),
+                            const SizedBox(width: 12),
+                            Text(item.$3),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -1418,11 +1848,66 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
                 children: [
                   if (messages.isEmpty) ...[
-                    Text(
-                      context.l10n.letSFindYourIdealPlace,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.brand,
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const CircleAvatar(
+                                backgroundColor: AppColors.lime,
+                                child: Icon(
+                                  Icons.auto_awesome,
+                                  color: AppColors.brand,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  tr('هلا $name', 'Hi $name'),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.lime,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 18,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            context.l10n.letSFindYourIdealPlace,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (memory != null)
+                            TextButton.icon(
+                              icon: const Icon(Icons.arrow_forward),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.lime,
+                              ),
+                              onPressed: () => send(
+                                tr(
+                                  'اقترح لي حسب تفضيلاتي المحفوظة',
+                                  'Suggest something based on my saved preferences',
+                                ),
+                              ),
+                              label: Text(
+                                memory,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -1466,7 +1951,32 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    bubble(false, context.l10n.hiTellMeAboutThePlaceYou),
+                    Row(
+                      children: [
+                        for (final item in [
+                          (
+                            AiPanel.upcoming,
+                            Icons.event_available,
+                            tr('حجوزاتي القادمة', 'Upcoming courts'),
+                          ),
+                          (
+                            AiPanel.repeat,
+                            Icons.replay,
+                            tr('احجز مجددًا', 'Book again'),
+                          ),
+                        ])
+                          Expanded(
+                            child: TextButton.icon(
+                              onPressed: () => requireAuth(
+                                context,
+                                () => openPanel(item.$1),
+                              ),
+                              icon: Icon(item.$2, size: 18),
+                              label: Text(item.$3),
+                            ),
+                          ),
+                      ],
+                    ),
                     const SizedBox(height: 14),
                     Text(
                       context.l10n.youCouldStartWith,
@@ -1475,6 +1985,10 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                     const SizedBox(height: 14),
                     for (final starter in [
                       gymStarter,
+                      tr(
+                        'وش أقرب موعد بادل اليوم؟',
+                        'Earliest available padel court today',
+                      ),
                       context.l10n.aPoolAndSaunaAreMyTop,
                       context.l10n.iDLikeToBookACourt,
                     ]) ...[
@@ -1482,11 +1996,25 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                       const SizedBox(height: 14),
                     ],
                     Text(
-                      context.l10n.orDescribeWhatYouReLookingFor,
+                      tr(
+                        'نحفظ آخر ١٠٠ رسالة من كل محادثة في حسابك. تقدر تحذفها من المحادثات.',
+                        'Your account keeps the latest 100 messages per chat. Delete a chat in History.',
+                      ),
                       style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ],
                   if (preferences.isNotEmpty) preferenceChips(),
+                  if (saveFailed)
+                    TextButton.icon(
+                      icon: const Icon(Icons.cloud_off_outlined),
+                      onPressed: saveChat,
+                      label: Text(
+                        tr(
+                          'تعذّر الحفظ · أعد المحاولة',
+                          'Chat not saved · Retry',
+                        ),
+                      ),
+                    ),
                   for (var index = 0; index < messages.length; index++) ...[
                     bubble(
                       messages[index].user,
@@ -1495,6 +2023,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                     ),
                     const SizedBox(height: 14),
                   ],
+                  if (preview != null) bubble(false, preview!),
                   if (busy || paging)
                     AiSearchFeedback(
                       key: ValueKey('ai-progress-$generation'),
@@ -1515,7 +2044,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                     ),
                     reply(
                       context.l10n.tryAgain,
-                      () => send(retryMessage!, retry: true),
+                      () => retryMessage == null
+                          ? searchPreferences(preferences)
+                          : send(retryMessage!, retry: true),
                     ),
                     TextButton(
                       onPressed: () => context.push('/search'),
@@ -1560,6 +2091,13 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                                 .resultsMatchYourPreferencesFinalAvailabilityAnd,
                       style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
+                    if (!previousResults &&
+                        venues.any((v) => v.point != null) &&
+                        ref.watch(mapsConfiguredProvider).value == true)
+                      AiResultMap(
+                        venues: venues,
+                        key: ValueKey(resultsRevision),
+                      ),
                     const SizedBox(height: 14),
                   ],
                   resultArea(),
@@ -1574,6 +2112,16 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                       tr('اسحب لعرض أماكن أكثر', 'Swipe to see more places'),
                       textAlign: TextAlign.center,
                     ),
+                  if (query == null &&
+                      preferences.isNotEmpty &&
+                      !busy &&
+                      pendingQuestion == null &&
+                      pendingLocationQuery == null)
+                    reply(
+                      tr('تحديث النتائج', 'Refresh results'),
+                      () => searchPreferences(preferences),
+                    ),
+                  if (selected.length == 2) inlineComparison(),
                   if (venues.length >= 2)
                     reply(
                       '${tr('قارن اختياراتي', 'Compare my choices')} (${selected.length}/2)',

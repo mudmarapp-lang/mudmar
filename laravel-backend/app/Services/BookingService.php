@@ -156,6 +156,7 @@ class BookingService
             }
             $booking->update(['cancelled_at' => now()]);
             $this->transition($booking, 'cancelled', $actor->id);
+            DB::table('assistant_alerts')->where('booking_id', $booking->id)->delete();
             foreach ($booking->accessPasses as $pass) {
                 $pass->update(['revoked_at' => now()]);
             }

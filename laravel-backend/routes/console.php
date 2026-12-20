@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\CheckAssistantAlert;
 use App\Jobs\ExpireReservationHolds;
 use App\Jobs\SyncWalletPass;
 use App\Models\Payment;
@@ -10,6 +11,7 @@ use App\Services\FirebasePush;
 use App\Services\PaymentService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
@@ -89,3 +91,13 @@ Artisan::command('mudmar:push {user} {title} {body}', function (FirebasePush $pu
     $sent = $push->send(User::findOrFail($data['user']), $data['title'], $data['body']);
     $this->info("FCM accepted {$sent} device messages.");
 })->purpose('Send a notification to one opted-in customer');
+
+Schedule::call(function (): void {
+    $alerts = DB::table('assistant_alerts');
+    (clone $alerts)->where('expires_at', '<=', now())->delete();
+    $alerts->where('due_at', '<=', now())->select('id')->chunkById(100, function ($rows): void {
+        foreach ($rows as $row) {
+            CheckAssistantAlert::dispatch($row->id);
+        }
+    });
+})->name('mudmar:assistant-alerts')->everyMinute()->withoutOverlapping()->onOneServer();

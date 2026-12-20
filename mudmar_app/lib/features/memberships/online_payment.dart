@@ -1,7 +1,3 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
-import '../../core/network/api_config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +6,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/design/app_theme.dart';
 import '../../l10n/localization.dart';
-import '../profile/profile_controller.dart';
+import 'booking_controller.dart';
+import 'booking_repository.dart';
 
 class PaymentSchemeIcons extends StatelessWidget {
   const PaymentSchemeIcons({super.key});
@@ -55,55 +52,19 @@ final onlinePaymentProvider = FutureProvider.autoDispose<bool>((ref) async {
       ].contains(defaultTargetPlatform)) {
     return false;
   }
-  final api = ref.watch(profileApiProvider);
-  const cacheKey = 'payment-options:${ApiConfig.baseUrl}';
-  const lifetime = Duration(days: 7);
-  SharedPreferences? preferences;
-  try {
-    preferences = await SharedPreferences.getInstance();
-    final raw = preferences.getString(cacheKey);
-    if (jsonDecode(raw ?? 'null') case {
-      'online': final bool online,
-      'savedAt': final int savedAt,
-    }) {
-      final age = DateTime.now().millisecondsSinceEpoch - savedAt;
-      if (age >= 0 && age < lifetime.inMilliseconds) return online;
-    }
-  } catch (_) {
-    // A corrupt or unavailable cache should never prevent checkout.
-  }
-
-  final options = await api.request('payment-options');
-  final online = options['online'];
-  if (online is! bool) throw const FormatException('Invalid payment options');
-  try {
-    await preferences?.setString(
-      cacheKey,
-      jsonEncode({
-        'online': online,
-        'savedAt': DateTime.now().millisecondsSinceEpoch,
-      }),
-    );
-  } catch (_) {
-    // Use the server response even if storage is unavailable.
-  }
-  return online;
+  return ref.watch(bookingRepositoryProvider).onlinePaymentAvailable();
 }, retry: (count, error) => null);
 
 Future<bool> payOnline(
   BuildContext context,
-  ProfileApi api,
+  BookingRepository repository,
   String bookingId,
 ) async {
   final language = Localizations.localeOf(context).languageCode;
   while (context.mounted) {
     Map<String, dynamic> session;
     try {
-      session = await api.request(
-        'bookings/$bookingId/checkout',
-        method: 'POST',
-        body: {'language': language},
-      );
+      session = await repository.checkout(bookingId, language);
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -133,11 +94,7 @@ Future<bool> payOnline(
       isDismissible: false,
       enableDrag: false,
       builder: (_) => PaymentCheckSheet(
-        check: () => api.request(
-          'payments/$reference/check',
-          method: 'POST',
-          body: {if (closed) 'closed': true},
-        ),
+        check: () => repository.checkPayment('$reference', closed: closed),
       ),
     );
     if (result != 'retry') return result == 'confirmed';

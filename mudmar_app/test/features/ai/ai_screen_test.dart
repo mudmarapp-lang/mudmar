@@ -1,3 +1,4 @@
+import 'package:mudmar_app/features/memberships/slot_checkout_screen.dart';
 import 'package:mudmar_app/l10n/localization.dart';
 import 'package:mudmar_app/app/app.dart';
 import 'package:mudmar_app/features/compare/compare_controller.dart';
@@ -176,6 +177,7 @@ void main() {
     PlaceSearchService? places,
     AiTestLocation? location,
     PagedCatalog? catalogOverride,
+    http.Client? client,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -189,6 +191,9 @@ void main() {
       ProviderScope(
         overrides: [
           authProvider.overrideWith(SignedIn.new),
+          authClientProvider.overrideWithValue(
+            client ?? MockClient((request) async => http.Response('{}', 200)),
+          ),
           aiAssistantProvider.overrideWith((ref) => ai = FakeAssistant(ref)),
           venueRepositoryProvider.overrideWithValue(catalog),
           locationProvider.overrideWith(() => location ?? AiTestLocation()),
@@ -251,6 +256,184 @@ void main() {
     await tester.tap(action);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'saved conversation can resume without stale cards or another prompt',
+    (tester) async {
+      Map<String, dynamic>? stored;
+      String? thread;
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        Object result = {};
+        if (path.endsWith('/ai/chats')) {
+          result = {
+            'total': 1,
+            'last_page': 1,
+            'data': [
+              {
+                'thread': thread,
+                'title': 'محفوظ',
+                'updated_at': '2026-12-18T16:00:00Z',
+              },
+            ],
+          };
+        } else if (path.contains('/ai/chats/')) {
+          if (request.method == 'PUT') {
+            stored = jsonDecode(utf8.decode(request.bodyBytes));
+            thread = request.url.pathSegments.last;
+          } else {
+            result = stored!;
+          }
+        }
+        return http.Response.bytes(utf8.encode(jsonEncode(result)), 200);
+      });
+      addTearDown(client.close);
+      final state = await mount(tester, client: client);
+      await tester.enterText(find.byType(TextField), 'نادي خاص');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      expect(stored!['history'], hasLength(2));
+      await tester.tap(find.byTooltip('محادثة جديدة'));
+      await tester.pumpAndSettle();
+      expect(find.text('نادي خاص'), findsNothing);
+      await tester.tap(find.byTooltip('المحادثات والإعدادات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('المحادثات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('محفوظ'));
+      await tester.pumpAndSettle();
+      expect(find.text('نادي خاص'), findsOneWidget);
+      expect(find.text('تحديث النتائج'), findsOneWidget);
+      expect(state.ai.sent, hasLength(1));
+      expect(state.catalog.calls, hasLength(1));
+    },
+  );
+
+  test('streamed previews stay separate from the validated action', () async {
+    final previews = <String>[];
+    final client = MockClient((request) async {
+      expect(request.headers['Accept'], 'application/x-ndjson');
+      expect(request.headers['Authorization'], 'Bearer token');
+      final events = [
+        {'preview': 'أبحث'},
+        {'preview': 'أبحث الآن'},
+        {
+          'result': {
+            'action': 'reminder',
+            'reply': 'اختر الحجز',
+            'preferences': {'sort': 'best'},
+            'reminder_minutes': 30,
+          },
+        },
+      ];
+      return http.Response.bytes(
+        utf8.encode(events.map(jsonEncode).join('\n')),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final container = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith(SignedIn.new),
+        authClientProvider.overrideWithValue(client),
+      ],
+    );
+    addTearDown(container.dispose);
+    final result = await container
+        .read(aiAssistantProvider)
+        .send('ذكّرني', {}, context: AiRequestContext(onPreview: previews.add));
+    expect(previews, ['أبحث', 'أبحث الآن']);
+    expect(result.nextAction, AiAction.reminder);
+    expect(result.reminderMinutes, 30);
+  });
+
+  testWidgets(
+    'court chip opens review for the exact quoted resource without placing a booking',
+    (tester) async {
+      final day = riyadhToday();
+      final requests = <String>[];
+      final client = MockClient((request) async {
+        requests.add(request.url.path);
+        if (!request.url.path.endsWith('/ai/search')) {
+          return http.Response('{}', 200);
+        }
+        expect(request.bodyFields['slot_budget'], '150');
+        expect(request.bodyFields.containsKey('max_price'), isFalse);
+        expect(request.bodyFields['duration_minutes'], '90');
+        expect(request.bodyFields['slot_time'], '21:00');
+        return http.Response(
+          jsonEncode({
+            'current_page': 1,
+            'last_page': 1,
+            'total': 1,
+            'data': [
+              {
+                'name': 'My Court',
+                'id': 72,
+                'booking_type': 'both',
+                'slot_preview': [
+                  {
+                    'resource_id': 42,
+                    'resource_name': 'Indoor 1',
+                    'price_riyal': 120,
+                    'starts_at': '${day}T18:00:00Z',
+                    'ends_at': '${day}T19:30:00Z',
+                  },
+                ],
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      final catalog = HttpBudgetCatalog(
+        ApiVenueRepository(
+          client: client,
+          baseUrl: 'https://example.test/api/v1',
+        ),
+      );
+      final state = await mount(
+        tester,
+        navigation: true,
+        client: client,
+        catalogOverride: catalog,
+      );
+      state.ai.response = AiReply('أبحث لك', true, {
+        'booking_type': 'slots',
+        'slot_budget': 150,
+        'duration_minutes': 90,
+        'date': day,
+        'time': '21:00',
+        'sort': 'best',
+      });
+      await tester.enterText(find.byType(TextField), 'ملعب اليوم');
+      await tester.tap(find.byTooltip('إرسال الرسالة'));
+      await tester.pumpAndSettle();
+      final chip = find.byWidgetPredicate(
+        (widget) =>
+            widget is ActionChip &&
+            widget.label is Text &&
+            ((widget.label as Text).data ?? '').startsWith('٢١:٠٠'),
+      );
+      await tester.scrollUntilVisible(
+        chip,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      final review = tester
+          .widget<SlotCheckoutScreen>(find.byType(SlotCheckoutScreen))
+          .selection;
+      expect(review.resource.id, '42');
+      expect(review.slot.price, 120);
+      expect(review.slot.end.difference(review.slot.start).inMinutes, 90);
+      expect(requests.any((p) => p.endsWith('/bookings')), isFalse);
+    },
+  );
 
   testWidgets('starter fits RTL and keeps composer visible with keyboard', (
     tester,
@@ -558,9 +741,15 @@ void main() {
     container.read(routerProvider).pop();
     await tester.pumpAndSettle();
     expect(find.byType(AiScreen), findsOneWidget);
-    expect(find.text('خلّنا نلقى مكانك المناسب'), findsOneWidget);
-    expect(find.byType(InputChip), findsNothing);
-    expect(find.byKey(const ValueKey('ai-venue-venue-0')), findsNothing);
+    expect(find.text('خلّنا نلقى مكانك المناسب'), findsNothing);
+    expect(find.byKey(const ValueKey('ai-inline-comparison')), findsOneWidget);
+    await tester.drag(
+      find.byKey(const ValueKey('ai-conversation')),
+      const Offset(0, 1000),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(InputChip), findsWidgets);
+    expect(find.byKey(const ValueKey('ai-venue-venue-0')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('loading bubble follows request then catalog stage', (
@@ -932,6 +1121,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(state.ai.contexts.last.places[2].id, 'venue-2');
       expect(state.ai.contexts.last.total, 10);
+      final comparison = find.byKey(const ValueKey('ai-inline-comparison'));
+      await tester.scrollUntilVisible(
+        comparison,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.descendant(
+          of: comparison,
+          matching: find.text(DemoVenueRepository.venues[2].name),
+        ),
+        findsOneWidget,
+      );
+      final full = find.text('قارن اختياراتي (2/2)');
+      await tester.ensureVisible(full);
+      await tester.pumpAndSettle();
+      await tester.tap(full);
+      await tester.pumpAndSettle();
       expect(find.byType(ComparisonResults), findsOneWidget);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(CompareScreen)),
@@ -1059,7 +1266,9 @@ void main() {
     (tester) async {
       final requests = <Uri>[];
       final client = MockClient((request) async {
-        requests.add(request.url);
+        expect(request.method, 'POST');
+        expect(request.url.path, endsWith('/ai/search'));
+        requests.add(request.url.replace(queryParameters: request.bodyFields));
         return http.Response(
           jsonEncode({
             'data': [],

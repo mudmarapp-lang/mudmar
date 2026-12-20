@@ -1,3 +1,4 @@
+import 'package:mudmar_app/features/auth/push_notifications.dart';
 import 'package:mudmar_app/l10n/localization.dart';
 import 'package:mudmar_app/features/favorites/favorite_controller.dart';
 import 'support/auth_fixture.dart';
@@ -45,6 +46,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
       overrides: [
+        bookingTapsProvider.overrideWith((_) => const Stream<String>.empty()),
+        pushNotificationsProvider.overrideWith((_) async {}),
         initialLocaleProvider.overrideWithValue(locale),
         authProvider.overrideWith(SignedInAuthController.new),
         authClientProvider.overrideWithValue(favoriteTestClient()),

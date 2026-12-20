@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/network/api_config.dart';
 import '../../l10n/localization.dart';
 import '../auth/auth_controller.dart';
-import '../profile/profile_controller.dart';
+import 'booking_controller.dart';
 
 final walletAvailabilityProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, id) async {
@@ -19,7 +19,7 @@ final walletAvailabilityProvider = FutureProvider.autoDispose
         if (available != true) return {'eligible': false, 'apple': false};
       }
       if (!ref.mounted) return {};
-      return ref.read(profileApiProvider).request('bookings/$id/wallet');
+      return ref.read(bookingRepositoryProvider).wallet(id);
     }, retry: (_, _) => null);
 
 class WalletAction extends ConsumerStatefulWidget {
@@ -39,12 +39,8 @@ class _WalletActionState extends ConsumerState<WalletAction> {
     setState(() => busy = true);
     try {
       final result = await ref
-          .read(profileApiProvider)
-          .request(
-            'bookings/${widget.bookingId}/wallet',
-            method: 'POST',
-            body: {'provider': apple ? 'apple' : 'google'},
-          );
+          .read(bookingRepositoryProvider)
+          .addToWallet(widget.bookingId, apple ? 'apple' : 'google');
       if (!mounted) return;
       final uri = Uri.parse(result['url'] as String);
       final valid =

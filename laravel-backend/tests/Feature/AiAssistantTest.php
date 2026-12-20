@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\JsonSchemaTypeFactory;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -29,6 +30,14 @@ class AiAssistantTest extends TestCase
             'duration_days' => 30, 'section' => '', 'sort' => 'rating', 'radius_km' => 5, 'use_location' => false,
             'booking_type' => 'packages', 'date' => '', 'time' => '',
         ], $overrides);
+    }
+
+    public function test_original_json_clients_receive_only_supported_actions_and_sort_values(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        DiscoveryAssistant::fake([$this->agentOutput(['sort' => 'best']), $this->agentOutput(['action' => 'my_bookings'])])->preventStrayPrompts();
+        $this->postJson('/api/v1/ai/assistant', ['message' => 'gym'])->assertOk()->assertJsonPath('preferences.sort', 'rating')->assertJsonMissingPath('preferences.slot_budget');
+        $this->postJson('/api/v1/ai/assistant', ['message' => 'my bookings'])->assertOk()->assertJsonPath('action', 'show_results')->assertJsonPath('search_ready', false);
     }
 
     public function test_requires_an_active_authenticated_user(): void
@@ -105,5 +114,26 @@ class AiAssistantTest extends TestCase
         }
         $this->assertTrue(Validator::make(['radius_km' => 5], $rules)->passes());
         $this->assertTrue(Validator::make(['radius_km' => 15], $rules)->passes());
+    }
+
+    public function test_stream_sends_only_reply_previews_then_a_validated_slot_search(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $this->putJson('/api/v1/ai/memory', ['preferences' => 'indoor padel'])->assertOk();
+        $output = json_encode($this->agentOutput(['reply' => 'أبحث لك', 'slot_budget' => 150, 'duration_minutes' => 90, 'booking_type' => 'slots', 'sort' => 'best']), JSON_UNESCAPED_UNICODE);
+        $events = '';
+        foreach ([mb_substr($output, 0, 14), mb_substr($output, 14)] as $delta) {
+            $events .= 'data: '.json_encode(['choices' => [['delta' => ['content' => $delta]]]])."\n\n";
+        }
+        Http::preventStrayRequests();
+        Http::fake(['*/chat/completions' => Http::response($events."data: [DONE]\n\n")]);
+        $content = $this->postJson('/api/v1/ai/assistant', ['message' => 'padel'], ['Accept' => 'application/x-ndjson'])->assertOk()->streamedContent();
+        $lines = array_map(fn ($line) => json_decode($line, true), explode("\n", trim($content)));
+        $this->assertSame(['preview' => 'أبحث'], $lines[0]);
+        $this->assertSame(['preview' => 'أبحث لك'], $lines[1]);
+        $this->assertSame('search_places', $lines[2]['result']['action']);
+        $this->assertSame(150, $lines[2]['result']['preferences']['slot_budget']);
+        $this->assertSame(90, $lines[2]['result']['preferences']['duration_minutes']);
+        Http::assertSent(fn ($request) => $request['stream'] && str_contains($request['messages'][1]['content'], 'indoor padel'));
     }
 }

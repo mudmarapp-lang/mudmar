@@ -87,7 +87,7 @@ class PlaceDiscoveryTest extends TestCase
         $this->assertSame('لياقة، أجهزة وحصص جماعية', $gym->description);
         $gym->update(['description' => 'وصف خاص من الإدارة']);
         $this->seed(CategoryDescriptionsSeeder::class);
-        $this->getJson('/api/v1/categories')->assertOk()->assertJsonPath('data.0.description', 'وصف خاص من الإدارة');
+        $this->getJson('/api/v1/categories', ['Accept-Language' => 'ar'])->assertOk()->assertJsonPath('data.0.description', 'وصف خاص من الإدارة');
         $this->assertDatabaseCount('categories', 8);
     }
 

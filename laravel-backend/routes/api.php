@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AiAssistantController;
 use App\Http\Controllers\Api\AppleWalletController;
+use App\Http\Controllers\Api\AssistantWorkspaceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\FavoriteController;
@@ -32,6 +33,18 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('resources/{resource}/availability', [PlaceController::class, 'availability']);
     Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
         Route::post('ai/assistant', AiAssistantController::class)->middleware('throttle:ai');
+        Route::post('ai/search', [PlaceController::class, 'assistant'])->middleware('throttle:30,1,assistant-search');
+        Route::prefix('ai')->controller(AssistantWorkspaceController::class)->group(function () {
+            Route::get('chats', 'chats');
+            Route::get('chats/{thread}', 'chat')->whereUuid('thread');
+            Route::put('chats/{thread}', 'save')->whereUuid('thread');
+            Route::delete('chats/{thread}', 'forget')->whereUuid('thread');
+            Route::get('memory', 'memory');
+            Route::put('memory', 'remember');
+            Route::get('alerts', 'alerts');
+            Route::post('alerts', 'subscribe')->middleware('throttle:10,1,assistant-alert');
+            Route::delete('alerts/{id}', 'unsubscribe')->whereNumber('id');
+        });
         Route::put('me/fcm-token', [AuthController::class, 'updateFcmToken']);
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('profile', [ProfileController::class, 'show']);

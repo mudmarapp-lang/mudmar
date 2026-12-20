@@ -1,24 +1,20 @@
+import '../discovery/domain/venue.dart' show formatNumber;
+import 'membership.dart';
 import '../../l10n/localization.dart';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/app_theme.dart';
-import '../discovery/domain/place_details.dart';
-import '../discovery/domain/venue.dart';
 import '../discovery/presentation/widgets/place_widgets.dart';
 import '../profile/profile_controller.dart';
-import 'membership.dart';
+import 'booking_controller.dart';
+import 'checkout_controller.dart';
+import 'checkout_selection.dart';
+
 import 'online_payment.dart';
-import 'membership_screens.dart';
 import 'membership_widgets.dart';
 
-class SlotCheckout {
-  const SlotCheckout(this.place, this.resource, this.slot);
-  final Venue place;
-  final PlaceResource resource;
-  final PlaceSlot slot;
-}
+export 'checkout_selection.dart' show SlotCheckout;
 
 class SlotCheckoutScreen extends ConsumerStatefulWidget {
   const SlotCheckoutScreen({super.key, required this.selection});
@@ -29,64 +25,42 @@ class SlotCheckoutScreen extends ConsumerStatefulWidget {
 
 class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
   final notes = TextEditingController();
-  late final keyValue = List.generate(
-    24,
-    (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
-  ).join();
-  Map<String, dynamic>? body;
+  final checkoutId = Object();
   bool cardSelected = true;
-  bool busy = false;
-  String? error;
   @override
   void dispose() {
     notes.dispose();
     super.dispose();
   }
 
-  Future<void> submit(bool online) async {
-    if (busy) return;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    final selection = widget.selection;
-    body ??= {
-      'type': 'slot',
-      if (online) 'confirmation_method': 'online',
-      'resource_id': int.parse(selection.resource.id),
-      'starts_at': selection.slot.start.toUtc().toIso8601String(),
-      'duration_minutes': selection.slot.end
-          .difference(selection.slot.start)
-          .inMinutes,
-      'idempotency_key': keyValue,
-      'notes': notes.text.trim(),
-      'expected_price_riyal': selection.slot.price,
-    };
-    try {
-      final booking = await ref
-          .read(profileApiProvider)
-          .request('bookings', method: 'POST', body: body);
-      if (!mounted) return;
-      final bookingId = '${booking['id']}';
-      if (online) {
-        await payOnline(context, ref.read(profileApiProvider), bookingId);
-        if (!mounted) return;
-      }
-      ref.invalidate(profileProvider);
-      ref.invalidate(membershipProvider(bookingId));
-      context.replace('/memberships/$bookingId');
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          busy = false;
-          error = '$e';
-        });
-      }
-    }
-  }
+  Future<void> submit(bool online) => ref
+      .read(checkoutProvider(checkoutId).notifier)
+      .submitSlot(
+        widget.selection,
+        online,
+        notes.text,
+        onCreated: (booking) async {
+          if (!mounted) return;
+          final bookingId = booking.id;
+          if (online) {
+            await payOnline(
+              context,
+              ref.read(bookingRepositoryProvider),
+              bookingId,
+            );
+            if (!mounted) return;
+          }
+          ref.invalidate(profileProvider);
+          ref.invalidate(membershipProvider(bookingId));
+          context.replace('/memberships/$bookingId');
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
+    final state = ref.watch(checkoutProvider(checkoutId));
+    final busy = state.busy, error = state.error;
+    final body = state.submittedBody;
     final selection = widget.selection;
     final slot = selection.slot;
     final payment =
@@ -97,7 +71,7 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
     final cardAvailable = payment?.value == true;
     final online = body == null
         ? cardAvailable && cardSelected
-        : body!['confirmation_method'] == 'online';
+        : body['confirmation_method'] == 'online';
     final loading = payment?.isLoading == true && body == null;
     final duration = slot.end.difference(slot.start).inMinutes;
     final price = context.l10n.sar2(
@@ -199,7 +173,7 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
           Semantics(
             liveRegion: true,
             child: Text(
-              error!,
+              error,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),

@@ -1,3 +1,8 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../../core/network/api_config.dart';
+import '../../l10n/localization.dart';
+import '../auth/auth_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 import '../profile/profile_controller.dart';
@@ -63,27 +68,69 @@ class AiAssistant {
     Map<String, dynamic> preferences, {
     AiRequestContext context = const AiRequestContext(),
   }) async {
-    final data = await ref
-        .read(profileApiProvider)
-        .request(
-          'ai/assistant',
-          method: 'POST',
-          body: {
-            'message': message,
-            'preferences': preferences,
-            ...context.toJson(),
-          },
-        );
+    final body = {
+      'message': message,
+      'preferences': preferences,
+      ...context.toJson(),
+    };
+    final data = context.onPreview == null
+        ? await ref
+              .read(profileApiProvider)
+              .request('ai/assistant', method: 'POST', body: body)
+        : await _stream(body, context.onPreview!);
     return AiReply(
       data['reply'] as String,
       data['search_ready'] == true,
       Map<String, dynamic>.from(data['preferences'] as Map),
+      reminderMinutes: data['reminder_minutes'] as int? ?? 60,
       action: AiAction.parse(data['action'] as String),
       questionField: data['question_field'] as String? ?? '',
       intent: data['intent'] as String? ?? 'discover',
       locationMode: data['location_mode'] as String? ?? 'keep',
       placeIds: (data['selected_place_ids'] as List? ?? []).cast<String>(),
     );
+  }
+
+  Future<Map<String, dynamic>> _stream(
+    Map<String, dynamic> body,
+    ValueChanged<String> preview,
+  ) async {
+    final session = await ref.read(authProvider.future);
+    if (session == null) throw StateError('Signed out');
+    final request =
+        http.Request('POST', Uri.parse('${ApiConfig.baseUrl}/ai/assistant'))
+          ..headers.addAll({
+            'Authorization': 'Bearer ${session.token}',
+            'Accept': 'application/x-ndjson',
+            'Content-Type': 'application/json',
+            'Accept-Language': ref.read(localeProvider).languageCode,
+          })
+          ..body = jsonEncode(body);
+    final response = await ref
+        .read(authClientProvider)
+        .send(request)
+        .timeout(const Duration(seconds: 45));
+    bool current() =>
+        ref.mounted && ref.read(authProvider).value?.token == session.token;
+    if (response.statusCode != 200) {
+      await response.stream.drain<void>();
+      if (response.statusCode == 401 && current()) {
+        await ref.read(authProvider.notifier).clearSession();
+      }
+      throw StateError('Assistant unavailable');
+    }
+    await for (final line
+        in response.stream
+            .timeout(const Duration(seconds: 45))
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())) {
+      if (!current()) throw StateError('Account changed');
+      final event = jsonDecode(line) as Map<String, dynamic>;
+      if (event['preview'] is String) preview(event['preview']);
+      if (event['result'] is Map) return event['result'];
+      if (event.containsKey('reply')) return event;
+    }
+    throw StateError('Incomplete answer');
   }
 }
 
@@ -92,12 +139,14 @@ class AiReply {
     this.text,
     this.ready,
     this.preferences, {
+    this.reminderMinutes = 60,
     this.action,
     this.questionField = '',
     this.intent = 'discover',
     this.locationMode = 'keep',
     this.placeIds = const [],
   });
+  final int reminderMinutes;
   final AiAction? action;
   final String questionField, intent, locationMode;
   final List<String> placeIds;
@@ -112,11 +161,20 @@ class AiReply {
     if (origin == null) {
       throw StateError('An AI search requires a selected location');
     }
+    final sort = preferences['sort'] as String? ?? 'best';
+    final court = preferences['booking_type'] == 'slots';
     return VenueQuery(
+      assistantSort: sort,
+      slotDate: court ? preferences['date'] as String? ?? riyadhToday() : null,
+      slotTime: court ? preferences['time'] as String? : null,
+      slotBudget: court ? preferences['slot_budget'] as int? : null,
+      minutes: court ? preferences['duration_minutes'] as int? ?? 60 : null,
       text: preferences['search'] as String? ?? '',
       category: preferences['category'] as String?,
       bookingType: preferences['booking_type'] as String?,
-      sort: VenueSort.values.byName(preferences['sort'] as String? ?? 'rating'),
+      sort:
+          VenueSort.values.where((s) => s.name == sort).firstOrNull ??
+          VenueSort.rating,
       origin: origin,
       nearby: true,
       radius: aiSearchRadius(preferences),
@@ -125,9 +183,15 @@ class AiReply {
             .cast<String>()
             .toSet(),
         section: preferences['section'] as String?,
-        maxPrice: preferences['max_price'] as int?,
-        durationDays: preferences['duration_days'] as int?,
+        maxPrice: court ? null : preferences['max_price'] as int?,
+        durationDays: court ? null : preferences['duration_days'] as int?,
       ),
     );
   }
 }
+
+String riyadhToday() => DateTime.now()
+    .toUtc()
+    .add(const Duration(hours: 3))
+    .toIso8601String()
+    .substring(0, 10);

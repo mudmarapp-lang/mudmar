@@ -27,6 +27,17 @@ class AiConversationProtocolTest extends TestCase
         $this->assertSame('ask_question', $output['action']);
     }
 
+    public function test_free_form_clarification_does_not_trigger_a_search_or_selection(): void
+    {
+        $output = AiConversationProtocol::normalizeAction($this->actionData([
+            'action' => 'ask_question', 'reply' => 'Which two gyms?', 'selected_place_ids' => ['a'],
+        ]));
+        $this->assertSame('show_results', $output['action']);
+        $this->assertSame('Which two gyms?', $output['reply']);
+        $this->assertSame([], $output['selected_place_ids']);
+        $this->assertSame('', $output['question_field']);
+    }
+
     public function test_history_and_place_snapshots_are_bounded_and_unknown_ids_are_rejected(): void
     {
         $history = array_fill(0, 13, ['role' => 'user', 'content' => 'hello']);

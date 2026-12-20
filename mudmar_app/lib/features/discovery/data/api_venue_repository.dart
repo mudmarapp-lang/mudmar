@@ -57,17 +57,20 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
 
   Future<dynamic> _get(String path, [Map<String, String>? parameters]) async {
     final token = await getToken?.call();
-    final uri = base.resolve(path).replace(queryParameters: parameters);
-    final response = await client
-        .get(
-          uri,
-          headers: {
-            'Accept': 'application/json',
-            'Accept-Language': l10n.localeName,
-            if (token != null) 'Authorization': 'Bearer $token',
-          },
-        )
-        .timeout(const Duration(seconds: 15));
+    final search = path == 'ai/search';
+    final uri = base
+        .resolve(path)
+        .replace(queryParameters: search ? null : parameters);
+    final headers = {
+      'Accept': 'application/json',
+      'Accept-Language': l10n.localeName,
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+    final response =
+        await (search
+                ? client.post(uri, headers: headers, body: parameters)
+                : client.get(uri, headers: headers))
+            .timeout(const Duration(seconds: 15));
     onResponse?.call(uri.path, response.statusCode);
     if (response.statusCode != 200) {
       throw CatalogException('Catalog HTTP ${response.statusCode}');
@@ -227,7 +230,23 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
       if (matches.isEmpty) return const VenuePage(items: [], total: 0);
       parameters['category_id'] = matches.first.id;
     }
-    final payload = await _get('places', parameters) as Map<String, dynamic>;
+    if (query.assistantSort != null) {
+      parameters['sort'] = query.assistantSort!;
+      if (query.slotDate != null) parameters['slot_date'] = query.slotDate!;
+      if (query.slotTime != null) parameters['slot_time'] = query.slotTime!;
+      if (query.slotBudget != null) {
+        parameters['slot_budget'] = '${query.slotBudget}';
+      }
+      if (query.minutes != null) {
+        parameters['duration_minutes'] = '${query.minutes}';
+      }
+    }
+    final payload =
+        await _get(
+              query.assistantSort == null ? 'places' : 'ai/search',
+              parameters,
+            )
+            as Map<String, dynamic>;
     final current = payload['current_page'] as int? ?? page;
     if (current != page) {
       throw const CatalogException('Unexpected page returned');
@@ -237,6 +256,10 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
     final items = rows.map(_mapVenue).toList();
     return VenuePage(
       items: items,
+      alternatives: payload['alternatives'] is Map
+          ? Map<String, dynamic>.from(payload['alternatives'])
+          : const {},
+      watch: payload['watch'] as String?,
       total: payload['total'] as int? ?? items.length,
       nextPage: current < (payload['last_page'] as int? ?? current)
           ? current + 1
@@ -264,6 +287,18 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
             (a, b) =>
                 (a['price_riyal'] as int).compareTo(b['price_riyal'] as int),
           );
+    final quotes = (row['slot_preview'] as List? ?? []).map((item) {
+      final start = DateTime.parse(item['starts_at']),
+          end = DateTime.parse(item['ends_at']);
+      return (
+        resource: PlaceResource(
+          '${item['resource_id']}',
+          item['resource_name'],
+          [end.difference(start).inMinutes],
+        ),
+        slot: PlaceSlot(start, end, item['price_riyal'], true),
+      );
+    }).toList();
     final package = packages.firstOrNull;
     final days = package?['validity_days'];
     final periodAccess = package?['benefit_type'] == 'period_access';
@@ -306,7 +341,8 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
       city: row['city'] as String? ?? '',
       category:
           (row['category'] as Map<String, dynamic>?)?['name'] as String? ?? '',
-      price: package?['price_riyal'] as int?,
+      quotes: quotes,
+      price: quotes.firstOrNull?.slot.price ?? package?['price_riyal'] as int?,
       priceUnit: priceUnit,
       priceDurationDays: periodAccess ? days as int? : null,
       rating: (row['aggregate_rating'] as num?)?.toDouble(),
