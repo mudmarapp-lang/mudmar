@@ -563,12 +563,7 @@ class _PlaceBranchesScreenState extends ConsumerState<PlaceBranchesScreen> {
                       ),
                       if (branch.distance != null)
                         DetailText(
-                          context.l10n.km2(
-                            (formatNumber(
-                              branch.distance!,
-                              context.l10n.localeName,
-                            )).toString(),
-                          ),
+                          formatDistance(branch.distance!, context.l10n),
                           size: 12,
                           bold: true,
                           color: AppColors.brand,

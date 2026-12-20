@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\PackageResource\Pages\ManagePackage;
+use App\Jobs\SendBookingPush;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Organization;
@@ -13,6 +14,7 @@ use App\Models\Resource;
 use App\Models\User;
 use App\Services\AvailabilityService;
 use App\Services\BookingService;
+use App\Services\FirebasePush;
 use Carbon\CarbonImmutable;
 use Database\Seeders\FigmaDemoSeeder;
 use Filament\Facades\Filament;
@@ -20,6 +22,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
@@ -52,7 +55,7 @@ class BackendTest extends TestCase
         return CarbonImmutable::now('Asia/Riyadh')->addDay()->setTime(18, 0)->toIso8601String();
     }
 
-    private function onlineCheckout(string $type): array
+    private function onlineCheckout(string $type, string $method = 'online'): array
     {
         config(['app.url' => 'https://api.example.test', 'payments.default' => 'geidea', 'payments.gateways.geidea.mode' => 'sandbox', 'payments.gateways.geidea.sandbox' => ['key' => 'merchant', 'password' => 'secret']]);
         Http::preventStrayRequests();
@@ -60,7 +63,7 @@ class BackendTest extends TestCase
         [, $resource,$package] = $this->catalog();
         Sanctum::actingAs(User::factory()->create());
         $payload = $type === 'slot' ? ['resource_id' => $resource->id, 'starts_at' => $this->start(), 'duration_minutes' => 60] : ['package_id' => $package->id];
-        $id = $this->postJson('/api/v1/bookings', [...$payload, 'type' => $type, 'confirmation_method' => 'online', 'idempotency_key' => 'online-checkout'])->assertCreated()->json('id');
+        $id = $this->postJson('/api/v1/bookings', [...$payload, 'type' => $type, 'confirmation_method' => $method, 'idempotency_key' => 'online-checkout'])->assertCreated()->json('id');
         $session = $this->postJson("/api/v1/bookings/$id/checkout")->assertOk()->json();
         $this->postJson("/api/v1/bookings/$id/checkout")->assertJsonPath('checkout_url', $session['checkout_url']);
         Http::assertSentCount(1);
@@ -68,8 +71,57 @@ class BackendTest extends TestCase
         return [$id, $session['reference']];
     }
 
+    public function test_pending_package_can_switch_from_whatsapp_to_online(): void
+    {
+        [$id] = $this->onlineCheckout('package', 'whatsapp');
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'confirmation_method' => 'online', 'status' => 'pending']);
+    }
+
+    public function test_pending_slot_can_switch_from_arrival_to_online(): void
+    {
+        [$id] = $this->onlineCheckout('slot', 'pay_on_arrival');
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'confirmation_method' => 'online', 'status' => 'pending']);
+    }
+
+    public static function fallbackCases(): array
+    {
+        return [
+            ['package', 'whatsapp', true], ['slot', 'pay_on_arrival', true],
+            ['package', 'online', false], ['slot', 'online', false],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('fallbackCases')]
+    public function test_venue_can_confirm_after_unpaid_checkout(string $type, string $method, bool $closed): void
+    {
+        [$id, $reference] = $this->onlineCheckout($type, $method);
+        $booking = Booking::findOrFail($id);
+        $owner = User::factory()->create();
+        OrganizationUser::create(['organization_id' => $booking->place->organization_id, 'user_id' => $owner->id, 'role' => 'owner', 'access_scope' => 'all']);
+        $order = ['merchantReferenceId' => $reference, 'orderId' => (string) Str::uuid(), 'amount' => $booking->total_riyal, 'currency' => 'SAR', 'status' => 'Failed'];
+        Http::fake(['*/direct/order*' => Http::response(['orders' => $closed ? [] : [$order]])]);
+        $this->postJson("/api/v1/payments/$reference/check", ['closed' => $closed])->assertOk()->assertJsonPath('status', 'failed');
+        $this->assertSame($method === 'whatsapp' ? 'whatsapp' : 'pay_on_arrival', $booking->refresh()->confirmation_method);
+        Sanctum::actingAs($owner);
+        $this->getJson("/api/v1/owner/bookings/$id")->assertOk()->assertJsonPath('can_confirm', true);
+        $this->postJson("/api/v1/owner/bookings/$id/confirm")->assertOk()->assertJsonPath('status', 'confirmed');
+        $this->assertDatabaseCount('customer_packages', $type === 'package' ? 1 : 0);
+    }
+
+    public function test_closing_during_processing_does_not_release_booking(): void
+    {
+        [$id, $reference] = $this->onlineCheckout('package');
+        $order = ['merchantReferenceId' => $reference, 'orderId' => (string) Str::uuid(), 'amount' => 420, 'currency' => 'SAR', 'status' => 'Pending'];
+        Http::fake(['*/direct/order*' => Http::sequence()->push(['orders' => [$order]])->push(['orders' => []])]);
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson("/api/v1/payments/$reference/check", ['closed' => true])->assertJsonPath('status', 'pending');
+        }
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'confirmation_method' => 'online']);
+    }
+
     public function test_signed_callback_activates_package_once_after_server_verification(): void
     {
+        Queue::fake([SendBookingPush::class]);
         [$id,$reference] = $this->onlineCheckout('package');
         $orderId = (string) Str::uuid();
         $order = ['merchantReferenceId' => $reference, 'orderId' => $orderId, 'amount' => 420, 'currency' => 'SAR', 'status' => 'Success', 'detailedStatus' => 'Paid'];
@@ -84,6 +136,15 @@ class BackendTest extends TestCase
         $this->postJson("$path/check")->assertOk()->assertJsonPath('confirmed', true);
         $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'confirmed']);
         $this->assertDatabaseCount('customer_packages', 1);
+        Queue::assertPushed(SendBookingPush::class, 2);
+        $booking = Booking::findOrFail($id);
+        $sender = $this->mock(FirebasePush::class);
+        foreach (['paid' => 'تم الدفع بنجاح', 'confirmed' => 'تم تأكيد الحجز'] as $event => $title) {
+            $jobs = Queue::pushed(SendBookingPush::class, fn ($job) => $job->bookingId === $id && $job->event === $event);
+            $this->assertCount(1, $jobs);
+            $sender->shouldReceive('send')->once()->withArgs(fn ($user, $heading, $body, $bookingId) => $bookingId === $id && $user->id === $booking->user_id && $heading === $title && str_contains($body, 'Court venue'))->andReturn(1);
+            $jobs->first()->handle($sender);
+        }
         $this->assertDatabaseCount('payment_webhook_events', 1);
         $this->assertDatabaseCount('payments', 1);
     }
@@ -124,6 +185,7 @@ class BackendTest extends TestCase
     public function test_late_payment_after_release_is_flagged_for_review_and_cannot_reactivate_slot(): void
     {
         [$id,$reference] = $this->onlineCheckout('slot');
+        Queue::fake([SendBookingPush::class]);
         $this->travel(20)->minutes();
         $this->assertSame(1, app(BookingService::class)->expireHolds());
         Http::fake(['*/direct/order*' => Http::response(['orders' => [[
@@ -132,6 +194,10 @@ class BackendTest extends TestCase
         ]]])]);
         $this->postJson("/api/v1/payments/$reference/check")->assertJsonPath('status', 'review');
         $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'expired']);
+        Queue::assertPushed(SendBookingPush::class, 1);
+        $sender = $this->mock(FirebasePush::class);
+        $sender->shouldReceive('send')->once()->withArgs(fn ($user, $title, $body, $bookingId) => $bookingId === $id && $title === 'الدفعة قيد المراجعة')->andReturn(1);
+        Queue::pushed(SendBookingPush::class)->first()->handle($sender);
         $this->assertDatabaseHas('payments', ['booking_id' => $id, 'status' => 'paid', 'needs_review' => true]);
     }
 
@@ -209,6 +275,31 @@ class BackendTest extends TestCase
         $old->slotBooking->update(['hold_expires_at' => now()->subMinute()]);
         $service->reserveSlot($user, $resource->id, $this->start(), 60, 'new-hold');
         $this->assertSame('expired', $old->fresh()->status);
+    }
+
+    public function test_booking_push_waits_for_commit_and_skips_duplicates_and_stale_confirmation(): void
+    {
+        Queue::fake([SendBookingPush::class]);
+        [,, $package] = $this->catalog();
+        $user = User::factory()->create();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $service = app(BookingService::class);
+        $booking = $service->purchasePackage($user, $package->id, 'booking-push');
+        DB::beginTransaction();
+        $service->confirm($booking, $admin);
+        Queue::assertNotPushed(SendBookingPush::class);
+        DB::rollBack();
+        Queue::assertNotPushed(SendBookingPush::class);
+        $service->confirm($booking, $admin);
+        $service->confirm($booking, $admin);
+        $service->cancel($booking, $user);
+        $service->cancel($booking, $user);
+        Queue::assertPushed(SendBookingPush::class, 2);
+        $sender = $this->mock(FirebasePush::class);
+        $sender->shouldReceive('send')->once()->withArgs(fn ($recipient, $title, $body, $bookingId) => $bookingId === $booking->id && $recipient->is($user) && $title === 'تم إلغاء الحجز')->andReturn(1);
+        foreach (Queue::pushed(SendBookingPush::class) as $job) {
+            $job->handle($sender);
+        }
     }
 
     public function test_package_purchase_snapshots_price_and_activates_once(): void

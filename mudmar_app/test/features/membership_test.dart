@@ -392,6 +392,48 @@ void main() {
     expect(find.text('بانتظار تأكيد المكان'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  for (final type in ['package', 'slot']) {
+    testWidgets('pending $type can choose online checkout', (tester) async {
+      var attempts = 0;
+      await launch(tester, const MembershipScreen(id: '1'), (request) async {
+        if (request.method == 'POST') {
+          expect(request.url.path, endsWith('/bookings/1/checkout'));
+          attempts++;
+          return json({}, 503);
+        }
+        return json({
+          ...booking('pending'),
+          'type': type,
+          'confirmation_method': 'pay_on_arrival',
+          if (type == 'slot')
+            'slot_booking': {
+              'starts_at': '2099-01-02T12:00:00Z',
+              'ends_at': '2099-01-02T13:00:00Z',
+              'hold_expires_at': '2099-01-01T12:00:00Z',
+            },
+        });
+      }, online: true);
+      final action = find.text('ادفع إلكترونيًا لتأكيد الحجز');
+      expect(action, findsOneWidget);
+      await capture(tester, 'pay_$type');
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+      expect(attempts, 0);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(attempts, 1);
+    });
+  }
+
   for (final status in ['pending', 'confirmed', 'cancelled', 'expired']) {
     testWidgets('$status detail renders at normal and narrow phone widths', (
       tester,

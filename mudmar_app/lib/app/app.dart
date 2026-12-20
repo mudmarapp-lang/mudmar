@@ -1,3 +1,4 @@
+import '../features/auth/push_notifications.dart';
 import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import '../features/ai/ai_screen.dart';
@@ -223,6 +224,13 @@ class _MudmarAppState extends ConsumerState<MudmarApp>
   @override
   Widget build(BuildContext context) {
     ref.watch(startupLocationProvider);
+    ref.watch(pushNotificationsProvider);
+    ref.listen(bookingTapsProvider, (_, next) {
+      next.whenData((id) {
+        ref.invalidate(membershipProvider(id));
+        _router.go('/memberships/$id');
+      });
+    });
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.mudmar,
       debugShowCheckedModeBanner: false,

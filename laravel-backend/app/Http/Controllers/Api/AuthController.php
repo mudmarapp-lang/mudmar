@@ -133,6 +133,24 @@ class AuthController extends Controller
         return ['user' => $user, 'token' => $user->createToken('customer', ['customer'])->plainTextToken];
     }
 
+    public function updateFcmToken(Request $request): Response
+    {
+        $session = $request->user()->currentAccessToken();
+        abort_unless($session?->can('customer') && $session->getKey(), 403);
+        $token = $request->validate(['fcm_token' => 'required|string|ascii|max:2048'])['fcm_token'];
+
+        DB::transaction(function () use ($session, $token) {
+            abort_unless($session->newQuery()->lockForUpdate()->find($session->getKey()), 401);
+            DB::table('fcm_tokens')->where('token', $token)->delete();
+            DB::table('fcm_tokens')->updateOrInsert(
+                ['personal_access_token_id' => $session->getKey()],
+                ['token' => $token, 'updated_at' => now()],
+            );
+        });
+
+        return response()->noContent();
+    }
+
     public function logout(Request $request): Response
     {
         $request->user()->currentAccessToken()?->delete();

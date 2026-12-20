@@ -251,16 +251,15 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                   ) /
                   1000
             : null);
+    final fromYou = distance == null
+        ? null
+        : context.l10n.distanceFromYou(formatDistance(distance, context.l10n));
     final location =
         [
           p.district,
           p.city,
         ].where((part) => part.isNotEmpty).join(context.l10n.formattedValue) +
-        (distance == null
-            ? ''
-            : context.l10n.kmFromYou(
-                (formatNumber(distance, context.l10n.localeName)).toString(),
-              ));
+        (fromYou == null ? '' : ' · $fromYou');
     final photos = p.photos.isEmpty ? [PlacePhoto(p.image, '')] : p.photos;
     final mixed = p.bookingType == 'both';
     final timed = mixed ? _showTimes : p.bookingType == 'slots';
@@ -828,14 +827,9 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
                                     size: 18,
                                     bold: true,
                                   ),
-                                  if (distance != null)
+                                  if (fromYou != null)
                                     DetailText(
-                                      context.l10n.kmFromYou2(
-                                        (formatNumber(
-                                          distance,
-                                          context.l10n.localeName,
-                                        )).toString(),
-                                      ),
+                                      fromYou,
                                       size: 12,
                                       color: AppColors.muted,
                                     ),

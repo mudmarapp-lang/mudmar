@@ -563,6 +563,19 @@ class _Details extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = booking;
+    final now = DateTime.now();
+    final hold = DateTime.tryParse("${b.slot['hold_expires_at']}");
+    final canSwitch =
+        b.pending &&
+        !b.online &&
+        !b.expired &&
+        (b.json['total_riyal'] as int? ?? 0) > 0 &&
+        (!b.isSlot ||
+            (hold != null &&
+                hold.isAfter(now) &&
+                b.start?.isAfter(now.add(const Duration(minutes: 15))) ==
+                    true)) &&
+        ref.watch(onlinePaymentProvider).value == true;
     return MembershipPage(
       onRefresh: () async {
         ref.invalidate(membershipProvider(b.id));
@@ -669,7 +682,11 @@ class _Details extends ConsumerWidget {
           meta: '${b.price(context.l10n)} · ${b.method(context.l10n)}',
           photo: b.photo,
         ),
-        if (b.online && b.pending)
+        if (canSwitch) _ResumePayment(b.id, switchMethod: true),
+        if (b.online &&
+            b.pending &&
+            !b.expired &&
+            (b.json['total_riyal'] as int? ?? 0) > 0)
           _ResumePayment(b.id)
         else if (b.online && b.isSlot && b.json['status'] == 'confirmed')
           MembershipNotice(
@@ -996,7 +1013,8 @@ class _BookingQr extends ConsumerWidget {
 }
 
 class _ResumePayment extends ConsumerStatefulWidget {
-  const _ResumePayment(this.id);
+  const _ResumePayment(this.id, {this.switchMethod = false});
+  final bool switchMethod;
   final String id;
   @override
   ConsumerState<_ResumePayment> createState() => _ResumePaymentState();
@@ -1006,11 +1024,37 @@ class _ResumePaymentState extends ConsumerState<_ResumePayment> {
   bool busy = false;
   @override
   Widget build(BuildContext context) => MembershipAction(
-    context.l10n.resumePayment,
+    widget.switchMethod
+        ? context.l10n.payToConfirm
+        : context.l10n.resumePayment,
     onTap: busy
         ? null
         : () async {
             setState(() => busy = true);
+            if (widget.switchMethod) {
+              final proceed = await showDialog<bool>(
+                context: context,
+                builder: (dialog) => AlertDialog(
+                  title: Text(dialog.l10n.payToConfirm),
+                  content: Text(dialog.l10n.switchToOnlineMessage),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: Text(dialog.l10n.cancel),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: Text(dialog.l10n.payOnline),
+                    ),
+                  ],
+                ),
+              );
+              if (!context.mounted) return;
+              if (proceed != true) {
+                setState(() => busy = false);
+                return;
+              }
+            }
             await payOnline(context, ref.read(profileApiProvider), widget.id);
             if (!mounted) return;
             setState(() => busy = false);

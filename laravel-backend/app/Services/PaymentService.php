@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\PaymentGateway;
+use App\Jobs\SendBookingPush;
 use App\Models\Booking;
 use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +36,7 @@ class PaymentService
     {
         return DB::transaction(function () use ($booking, $language) {
             $booking = Booking::lockForUpdate()->findOrFail($booking->id);
-            abort_unless($booking->confirmation_method === 'online' && $booking->total_riyal > 0, 422);
+            abort_unless($booking->total_riyal > 0 && ($booking->confirmation_method === 'online' || $booking->status === 'pending'), 422);
             $active = $booking->payments()->whereIn('status', ['paid', 'pending'])->orderByRaw("CASE WHEN status = 'paid' THEN 0 ELSE 1 END")->orderByDesc('id')->first();
             if ($active) {
                 return $active;
@@ -43,12 +44,18 @@ class PaymentService
             abort_unless($booking->status === 'pending' && $this->enabled(), 422);
             $slot = $booking->slotBooking;
             if ($slot) {
-                abort_if($slot->hold_expires_at->isPast() || $slot->starts_at->lte(now()->addMinutes(self::SESSION_MINUTES)), 422);
+                abort_if($slot->hold_expires_at->lte(now()) || $slot->starts_at->lte(now()->addMinutes(self::SESSION_MINUTES)), 422);
+            }
+            $this->ensureNoLateOrder($booking);
+            $fallback = $booking->confirmation_method === 'whatsapp' ? 'whatsapp' : 'pay_on_arrival';
+            // Exclude manual confirmation while checkout is open. Gateway errors roll this back.
+            if ($booking->confirmation_method !== 'online') {
+                $booking->update(['confirmation_method' => 'online']);
             }
             $provider = config('payments.default');
             $mode = config('payments.gateways')[$provider]['mode'];
             $payment = $booking->payments()->create([
-                'provider' => $provider, 'gateway_mode' => $mode, 'amount_riyal' => $booking->total_riyal,
+                'fallback_method' => $fallback, 'provider' => $provider, 'gateway_mode' => $mode, 'amount_riyal' => $booking->total_riyal,
                 'currency' => $booking->currency, 'idempotency_key' => (string) Str::uuid(), 'status' => 'pending',
                 'checkout_expires_at' => now()->addMinutes(self::SESSION_MINUTES),
             ]);
@@ -56,11 +63,23 @@ class PaymentService
             $payment->update(['checkout_url' => $url]);
             if ($slot) {
                 // Allow the scheduler to reconcile the order after checkout expires.
-                $slot->update(['hold_expires_at' => $payment->checkout_expires_at->copy()->addMinutes(3)->min($slot->starts_at)]);
+                $slot->update(['hold_expires_at' => $payment->checkout_expires_at->copy()->addMinutes(3)->max($slot->hold_expires_at)->min($slot->starts_at)]);
             }
 
             return $payment;
         });
+    }
+
+    // A recently closed hosted page can still produce a delayed order.
+    // Called under the booking lock before collecting payment at the venue or retrying.
+    public function ensureNoLateOrder(Booking $booking): void
+    {
+        $closed = $booking->payments()->whereNotNull('gateway_mode')->where('status', 'failed')
+            ->whereNull('provider_reference')->where('checkout_expires_at', '>=', now()->subMinutes(3));
+        foreach ($closed->lazyById(10) as $payment) {
+            $order = $this->gateway($payment->provider, $payment->gateway_mode)->lookup($payment);
+            abort_if($order && $order['status'] !== 'failed', 409, __('Payment verification is still in progress.'));
+        }
     }
 
     public function callback(Payment $payment, array $payload): void
@@ -75,14 +94,14 @@ class PaymentService
         }
     }
 
-    public function check(Payment $payment, bool $callback = false): Payment
+    public function check(Payment $payment, bool $recheck = false, bool $closed = false): Payment
     {
-        if ($payment->status !== 'pending' && ! ($callback && $payment->status === 'failed')) {
+        if ($payment->status !== 'pending' && ! ($recheck && $payment->status === 'failed')) {
             return $payment;
         }
         $order = $this->gateway($payment->provider, $payment->gateway_mode)->lookup($payment);
 
-        return DB::transaction(function () use ($payment, $order) {
+        return DB::transaction(function () use ($payment, $order, $closed) {
             $booking = Booking::lockForUpdate()->findOrFail($payment->booking_id);
             $payment = Payment::lockForUpdate()->findOrFail($payment->id);
             if (! in_array($payment->status, ['pending', 'failed'], true)) {
@@ -92,22 +111,39 @@ class PaymentService
                 abort(409);
             }
             $status = $order['status'] ?? 'pending';
-            if ($status === 'pending') {
-                if (! $order && $payment->checkout_expires_at->lte(now()->subMinutes(2))) {
-                    $payment->update(['status' => 'failed', 'checkout_url' => null]);
+            // An explicit close can release a session only when the gateway has no order.
+            // Never treat an in-flight order or a lookup error as a declined payment.
+            $abandoned = ! $order && ! $payment->provider_reference
+                && ($closed || $payment->checkout_expires_at->lte(now()->subMinutes(2)));
+            if ($status === 'pending' && ! $abandoned) {
+                if ($order && ($payment->status === 'pending' || ! $payment->provider_reference)) {
+                    $payment->update(['status' => 'pending', 'provider_reference' => $order['order_id']]);
+                    if ($booking->status === 'pending') {
+                        $booking->update(['confirmation_method' => 'online']);
+                    }
                 }
 
                 return $payment;
             }
-            if ($status === 'failed') {
-                $payment->update(['status' => 'failed', 'provider_reference' => $order['order_id'], 'checkout_url' => null]);
+            if ($abandoned || $status === 'failed') {
+                if ($payment->status === 'pending') {
+                    $payment->update(['status' => 'failed', 'provider_reference' => $order['order_id'] ?? null, 'checkout_url' => null]);
+                    if ($booking->status === 'pending' && $booking->confirmation_method === 'online'
+                        && ! $booking->payments()->whereIn('status', ['pending', 'paid'])->exists()) {
+                        $booking->update(['confirmation_method' => $payment->fallback_method ?? 'pay_on_arrival']);
+                    }
+                }
 
                 return $payment;
             }
             $slot = $booking->slotBooking;
-            $review = $booking->status !== 'pending' || ($slot && (! $slot->blocks_availability || $slot->starts_at->isPast()));
+            $review = $booking->status !== 'pending'
+                || $booking->payments()->whereKeyNot($payment->id)->whereIn('status', ['pending', 'paid'])->exists()
+                || ($slot && (! $slot->blocks_availability || $slot->starts_at->isPast()));
             $payment->update(['status' => 'paid', 'provider_reference' => $order['order_id'], 'paid_at' => now(), 'checkout_url' => null, 'needs_review' => $review]);
+            SendBookingPush::schedule($booking, 'paid', $payment->id);
             if (! $review) {
+                $booking->update(['confirmation_method' => 'online']);
                 app(BookingService::class)->confirmPaid($booking);
             }
 

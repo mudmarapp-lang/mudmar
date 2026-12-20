@@ -12,6 +12,8 @@
   "paymentReview": "تم استلام المبلغ. تواصل مع الدعم لمراجعة الحجز.",
   "paymentReceived": "تم الدفع",
   "checkAgain": "تحقق مرة أخرى",
+  "payToConfirm": "ادفع إلكترونيًا لتأكيد الحجز",
+  "switchToOnlineMessage": "يتوقف تأكيد المكان مؤقتًا أثناء الدفع. إذا أغلقت الصفحة دون دفع أو فشلت العملية، يمكن للمكان تأكيد الحجز بعد التحقق من حالة الدفع.",
   "resumePayment": "متابعة الدفع",
   "paymentUnavailable": "تعذّر فتح صفحة الدفع. حاول مرة أخرى.",
   "enableLocationServicesOnYourDeviceThen": "فعّل خدمة الموقع في جهازك ثم أعد المحاولة",
@@ -118,8 +120,8 @@
     }
   },
   "noReviewsYet": "لا توجد تقييمات بعد",
-  "km": " · {arg0} كم",
-  "@km": {
+  "meters": "{arg0} متر",
+  "@meters": {
     "placeholders": {
       "arg0": {
         "type": "String"
@@ -406,8 +408,8 @@
   "searchAnotherNeighbourhoodOrCity": "ابحث في حي أو مدينة أخرى",
   "unableToOpenTheLinkPleaseTry": "تعذر فتح الرابط. حاول مرة أخرى.",
   "venueDetails": "تفاصيل المكان",
-  "kmFromYou": " · {arg0} كم من موقعك",
-  "@kmFromYou": {
+  "distanceAway": "يبعد {arg0}",
+  "@distanceAway": {
     "placeholders": {
       "arg0": {
         "type": "String"
@@ -448,8 +450,8 @@
   "noFacilitiesAddedYet": "لم تُضف مرافق بعد",
   "locationAndBranches": "الموقع والفروع",
   "viewMap": "عرض الخريطة",
-  "kmFromYou2": "{arg0} كم من موقعك",
-  "@kmFromYou2": {
+  "distanceFromYou": "{arg0} من موقعك",
+  "@distanceFromYou": {
     "placeholders": {
       "arg0": {
         "type": "String"

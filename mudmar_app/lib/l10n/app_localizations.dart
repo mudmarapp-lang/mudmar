@@ -170,6 +170,18 @@ abstract class AppLocalizations {
   /// **'تحقق مرة أخرى'**
   String get checkAgain;
 
+  /// No description provided for @payToConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'ادفع إلكترونيًا لتأكيد الحجز'**
+  String get payToConfirm;
+
+  /// No description provided for @switchToOnlineMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتوقف تأكيد المكان مؤقتًا أثناء الدفع. إذا أغلقت الصفحة دون دفع أو فشلت العملية، يمكن للمكان تأكيد الحجز بعد التحقق من حالة الدفع.'**
+  String get switchToOnlineMessage;
+
   /// No description provided for @resumePayment.
   ///
   /// In ar, this message translates to:
@@ -620,11 +632,11 @@ abstract class AppLocalizations {
   /// **'لا توجد تقييمات بعد'**
   String get noReviewsYet;
 
-  /// No description provided for @km.
+  /// No description provided for @meters.
   ///
   /// In ar, this message translates to:
-  /// **' · {arg0} كم'**
-  String km(String arg0);
+  /// **'{arg0} متر'**
+  String meters(String arg0);
 
   /// No description provided for @priceUnavailable.
   ///
@@ -1526,11 +1538,11 @@ abstract class AppLocalizations {
   /// **'تفاصيل المكان'**
   String get venueDetails;
 
-  /// No description provided for @kmFromYou.
+  /// No description provided for @distanceAway.
   ///
   /// In ar, this message translates to:
-  /// **' · {arg0} كم من موقعك'**
-  String kmFromYou(String arg0);
+  /// **'يبعد {arg0}'**
+  String distanceAway(String arg0);
 
   /// No description provided for @removeFromFavourites.
   ///
@@ -1676,11 +1688,11 @@ abstract class AppLocalizations {
   /// **'عرض الخريطة'**
   String get viewMap;
 
-  /// No description provided for @kmFromYou2.
+  /// No description provided for @distanceFromYou.
   ///
   /// In ar, this message translates to:
-  /// **'{arg0} كم من موقعك'**
-  String kmFromYou2(String arg0);
+  /// **'{arg0} من موقعك'**
+  String distanceFromYou(String arg0);
 
   /// No description provided for @directionsToTheVenue.
   ///

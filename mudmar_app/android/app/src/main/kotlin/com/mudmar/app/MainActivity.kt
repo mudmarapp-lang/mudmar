@@ -1,8 +1,15 @@
 package com.mudmar.app
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
 import android.content.pm.PackageManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.AutocompleteSessionToken
@@ -15,8 +22,63 @@ class MainActivity : FlutterActivity() {
     private var placesLanguage: String? = null
     private var placesSession: AutocompleteSessionToken? = null
 
+    private var bookingSink: EventChannel.EventSink? = null
+    private var pendingBooking: String? = null
+
+    // Firebase and locally displayed alerts both deliver booking_id in the launch intent.
+    private fun acceptTap(source: Intent) {
+        if (source.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val id = source.getStringExtra("booking_id") ?: return
+        source.removeExtra("booking_id")
+        val sink = bookingSink
+        if (sink == null) pendingBooking = id else sink.success(id)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        acceptTap(intent)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        acceptTap(intent)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.mudmar.app/booking_taps")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    bookingSink = events
+                    pendingBooking?.let { events.success(it) }
+                    pendingBooking = null
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    bookingSink = null
+                }
+            })
+        val manager = getSystemService(NotificationManager::class.java)
+        val channel = "mudmar_updates"
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(NotificationChannel(channel, "مضمار", NotificationManager.IMPORTANCE_HIGH))
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.mudmar.app/notifications")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "show") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                    val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    val notificationId = android.os.SystemClock.uptimeMillis().toInt()
+                    open.putExtra("booking_id", call.argument<String>("booking_id"))
+                    val tap = PendingIntent.getActivity(this, notificationId, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel) else Notification.Builder(this)
+                    manager.notify(notificationId, builder
+                        .setSmallIcon(R.drawable.ic_notification)
+                        .setContentTitle(call.argument<String>("title"))
+                        .setContentText(call.argument<String>("body"))
+                        .setContentIntent(tap).setAutoCancel(true).build())
+                }
+                result.success(null)
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sa.mudmar/maps_config")
             .setMethodCallHandler { call, result ->
                 if (call.method == "isConfigured") {

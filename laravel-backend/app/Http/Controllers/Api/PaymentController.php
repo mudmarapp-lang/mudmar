@@ -34,7 +34,8 @@ class PaymentController extends Controller
     public function check(Request $request, Payment $payment): array
     {
         abort_unless($payment->gateway_mode && $payment->booking->user_id === $request->user()->id, 403);
-        $payment = $this->payments->check($payment);
+        $request->validate(['closed' => 'sometimes|boolean']);
+        $payment = $this->payments->check($payment, closed: $request->boolean('closed'));
         $booking = $payment->booking;
 
         return ['status' => $payment->needs_review ? 'review' : $payment->status,

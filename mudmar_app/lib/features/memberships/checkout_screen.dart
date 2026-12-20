@@ -65,15 +65,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (!mounted) return;
       if (method == 'online') {
         final id = data['id'].toString();
-        final paid = await payOnline(context, ref.read(profileApiProvider), id);
+        await payOnline(context, ref.read(profileApiProvider), id);
         if (!mounted) return;
         ref.invalidate(membershipProvider(id));
         ref.invalidate(profileProvider);
-        if (paid) {
-          context.replace('/memberships/$id');
-        } else {
-          setState(() => busy = false);
-        }
+        context.replace('/memberships/$id');
         return;
       }
       final booking = Membership({

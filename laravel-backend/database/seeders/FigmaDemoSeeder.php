@@ -20,6 +20,25 @@ use Illuminate\Support\Str;
 /** Figma values where available; additional categories are explicitly demo examples. */
 class FigmaDemoSeeder extends Seeder
 {
+    // Illustrative points inside each Riyadh district, not actual business locations.
+    private const COORDINATES = [
+        'figma-fitness-time-yasmin' => [24.8214, 46.6292],
+        'figma-arena-maathar' => [24.6682, 46.6743],
+        'figma-pure-gym-narjis' => [24.8307, 46.6824],
+        'figma-hala-fitness-sahafa' => [24.7932, 46.6431],
+        'figma-fitness-time-malqa' => [24.8012, 46.6084],
+        'figma-pure-gym-yasmin' => [24.8321, 46.6478],
+        'figma-fitness-time-narjis' => [24.8436, 46.6705],
+        'figma-hala-fitness-malqa' => [24.8116, 46.5963],
+        'figma-arena-riyadh' => [24.6956, 46.6832],
+        'figma-pure-gym-sahafa' => [24.8057, 46.6336],
+        'demo-padel-yasmin' => [24.8143, 46.6572],
+        'demo-football-malqa' => [24.7934, 46.5828],
+        'demo-tennis-narjis' => [24.8523, 46.6609],
+        'demo-pool-sahafa' => [24.8084, 46.6448],
+        'demo-studio-malqa' => [24.8131, 46.6117],
+    ];
+
     public function run(): void
     {
         if (app()->isProduction()) {
@@ -106,7 +125,11 @@ class FigmaDemoSeeder extends Seeder
 
     private function place(Organization $org, string $slug, string $name, string $category, string $district, string $booking, string $description): Place
     {
-        $place = Place::firstOrCreate(['slug' => $slug], ['organization_id' => $org->id, 'category_id' => Category::where('slug', $category)->firstOrFail()->id, 'name' => $name, 'description' => $description, 'address' => $district.'، الرياض', 'city' => 'الرياض', 'district' => $district, 'latitude' => '24.8195000', 'longitude' => '46.6351000', 'timezone' => 'Asia/Riyadh', 'booking_type' => $booking, 'status' => 'published', 'cancellation_notice_hours' => 12, 'cancellation_policy' => 'إلغاء مجاني حتى ١٢ ساعة قبل الموعد. بيانات تجريبية للاختبار.']);
+        [$latitude, $longitude] = self::COORDINATES[$slug];
+        $place = Place::firstOrCreate(['slug' => $slug], ['organization_id' => $org->id, 'category_id' => Category::where('slug', $category)->firstOrFail()->id, 'name' => $name, 'description' => $description, 'address' => $district.'، الرياض', 'city' => 'الرياض', 'district' => $district, 'latitude' => $latitude, 'longitude' => $longitude, 'timezone' => 'Asia/Riyadh', 'booking_type' => $booking, 'status' => 'published', 'cancellation_notice_hours' => 12, 'cancellation_policy' => 'إلغاء مجاني حتى ١٢ ساعة قبل الموعد. بيانات تجريبية للاختبار.']);
+        if ($place->latitude === '24.8195000' && $place->longitude === '46.6351000') {
+            $place->update(['latitude' => $latitude, 'longitude' => $longitude]);
+        }
         if (! $place->openingHours()->exists()) {
             foreach (range(0, 6) as $day) {
                 $place->openingHours()->create(['weekday' => $day, 'opens_at' => '08:00:00', 'closes_at' => '23:00:00']);

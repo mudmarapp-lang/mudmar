@@ -88,15 +88,22 @@ class Venue {
         district,
         city,
       ].where((part) => part.isNotEmpty).join(l10n.formattedValue) +
-      (distance == null
-          ? ''
-          : l10n.km((formatNumber(distance!, l10n.localeName)).toString()));
+      (distance == null ? '' : ' · ${formatDistance(distance!, l10n)}');
   String priceLabel(AppLocalizations l10n) => price == null
       ? l10n.priceUnavailable
       : l10n.sar(
           (formatNumber(price!, l10n.localeName)).toString(),
           (priceUnit.isEmpty ? '' : ' / ${priceUnitLabel(l10n)}').toString(),
         );
+}
+
+String formatDistance(double kilometers, AppLocalizations l10n) {
+  if (kilometers < 1) {
+    return l10n.meters(
+      formatNumber((kilometers * 1000).round(), l10n.localeName),
+    );
+  }
+  return l10n.km2(formatNumber(kilometers, l10n.localeName));
 }
 
 String formatNumber(num value, [String locale = 'ar']) {

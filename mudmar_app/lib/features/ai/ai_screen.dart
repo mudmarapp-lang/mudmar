@@ -1130,9 +1130,8 @@ class _AiScreenState extends ConsumerState<AiScreen> {
         tr('ضمن ميزانيتك', 'Within your budget'),
       if (venue.amenities.isNotEmpty) venue.amenities.take(3).join(' · '),
       if (venue.distance != null)
-        tr(
-          'يبعد ${venue.distance!.toStringAsFixed(1)} كم',
-          '${venue.distance!.toStringAsFixed(1)} km away',
+        context.l10n.distanceAway(
+          formatDistance(venue.distance!, context.l10n),
         ),
     ];
     final checked = selected.containsKey(venue.id);

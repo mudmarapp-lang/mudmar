@@ -45,6 +45,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get checkAgain => 'تحقق مرة أخرى';
 
   @override
+  String get payToConfirm => 'ادفع إلكترونيًا لتأكيد الحجز';
+
+  @override
+  String get switchToOnlineMessage =>
+      'يتوقف تأكيد المكان مؤقتًا أثناء الدفع. إذا أغلقت الصفحة دون دفع أو فشلت العملية، يمكن للمكان تأكيد الحجز بعد التحقق من حالة الدفع.';
+
+  @override
   String get resumePayment => 'متابعة الدفع';
 
   @override
@@ -302,8 +309,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noReviewsYet => 'لا توجد تقييمات بعد';
 
   @override
-  String km(String arg0) {
-    return ' · $arg0 كم';
+  String meters(String arg0) {
+    return '$arg0 متر';
   }
 
   @override
@@ -821,8 +828,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get venueDetails => 'تفاصيل المكان';
 
   @override
-  String kmFromYou(String arg0) {
-    return ' · $arg0 كم من موقعك';
+  String distanceAway(String arg0) {
+    return 'يبعد $arg0';
   }
 
   @override
@@ -909,8 +916,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get viewMap => 'عرض الخريطة';
 
   @override
-  String kmFromYou2(String arg0) {
-    return '$arg0 كم من موقعك';
+  String distanceFromYou(String arg0) {
+    return '$arg0 من موقعك';
   }
 
   @override

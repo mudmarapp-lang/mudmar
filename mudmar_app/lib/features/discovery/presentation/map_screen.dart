@@ -718,14 +718,7 @@ class MapVenuePreview extends StatelessWidget {
                             padding: EdgeInsets.symmetric(horizontal: 8),
                             child: Text('·'),
                           ),
-                          Text(
-                            context.l10n.km2(
-                              (formatNumber(
-                                venue.distance!,
-                                context.l10n.localeName,
-                              )).toString(),
-                            ),
-                          ),
+                          Text(formatDistance(venue.distance!, context.l10n)),
                         ],
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 8),

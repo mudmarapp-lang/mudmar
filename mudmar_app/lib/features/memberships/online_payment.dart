@@ -114,8 +114,9 @@ Future<bool> payOnline(
     }
     if (!context.mounted) return false;
     final url = session['checkout_url'] as String?;
+    var closed = false;
     if (url != null) {
-      await Navigator.of(context).push<void>(
+      final returned = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => _CheckoutWebView(
             Uri.parse(url),
@@ -123,6 +124,7 @@ Future<bool> payOnline(
           ),
         ),
       );
+      closed = returned != true;
     }
     if (!context.mounted) return false;
     final reference = session['reference'];
@@ -131,8 +133,11 @@ Future<bool> payOnline(
       isDismissible: false,
       enableDrag: false,
       builder: (_) => PaymentCheckSheet(
-        check: () =>
-            api.request('payments/$reference/check', method: 'POST', body: {}),
+        check: () => api.request(
+          'payments/$reference/check',
+          method: 'POST',
+          body: {if (closed) 'closed': true},
+        ),
       ),
     );
     if (result != 'retry') return result == 'confirmed';
@@ -166,7 +171,7 @@ class _CheckoutWebViewState extends State<_CheckoutWebView> {
                 uri?.origin == widget.returnUrl.origin &&
                 uri?.path == widget.returnUrl.path) {
               if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-                Navigator.pop(context);
+                Navigator.pop(context, true);
               }
               return NavigationDecision.prevent;
             }

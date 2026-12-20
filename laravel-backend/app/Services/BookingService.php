@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendBookingPush;
 use App\Models\Booking;
 use App\Models\CustomerPackage;
 use App\Models\Package;
@@ -109,6 +110,7 @@ class BookingService
                 abort_if($slot->hold_expires_at->isPast() || $slot->starts_at->isPast(), 422, __('This reservation has expired.'));
                 $this->availability->quote($slot->resource, CarbonImmutable::instance($slot->starts_at), (int) $slot->starts_at->diffInMinutes($slot->ends_at));
             }
+            app(PaymentService::class)->ensureNoLateOrder($booking);
             $booking->payments()->firstOrCreate(['provider' => 'pay_on_arrival'], ['status' => 'pending', 'amount_riyal' => $booking->total_riyal, 'currency' => 'SAR', 'idempotency_key' => (string) Str::uuid()]);
 
             return $this->activate($booking, $actor->id);
@@ -193,5 +195,8 @@ class BookingService
         $from = $booking->status;
         $booking->update(['status' => $status]);
         $booking->statusHistory()->create(['changed_by' => $actor, 'from_status' => $from, 'to_status' => $status]);
+        if (in_array($status, ['confirmed', 'cancelled'], true)) {
+            SendBookingPush::schedule($booking, $status);
+        }
     }
 }

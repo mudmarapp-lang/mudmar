@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Models\WalletPass;
 use App\Services\BookingService;
+use App\Services\FirebasePush;
 use App\Services\PaymentService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -28,10 +29,15 @@ Artisan::command('mudmar:expire-holds', function (BookingService $service) {
 });
 
 Artisan::command('mudmar:reconcile-payments', function (PaymentService $service) {
-    $pending = Payment::whereNotNull('gateway_mode')->where('status', 'pending')->where('created_at', '<=', now()->subSeconds(30))->lazyById(100);
+    $pending = Payment::whereNotNull('gateway_mode')->where('created_at', '<=', now()->subSeconds(30))
+        ->where(function ($query) {
+            $query->where('status', 'pending')
+                ->orWhere(fn ($q) => $q->where('status', 'failed')->whereNull('provider_reference')
+                    ->where('checkout_expires_at', '>=', now()->subMinutes(3)));
+        })->lazyById(100);
     foreach ($pending as $payment) {
         try {
-            $service->check($payment);
+            $service->check($payment, recheck: true);
         } catch (Throwable $error) {
             report($error);
         }
@@ -68,3 +74,18 @@ Artisan::command('mudmar:sync-wallets', function () {
     $this->info('Wallet reconciliation queued.');
 });
 Schedule::command('mudmar:sync-wallets')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+
+Artisan::command('mudmar:push-check', function (FirebasePush $push) {
+    if (! $push->validateConnection()) {
+        $this->error('FCM validation failed.');
+
+        return 1;
+    }
+    $this->info('FCM validated without delivery.');
+});
+
+Artisan::command('mudmar:push {user} {title} {body}', function (FirebasePush $push) {
+    $data = Validator::make($this->arguments(), ['user' => 'required|integer|min:1', 'title' => 'required|string|max:120', 'body' => 'required|string|max:500'])->validate();
+    $sent = $push->send(User::findOrFail($data['user']), $data['title'], $data['body']);
+    $this->info("FCM accepted {$sent} device messages.");
+})->purpose('Send a notification to one opted-in customer');

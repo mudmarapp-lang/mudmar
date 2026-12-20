@@ -47,6 +47,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkAgain => 'Check again';
 
   @override
+  String get payToConfirm => 'Pay online to confirm';
+
+  @override
+  String get switchToOnlineMessage =>
+      'Venue confirmation pauses during checkout. If you close without paying or payment fails, the venue can confirm once we verify that no payment is in progress.';
+
+  @override
   String get resumePayment => 'Continue payment';
 
   @override
@@ -302,8 +309,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noReviewsYet => 'No reviews yet';
 
   @override
-  String km(String arg0) {
-    return ' · $arg0 km';
+  String meters(String arg0) {
+    return '$arg0 m';
   }
 
   @override
@@ -823,8 +830,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get venueDetails => 'Venue details';
 
   @override
-  String kmFromYou(String arg0) {
-    return ' · $arg0 km from you';
+  String distanceAway(String arg0) {
+    return '$arg0 away';
   }
 
   @override
@@ -911,8 +918,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewMap => 'View map';
 
   @override
-  String kmFromYou2(String arg0) {
-    return '$arg0 km from you';
+  String distanceFromYou(String arg0) {
+    return '$arg0 from you';
   }
 
   @override

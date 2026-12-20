@@ -12,6 +12,8 @@
   "paymentReview": "Payment received. Please contact support about this booking.",
   "paymentReceived": "Payment received",
   "checkAgain": "Check again",
+  "payToConfirm": "Pay online to confirm",
+  "switchToOnlineMessage": "Venue confirmation pauses during checkout. If you close without paying or payment fails, the venue can confirm once we verify that no payment is in progress.",
   "resumePayment": "Continue payment",
   "paymentUnavailable": "Unable to open checkout. Please try again.",
   "enableLocationServicesOnYourDeviceThen": "Enable location services on your device, then try again",
@@ -118,8 +120,8 @@
     }
   },
   "noReviewsYet": "No reviews yet",
-  "km": " · {arg0} km",
-  "@km": {
+  "meters": "{arg0} m",
+  "@meters": {
     "placeholders": {
       "arg0": {
         "type": "String"
@@ -406,8 +408,8 @@
   "searchAnotherNeighbourhoodOrCity": "Search another neighbourhood or city",
   "unableToOpenTheLinkPleaseTry": "Unable to open the link. Please try again.",
   "venueDetails": "Venue details",
-  "kmFromYou": " · {arg0} km from you",
-  "@kmFromYou": {
+  "distanceAway": "{arg0} away",
+  "@distanceAway": {
     "placeholders": {
       "arg0": {
         "type": "String"
@@ -448,8 +450,8 @@
   "noFacilitiesAddedYet": "No facilities added yet",
   "locationAndBranches": "Location and branches",
   "viewMap": "View map",
-  "kmFromYou2": "{arg0} km from you",
-  "@kmFromYou2": {
+  "distanceFromYou": "{arg0} from you",
+  "@distanceFromYou": {
     "placeholders": {
       "arg0": {
         "type": "String"

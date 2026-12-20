@@ -46,3 +46,5 @@ app.*.map.json
 
 # Generated visual review captures
 /artifacts/
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist

@@ -32,6 +32,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('resources/{resource}/availability', [PlaceController::class, 'availability']);
     Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
         Route::post('ai/assistant', AiAssistantController::class)->middleware('throttle:ai');
+        Route::put('me/fcm-token', [AuthController::class, 'updateFcmToken']);
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('profile', [ProfileController::class, 'show']);
         Route::patch('profile', [ProfileController::class, 'update']);

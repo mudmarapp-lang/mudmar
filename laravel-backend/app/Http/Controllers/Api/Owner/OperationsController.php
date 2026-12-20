@@ -57,10 +57,10 @@ class OperationsController extends Controller
     {
         $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
         $result = $this->operations->summary($booking, $request->user());
-        $result['can_confirm'] = $booking->confirmation_method !== 'online' && $booking->type === 'slot'
-            && $booking->status === 'pending'
-            && $booking->slotBooking?->hold_expires_at?->isFuture()
-            && $booking->slotBooking->starts_at->isFuture()
+        $result['can_confirm'] = $booking->confirmation_method !== 'online' && $booking->status === 'pending'
+            && ($booking->type === 'package' || ($booking->type === 'slot'
+                && $booking->slotBooking?->hold_expires_at?->isFuture()
+                && $booking->slotBooking->starts_at->isFuture()))
             && $this->scope->places($request->user(), 'bookings.manage', place: $booking->place_id)->exists();
         $result['created_by'] = $booking->created_by_id ? DB::table('users')->where('id', $booking->created_by_id)->value('name') : null;
         $result['notes'] = $booking->notes;
@@ -72,7 +72,7 @@ class OperationsController extends Controller
     public function confirmSlot(Request $request, Booking $booking, BookingService $bookings): JsonResponse
     {
         $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
-        abort_unless($booking->type === 'slot', 404);
+        abort_unless(in_array($booking->type, ['slot', 'package'], true), 404);
 
         return $this->booking($request, $bookings->confirmForOwner($booking, $request->user()));
     }

@@ -21,6 +21,22 @@ class AuthFlowTest extends TestCase
         config(['sms.default' => 'local']);
     }
 
+    public function test_fcm_registration_follows_the_authenticated_session(): void
+    {
+        $url = '/api/v1/me/fcm-token';
+        $this->putJson($url)->assertUnauthorized();
+        $user = User::factory()->create();
+        $this->withToken($user->createToken('customer', ['customer'])->plainTextToken);
+        $this->putJson($url, ['fcm_token' => ''])->assertUnprocessable();
+        foreach (['initial', 'initial', 'rotated'] as $token) {
+            $this->putJson($url, ['fcm_token' => $token])->assertNoContent();
+            $this->assertDatabaseCount('fcm_tokens', 1);
+            $this->assertDatabaseHas('fcm_tokens', ['token' => $token]);
+        }
+        $this->postJson('/api/v1/logout')->assertNoContent();
+        $this->assertDatabaseCount('fcm_tokens', 0);
+    }
+
     private function register(): array
     {
         return $this->postJson('/api/v1/register', [

@@ -69,17 +69,8 @@ class _SlotCheckoutScreenState extends ConsumerState<SlotCheckoutScreen> {
       if (!mounted) return;
       final bookingId = '${booking['id']}';
       if (online) {
-        final paid = await payOnline(
-          context,
-          ref.read(profileApiProvider),
-          bookingId,
-        );
+        await payOnline(context, ref.read(profileApiProvider), bookingId);
         if (!mounted) return;
-        if (!paid) {
-          ref.invalidate(profileProvider);
-          setState(() => busy = false);
-          return;
-        }
       }
       ref.invalidate(profileProvider);
       ref.invalidate(membershipProvider(bookingId));
