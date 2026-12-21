@@ -888,6 +888,7 @@
   "confirmed": "مؤكد",
   "completed": "مكتمل",
   "inactive": "غير مفعّل",
+  "membershipBadge": "اشتراك",
   "timedBooking2": "حجز موعد",
   "durationUnavailable": "المدة غير متاحة",
   "requestSentMembershipHasnTStartedYet": "الطلب مُرسل · لم يبدأ الاشتراك بعد",

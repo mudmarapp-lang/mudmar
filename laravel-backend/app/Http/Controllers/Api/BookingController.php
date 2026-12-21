@@ -26,7 +26,15 @@ class BookingController extends Controller
         } elseif ($status === 'pending') {
             $query->where('status', 'pending');
         } elseif ($status === 'active') {
-            $query->where('status', 'confirmed')->whereHas('packageBooking.customerPackage', fn ($q) => $q->where('status', 'active')->where('activated_at', '<=', now())->where('expires_at', '>', now())->where(fn ($q) => $q->whereNull('remaining_sessions')->orWhere('remaining_sessions', '>', 0)));
+            $now = now();
+            $query->where('status', 'confirmed')->where(function ($active) use ($now) {
+                $active->whereHas('slotBooking', fn ($slot) => $slot->where('ends_at', '>', $now))
+                    ->orWhereHas('packageBooking.customerPackage', fn ($membership) => $membership
+                        ->where('status', 'active')
+                        ->where('activated_at', '<=', $now)
+                        ->where('expires_at', '>', $now)
+                        ->where(fn ($sessions) => $sessions->whereNull('remaining_sessions')->orWhere('remaining_sessions', '>', 0)));
+            });
         } elseif ($status === 'expired') {
             $query->where(fn ($q) => $q->where('status', 'expired')->orWhereHas('packageBooking.customerPackage', fn ($q) => $q->where('status', 'expired')->orWhere('expires_at', '<=', now())->orWhere('remaining_sessions', '<=', 0)));
         }

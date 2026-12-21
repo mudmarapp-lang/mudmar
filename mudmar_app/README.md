@@ -85,7 +85,13 @@ MAPS_API_KEY=your-android-google-maps-key
 
 Enable the Google APIs required by Maps SDK for Android and the Places SDK, restrict the key to the app/signing configuration, and rebuild after changing it. Keep local key files out of version control. Allow device location permission for GPS-based results.
 
-The native Maps/Places method channels are currently implemented on Android. iOS and web need additional Google Maps/native integration for the complete map/search experience. Missing map configuration displays an unavailable state.
+For iOS, enable Maps SDK for iOS and restrict the key to the bundle ID `com.mudmar.app`. Create the ignored file `ios/Flutter/Maps.xcconfig` before building with the following setting.
+
+```xcconfig
+IOS_MAPS_API_KEY = your-ios-google-maps-key
+```
+
+Rebuild after changing the key. Both debug and release builds read this file. Missing map configuration displays an unavailable state. iOS search uses the same key and requires Places API (New) for autocomplete and place details.
 
 ### Accounts, reviews, and bookings
 

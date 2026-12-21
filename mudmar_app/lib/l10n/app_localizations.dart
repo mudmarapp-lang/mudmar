@@ -3218,6 +3218,12 @@ abstract class AppLocalizations {
   /// **'غير مفعّل'**
   String get inactive;
 
+  /// No description provided for @membershipBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'اشتراك'**
+  String get membershipBadge;
+
   /// No description provided for @timedBooking2.
   ///
   /// In ar, this message translates to:

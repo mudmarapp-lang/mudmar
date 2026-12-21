@@ -1808,6 +1808,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inactive => 'Inactive';
 
   @override
+  String get membershipBadge => 'Membership';
+
+  @override
   String get timedBooking2 => 'Timed booking';
 
   @override

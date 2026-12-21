@@ -241,6 +241,37 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   }
 }
 
+class _BookingBadge extends StatelessWidget {
+  const _BookingBadge({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: foreground,
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
 class _MembershipCard extends StatelessWidget {
   const _MembershipCard({required this.booking});
   final Membership booking;
@@ -273,23 +304,30 @@ class _MembershipCard extends StatelessWidget {
                   ),
                 ),
                 PositionedDirectional(
+                  start: 16,
                   end: 16,
                   top: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: booking.active ? AppColors.lime : AppColors.soft,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: DetailText(
-                      booking.status(context.l10n),
-                      size: 11,
-                      bold: true,
-                      color: AppColors.brand,
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _BookingBadge(
+                        label: booking.isSlot
+                            ? context.l10n.timedBooking2
+                            : context.l10n.membershipBadge,
+                        background: AppColors.brand,
+                        foreground: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: _BookingBadge(
+                          label: booking.status(context.l10n),
+                          background: booking.active
+                              ? AppColors.lime
+                              : AppColors.soft,
+                          foreground: AppColors.brand,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 PositionedDirectional(

@@ -492,6 +492,21 @@ void main() {
       }
     }
   });
+  testWidgets('booking cards distinguish slots and memberships', (
+    tester,
+  ) async {
+    await launch(
+      tester,
+      const BookingsScreen(),
+      (request) async => json({
+        'data': [slotBooking(), booking('pending')],
+        'last_page': 1,
+      }),
+    );
+    expect(find.text('حجز موعد'), findsOneWidget);
+    expect(find.text('اشتراك'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'list loads later pages on scroll and sends filter on every page',
     (tester) async {

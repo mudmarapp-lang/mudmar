@@ -85,6 +85,36 @@ class WalletPassTest extends TestCase
         config(['wallet.apple.enabled' => true, 'wallet.apple.pass_type_id' => 'pass.com.mudmar.test', 'wallet.apple.team_id' => 'MUDMARTEST', 'wallet.apple.certificate' => $this->credentials.'/cert.pem', 'wallet.apple.private_key' => $this->credentials.'/key.pem', 'wallet.apple.wwdr_certificate' => $this->credentials.'/cert.pem', 'wallet.google.enabled' => true, 'wallet.google.issuer_id' => '123456', 'wallet.google.service_account' => $this->credentials.'/google.json', 'wallet.google.logo_url' => 'https://example.test/logo.png']);
     }
 
+    public function test_active_filter_includes_unended_slots_and_memberships_before_pagination(): void
+    {
+        $membership = $this->booking();
+        $slot = $this->booking('slot');
+        $slot->update(['user_id' => $membership->user_id]);
+        $this->booking('slot');
+        $this->actingAs($membership->user, 'sanctum');
+        $url = '/api/v1/bookings?status=active&per_page=1';
+        $this->getJson($url)->assertOk()->assertJsonPath('total', 2)->assertJsonPath('data.0.id', $slot->id);
+        $this->getJson($url.'&page=2')->assertJsonPath('data.0.id', $membership->id);
+        $slot->update(['status' => 'pending']);
+        $this->getJson($url)->assertJsonPath('total', 1);
+        $slot->update(['status' => 'confirmed']);
+        $this->travelTo($slot->slotBooking->starts_at);
+        $this->getJson($url)->assertJsonPath('total', 2);
+        $this->travelTo($slot->slotBooking->ends_at);
+        $this->getJson($url)->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $membership->id);
+    }
+
+    public function test_google_titles_distinguish_slots_and_memberships_without_replacing_details(): void
+    {
+        $this->configure();
+        foreach (['slot' => 'حجز موعد', 'package' => 'اشتراك'] as $type => $label) {
+            $pass = app(WalletService::class)->issue($this->booking($type), 'google');
+            $object = app(GoogleWalletService::class)->object($pass);
+            $this->assertSame('مضمار · '.$label, $object['cardTitle']['defaultValue']['value']);
+            $this->assertSame($pass->snapshot['detail'], $object['subheader']['defaultValue']['value']);
+        }
+    }
+
     public function test_wallet_endpoints_enforce_ownership_eligibility_and_provider_flags(): void
     {
         $booking = $this->booking();
@@ -203,6 +233,23 @@ class WalletPassTest extends TestCase
         app()->call([$job, 'handle']);
         $this->assertSame('expired', $pass->fresh()->snapshot['state']);
         Http::assertSent(fn ($request) => $request->method() === 'PATCH' && $request['state'] === 'EXPIRED');
+    }
+
+    public function test_google_demo_restricts_visibility_and_issuance_to_the_tester(): void
+    {
+        $this->configure();
+        $booking = $this->booking();
+        $this->actingAs($booking->user, 'sanctum');
+        $url = '/api/v1/bookings/'.$booking->id.'/wallet';
+        config(['wallet.google.test_user_id' => (string) User::factory()->create()->id]);
+        $this->getJson($url)->assertOk()->assertJsonPath('google', false)->assertJsonPath('apple', true);
+        $this->postJson($url, ['provider' => 'google'])->assertStatus(503);
+        $this->assertDatabaseCount('wallet_passes', 0);
+
+        config(['wallet.google.test_user_id' => (string) $booking->user_id]);
+        $this->getJson($url)->assertOk()->assertJsonPath('google', true);
+        Http::fake(['oauth2.googleapis.com/*' => Http::response(['access_token' => 'test-token']), 'walletobjects.googleapis.com/*' => Http::response([], 200)]);
+        $this->postJson($url, ['provider' => 'google'])->assertOk();
     }
 
     public function test_google_issuance_returns_signed_save_link_and_updates_same_object(): void

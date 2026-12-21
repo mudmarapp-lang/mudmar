@@ -22,14 +22,14 @@ class WalletController extends Controller
         abort_unless($booking->user_id === $request->user()->id, 403);
         $eligible = $access->eligible($booking);
 
-        return ['eligible' => $eligible, 'apple' => $eligible && $apple->available(), 'google' => $eligible && $google->available()];
+        return ['eligible' => $eligible, 'apple' => $eligible && $apple->available(), 'google' => $eligible && $this->googleAvailable($google, $booking)];
     }
 
     public function store(Request $request, Booking $booking, WalletService $wallet, AppleWalletService $apple, GoogleWalletService $google): array
     {
         abort_unless($booking->user_id === $request->user()->id, 403);
         $provider = $request->validate(['provider' => 'required|in:apple,google'])['provider'];
-        abort_unless($provider === 'apple' ? $apple->available() : $google->available(), 503, 'Wallet provider is not configured.');
+        abort_unless($provider === 'apple' ? $apple->available() : $this->googleAvailable($google, $booking), 503, 'Wallet provider is not configured.');
         $pass = $wallet->issue($booking, $provider);
         SyncWalletPass::dispatch($pass->id);
         if ($provider === 'apple') {
@@ -43,6 +43,14 @@ class WalletController extends Controller
         });
 
         return ['url' => $google->saveUrl($pass)];
+    }
+
+    private function googleAvailable(GoogleWalletService $google, Booking $booking): bool
+    {
+        $tester = config('wallet.google.test_user_id');
+
+        return ($tester === null || (string) $tester === (string) $booking->user_id)
+            && $google->available();
     }
 
     public function download(string $serial, WalletService $wallet, AppleWalletService $apple): Response

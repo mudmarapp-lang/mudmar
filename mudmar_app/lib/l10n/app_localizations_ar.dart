@@ -1795,6 +1795,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inactive => 'غير مفعّل';
 
   @override
+  String get membershipBadge => 'اشتراك';
+
+  @override
   String get timedBooking2 => 'حجز موعد';
 
   @override

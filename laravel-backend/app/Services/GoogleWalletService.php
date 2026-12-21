@@ -22,7 +22,8 @@ class GoogleWalletService
         $object = [
             'id' => $this->objectId($pass), 'classId' => $this->classId($data['type']),
             'state' => $data['valid'] ? 'ACTIVE' : ($data['state'] === 'expired' ? 'EXPIRED' : 'INACTIVE'),
-            'cardTitle' => $this->localized('مضمار'), 'header' => $this->localized($data['place']),
+            'cardTitle' => $this->localized($data['type'] === 'slot' ? 'مضمار · حجز موعد' : 'مضمار · اشتراك'),
+            'header' => $this->localized($data['place']),
             'subheader' => $this->localized($data['detail']), 'hexBackgroundColor' => '#165D4B',
             'logo' => ['sourceUri' => ['uri' => config('wallet.google.logo_url')], 'contentDescription' => $this->localized('مضمار')],
             'textModulesData' => [

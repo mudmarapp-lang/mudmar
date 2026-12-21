@@ -888,6 +888,7 @@
   "confirmed": "Confirmed",
   "completed": "Completed",
   "inactive": "Inactive",
+  "membershipBadge": "Membership",
   "timedBooking2": "Timed booking",
   "durationUnavailable": "Duration unavailable",
   "requestSentMembershipHasnTStartedYet": "Request sent · Membership hasn't started yet",
