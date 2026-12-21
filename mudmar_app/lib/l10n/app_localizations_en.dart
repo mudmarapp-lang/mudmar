@@ -1005,11 +1005,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reloadNearbyPlaces => 'Reload nearby places';
 
   @override
-  String get noPlacesWithinThisRadius => 'No places within this radius';
+  String get tryAnotherArea => 'Try another area?';
 
   @override
-  String get increaseYourSearchRadiusToSeeMore =>
-      'Increase your search radius to see more places';
+  String get noNearbyOpenNow => 'Nothing open nearby';
+
+  @override
+  String noNearbyOpenWithinKm(String radius) {
+    return 'No sports venues are open within $radius km right now.';
+  }
+
+  @override
+  String get showAllHours => 'Show all venues';
+
+  @override
+  String get expandNearbyTitle => 'Search farther away?';
+
+  @override
+  String noNearbyVenuesWithinKm(String radius) {
+    return 'No sports venues within $radius km of your location.';
+  }
+
+  @override
+  String expandNearbyToKm(String radius) {
+    return 'Search within $radius km';
+  }
 
   @override
   String get placesNearYou => 'Places near you';

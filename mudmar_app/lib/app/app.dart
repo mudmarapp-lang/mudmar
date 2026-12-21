@@ -77,16 +77,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const FavoritesScreen(),
           ),
           GoRoute(path: 'bookings', builder: (_, _) => const BookingsScreen()),
-          for (final section in [
-            'personal',
-            'security',
-            'notifications',
-            'language',
-          ])
-            GoRoute(
-              path: section,
-              builder: (_, _) => ProfileScreen(section: section),
-            ),
+          ...profileSettingsRoutes,
         ],
       ),
       GoRoute(

@@ -4,7 +4,10 @@ import 'app_theme.dart';
 /// A single animation drives all placeholders in a loading section. Stops for
 /// reduced-motion accessibility settings and when the route is off-screen.
 class Shimmer extends StatefulWidget {
-  const Shimmer({super.key, required this.child});
+  const Shimmer({super.key, required this.child, this.overlay = false});
+
+  /// Sweep a translucent highlight over multicolored content.
+  final bool overlay;
   final Widget child;
   @override
   State<Shimmer> createState() => _ShimmerState();
@@ -43,7 +46,13 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
         shaderCallback: (bounds) => LinearGradient(
           begin: Alignment(2 - 4 * _controller.value, -.2),
           end: Alignment(4 - 4 * _controller.value, .2),
-          colors: const [AppColors.soft, Color(0xFFF8FBF4), AppColors.soft],
+          colors: widget.overlay
+              ? const [
+                  Colors.transparent,
+                  Color(0x33FFFFFF),
+                  Colors.transparent,
+                ]
+              : const [AppColors.soft, Color(0xFFF8FBF4), AppColors.soft],
           stops: const [.1, .5, .9],
         ).createShader(bounds),
         child: child,
@@ -54,7 +63,14 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
 
 /// Keep the gaps transparent so the shimmer only paints the placeholder shapes.
 class SkeletonBlock extends StatelessWidget {
-  const SkeletonBlock(this.height, {super.key, this.width, this.radius = 12});
+  const SkeletonBlock(
+    this.height, {
+    super.key,
+    this.width,
+    this.radius = 12,
+    this.color = AppColors.soft,
+  });
+  final Color color;
   final double height, radius;
   final double? width;
 
@@ -63,7 +79,7 @@ class SkeletonBlock extends StatelessWidget {
     width: width ?? double.infinity,
     height: height,
     decoration: BoxDecoration(
-      color: AppColors.soft,
+      color: color,
       borderRadius: BorderRadius.circular(radius),
     ),
   );

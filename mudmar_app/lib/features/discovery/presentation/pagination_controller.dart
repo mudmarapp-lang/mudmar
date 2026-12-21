@@ -159,7 +159,7 @@ class HomeNearbyFeedController extends VenueFeedController {
     VenueQuery(
       origin: ref.watch(locationPointProvider),
       nearby: true,
-      radius: homeVenueRadiusKm,
+      radius: defaultNearbyRadiusKm,
     ),
   );
 }

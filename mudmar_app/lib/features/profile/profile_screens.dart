@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../core/design/shimmer.dart';
 import '../discovery/domain/venue.dart';
 import '../../l10n/localization.dart';
@@ -11,62 +12,163 @@ import '../auth/auth_sheet.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
 import 'profile_controller.dart';
 
+String _displayPhone(String phone) {
+  final match = RegExp(
+    r'^(?:\+966|966|0)?(5[0-9]{8})$',
+  ).firstMatch(phone.trim());
+  return match == null ? phone : '0${match.group(1)}';
+}
+
+final profileSettingsRoutes = [
+  for (final section in ['personal', 'security', 'notifications', 'language'])
+    GoRoute(
+      path: section,
+      pageBuilder: (_, state) =>
+          _SettingsPage(key: state.pageKey, section: section),
+    ),
+];
+
+class _SettingsPage extends Page<void> {
+  const _SettingsPage({required super.key, required this.section});
+  final String section;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _settingsSheet<void>(
+    context,
+    settings: this,
+    child: ProfileScreen(section: section),
+  );
+}
+
+Route<T> _settingsSheet<T>(
+  BuildContext context, {
+  RouteSettings? settings,
+  required Widget child,
+}) => ModalBottomSheetRoute<T>(
+  settings: settings,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  backgroundColor: AppColors.paper,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+  ),
+  barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: child,
+      ),
+    ),
+  ),
+);
+
+class _SignOutConfirmation extends StatelessWidget {
+  const _SignOutConfirmation();
+
+  @override
+  Widget build(BuildContext context) => _SettingsContent(
+    title: context.l10n.signOut,
+    subtitle: context.l10n.signOutConfirmation,
+    children: [
+      FilledButton(
+        onPressed: () => Navigator.pop(context, true),
+        child: Text(context.l10n.signOut),
+      ),
+      const SizedBox(height: 8),
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: Text(context.l10n.cancel),
+      ),
+    ],
+  );
+}
+
+class _SettingsContent extends StatelessWidget {
+  const _SettingsContent({
+    required this.title,
+    required this.subtitle,
+    required this.children,
+  });
+  final String title, subtitle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            ),
+          ),
+          IconButton.filledTonal(
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.soft,
+              foregroundColor: AppColors.brand,
+            ),
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            onPressed: () => context.pop(),
+            icon: const DesignAsset('review_close'),
+          ),
+        ],
+      ),
+      Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 20),
+      ...children,
+    ],
+  );
+}
+
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key, this.section});
   final String? section;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final inSheet = section != null;
+    Widget status(Widget child) =>
+        inSheet ? child : DiscoveryShell(child: Center(child: child));
     final auth = ref.watch(authProvider);
-    if (auth.isLoading) {
-      return const DiscoveryShell(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(24),
-          child: SkeletonRows(count: 5, thumbnail: true),
-        ),
-      );
-    }
+    if (auth.isLoading) return _ProfileLoading(section: section);
     if (auth.value == null) {
-      return DiscoveryShell(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(context.l10n.signInToAccessYourAccount),
+      return status(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.l10n.signInToAccessYourAccount),
+            TextButton(
+              onPressed: () =>
+                  requireAuth(context, () => ref.invalidate(profileProvider)),
+              child: Text(context.l10n.signIn),
+            ),
+            if (auth.hasError)
               TextButton(
-                onPressed: () =>
-                    requireAuth(context, () => ref.invalidate(profileProvider)),
-                child: Text(context.l10n.signIn),
+                onPressed: () => ref.invalidate(authProvider),
+                child: Text(context.l10n.tryAgain),
               ),
-              if (auth.hasError)
-                TextButton(
-                  onPressed: () => ref.invalidate(authProvider),
-                  child: Text(context.l10n.tryAgain),
-                ),
-            ],
-          ),
+          ],
         ),
       );
     }
     final profile = ref.watch(profileProvider);
     return profile.when(
-      loading: () => const DiscoveryShell(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(24),
-          child: SkeletonRows(count: 5, thumbnail: true),
-        ),
-      ),
-      error: (error, _) => DiscoveryShell(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('$error'),
-              TextButton(
-                onPressed: () => ref.invalidate(profileProvider),
-                child: Text(context.l10n.tryAgain),
-              ),
-            ],
-          ),
+      loading: () => _ProfileLoading(section: section),
+      error: (error, _) => status(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('$error'),
+            TextButton(
+              onPressed: () => ref.invalidate(profileProvider),
+              child: Text(context.l10n.tryAgain),
+            ),
+          ],
         ),
       ),
       data: (data) {
@@ -91,9 +193,7 @@ class ProfilePage extends StatelessWidget {
     required this.subtitle,
     required this.children,
     this.navigation = false,
-    this.heading,
   });
-  final Widget? heading;
   final String title, subtitle;
   final List<Widget> children;
   final bool navigation;
@@ -102,13 +202,174 @@ class ProfilePage extends StatelessWidget {
     navigation: navigation,
     child: Column(
       children: [
-        heading ?? PageHeading(title, subtitle: subtitle, bottomPadding: 14),
+        PageHeading(title, subtitle: subtitle, bottomPadding: 14),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             children: children,
           ),
         ),
+      ],
+    ),
+  );
+}
+
+class _ProfileLoading extends StatelessWidget {
+  const _ProfileLoading({required this.section});
+  final String? section;
+
+  @override
+  Widget build(BuildContext context) {
+    if (section != null) return const SkeletonRows(count: 2);
+    return ProfilePage(
+      title: context.l10n.myAccount,
+      subtitle: context.l10n.everythingForYourSportingJourney,
+      navigation: true,
+      children: const [
+        Shimmer(
+          overlay: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _AccountPlaceholder(),
+              SizedBox(height: 14),
+              Row(
+                spacing: 10,
+                children: [
+                  Expanded(child: _ShortcutPlaceholder()),
+                  Expanded(child: _ShortcutPlaceholder()),
+                ],
+              ),
+              SizedBox(height: 19),
+              SkeletonBlock(16, width: 88),
+              SizedBox(height: 19),
+              _SettingPlaceholder(.46),
+              SizedBox(height: 8),
+              _SettingPlaceholder(.3),
+              SizedBox(height: 8),
+              _SettingPlaceholder(.4),
+              SizedBox(height: 14),
+              _SettingPlaceholder(.52),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountPlaceholder extends StatelessWidget {
+  const _AccountPlaceholder();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 136,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.brand,
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: const Row(
+      spacing: 18,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: SkeletonBlock(
+            60,
+            width: 60,
+            radius: 30,
+            color: Colors.white38,
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: 8),
+              FractionallySizedBox(
+                widthFactor: .72,
+                child: SkeletonBlock(20, color: Colors.white38),
+              ),
+              SizedBox(height: 14),
+              FractionallySizedBox(
+                widthFactor: .56,
+                child: SkeletonBlock(12, color: Colors.white24),
+              ),
+              SizedBox(height: 22),
+              SkeletonBlock(12, width: 70, color: Colors.white38),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ShortcutPlaceholder extends StatelessWidget {
+  const _ShortcutPlaceholder();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 82,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: AppColors.line),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 14,
+      children: [
+        Row(
+          spacing: 12,
+          children: [
+            SkeletonBlock(22, width: 22, radius: 7),
+            Expanded(child: SkeletonBlock(14)),
+          ],
+        ),
+        FractionallySizedBox(widthFactor: .64, child: SkeletonBlock(11)),
+      ],
+    ),
+  );
+}
+
+class _SettingPlaceholder extends StatelessWidget {
+  const _SettingPlaceholder(this.titleWidth);
+  final double titleWidth;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 64,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: AppColors.line),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(
+      spacing: 14,
+      children: [
+        const SkeletonBlock(22, width: 22, radius: 7),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              FractionallySizedBox(
+                widthFactor: titleWidth,
+                child: const SkeletonBlock(14),
+              ),
+              FractionallySizedBox(
+                widthFactor: titleWidth + .24,
+                child: const SkeletonBlock(11),
+              ),
+            ],
+          ),
+        ),
+        const SkeletonBlock(14, width: 14),
       ],
     ),
   );
@@ -193,9 +454,9 @@ class _OverviewState extends ConsumerState<_Overview> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          user['phone'] as String? ??
-                              user['email'] as String? ??
-                              '',
+                          user['phone'] != null
+                              ? _displayPhone(user['phone'] as String)
+                              : user['email'] as String? ?? '',
                           textDirection: TextDirection.ltr,
                           textAlign: TextAlign.start,
                           style: const TextStyle(
@@ -301,21 +562,10 @@ class _OverviewState extends ConsumerState<_Overview> {
           onTap: busy
               ? null
               : () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: Text(dialogContext.l10n.signOut),
-                      content: Text(dialogContext.l10n.signOutConfirmation),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext, false),
-                          child: Text(dialogContext.l10n.cancel),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext, true),
-                          child: Text(dialogContext.l10n.signOut),
-                        ),
-                      ],
+                  final confirmed = await Navigator.of(context).push(
+                    _settingsSheet<bool>(
+                      context,
+                      child: const _SignOutConfirmation(),
                     ),
                   );
                   if (confirmed != true || !mounted) return;
@@ -400,10 +650,12 @@ class ProfileRow extends StatelessWidget {
     this.trailing,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
     this.trailingSpacing = 8,
+    this.detailDirection,
   });
   final String title, detail, icon;
   final EdgeInsetsGeometry padding;
   final double trailingSpacing;
+  final TextDirection? detailDirection;
   final VoidCallback? onTap;
   final Widget? trailing;
   @override
@@ -437,6 +689,7 @@ class ProfileRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     detail,
+                    textDirection: detailDirection,
                     style: const TextStyle(
                       fontSize: 11,
                       color: AppColors.muted,
@@ -464,7 +717,7 @@ class _ProfileForm extends ConsumerStatefulWidget {
 
 class _ProfileFormState extends ConsumerState<_ProfileForm> {
   final form = GlobalKey<FormState>();
-  late final TextEditingController first, last, phone;
+  late final TextEditingController first, last;
   bool busy = false;
   String? error;
   @override
@@ -473,20 +726,18 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     final parts = (widget.user['name'] as String).trim().split(RegExp(r'\s+'));
     first = TextEditingController(text: parts.first);
     last = TextEditingController(text: parts.skip(1).join(' '));
-    phone = TextEditingController(text: widget.user['phone'] as String? ?? '');
   }
 
   @override
   void dispose() {
     first.dispose();
     last.dispose();
-    phone.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ProfilePage(
-    title: context.l10n.personalInformation,
+  Widget build(BuildContext context) => _SettingsContent(
+    title: context.l10n.editProfile,
     subtitle: context.l10n.keepYourDetailsUpToDate,
     children: [
       Form(
@@ -511,24 +762,26 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 Expanded(child: _Field(context.l10n.lastName, last)),
               ],
             ),
-            _Field(
-              context.l10n.mobileNumber,
-              phone,
-              hint: '+966 5X XXX XXXX',
-              keyboard: TextInputType.phone,
-              validator: (v) =>
-                  v != null &&
-                      v.trim().isNotEmpty &&
-                      !RegExp(r'^(?:0?|\+966)5[0-9]{8}$').hasMatch(v.trim())
-                  ? context.l10n.enterANumberInTheFormatXxxxxxxx
-                  : null,
+            ProfileRow(
+              title: context.l10n.mobileNumber,
+              detail: _displayPhone(widget.user['phone'] as String? ?? '—'),
+              detailDirection: TextDirection.ltr,
+              icon: 'ShieldCheck',
+              trailing: const Icon(Icons.lock_outline, size: 18),
             ),
             ProfileRow(
               title: context.l10n.emailAddress,
               detail:
                   '${widget.user['email'] ?? '—'}${widget.user['email_verified_at'] != null ? context.l10n.verifiedSuffix : ''}',
               icon: 'EmailShield',
-              trailing: const SizedBox.shrink(),
+              onTap: () => Navigator.of(context).push(
+                _settingsSheet<void>(
+                  context,
+                  child: _EmailChangeForm(
+                    email: widget.user['email'] as String? ?? '',
+                  ),
+                ),
+              ),
             ),
             if (error != null) _Error(error!),
             FilledButton(
@@ -541,6 +794,11 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                         error = null;
                       });
                       try {
+                        final container = ProviderScope.containerOf(
+                          context,
+                          listen: false,
+                        );
+                        final token = ref.read(authProvider).value?.token;
                         final name = '${first.text.trim()} ${last.text.trim()}'
                             .trim();
                         await ref
@@ -548,15 +806,16 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                             .request(
                               'profile',
                               method: 'PATCH',
-                              body: {
-                                'name': name,
-                                'phone': phone.text.trim().isEmpty
-                                    ? null
-                                    : phone.text.trim(),
-                              },
+                              body: {'name': name},
                             );
-                        ref.read(authProvider.notifier).updateIdentity(name);
-                        ref.invalidate(profileProvider);
+                        if (container.read(authProvider).value?.token !=
+                            token) {
+                          return;
+                        }
+                        container
+                            .read(authProvider.notifier)
+                            .updateIdentity(name);
+                        container.invalidate(profileProvider);
                         if (context.mounted) {
                           context.pop();
                           _saved(context);
@@ -603,9 +862,9 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
   }
 
   @override
-  Widget build(BuildContext context) => ProfilePage(
-    title: context.l10n.security,
-    subtitle: context.l10n.aNewPasswordForYourAccount,
+  Widget build(BuildContext context) => _SettingsContent(
+    title: context.l10n.changePassword,
+    subtitle: context.l10n.afterChangingYourPasswordSignInAgain,
     children: [
       Form(
         key: form,
@@ -613,10 +872,6 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
           children: [
-            _Notice(
-              context.l10n.chooseAStrongPassword,
-              context.l10n.afterChangingYourPasswordSignInAgain,
-            ),
             _Field(
               context.l10n.currentPassword,
               current,
@@ -658,6 +913,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
                         error = null;
                       });
                       try {
+                        final auth = ref.read(authProvider.notifier);
                         await ref
                             .read(profileApiProvider)
                             .request(
@@ -669,7 +925,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
                                 'password_confirmation': confirm.text,
                               },
                             );
-                        await ref.read(authProvider.notifier).clearSession();
+                        await auth.clearSession();
                         if (context.mounted) {
                           context.go('/profile');
                           _saved(
@@ -766,7 +1022,7 @@ class _NotificationFormState extends ConsumerState<_NotificationForm> {
     ),
   );
   @override
-  Widget build(BuildContext context) => ProfilePage(
+  Widget build(BuildContext context) => _SettingsContent(
     title: context.l10n.notifications,
     subtitle: context.l10n.chooseHowYouReceiveUpdates,
     children: [
@@ -784,11 +1040,6 @@ class _NotificationFormState extends ConsumerState<_NotificationForm> {
         (v) => setState(() => app = v),
       ),
       const SizedBox(height: 14),
-      _Notice(
-        context.l10n.youReInControl,
-        context.l10n.youCanChangeThesePreferencesAtAny,
-      ),
-      const SizedBox(height: 14),
       if (error != null) _Error(error!),
       FilledButton(
         onPressed: busy
@@ -799,6 +1050,10 @@ class _NotificationFormState extends ConsumerState<_NotificationForm> {
                   error = null;
                 });
                 try {
+                  final container = ProviderScope.containerOf(
+                    context,
+                    listen: false,
+                  );
                   await ref
                       .read(profileApiProvider)
                       .request(
@@ -809,7 +1064,7 @@ class _NotificationFormState extends ConsumerState<_NotificationForm> {
                           'app_notifications': app,
                         },
                       );
-                  ref.invalidate(profileProvider);
+                  container.invalidate(profileProvider);
                   if (context.mounted) {
                     context.pop();
                     _saved(context);
@@ -852,56 +1107,19 @@ class _LanguageScreenState extends ConsumerState<_LanguageScreen> {
             detail: current == code
                 ? context.l10n.currentLanguage
                 : description,
-            icon: selected == code ? 'Check' : 'LanguageGlobe',
+            icon: 'LanguageGlobe',
+            trailing: DesignAsset(
+              selected == code ? 'place_imgRadio' : 'place_imgRadio1',
+              size: 20,
+            ),
             padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 14, 11),
             trailingSpacing: 16,
             onTap: _saving ? null : () => setState(() => _selection = code),
           ),
         );
-    return ProfilePage(
+    return _SettingsContent(
       title: context.l10n.appLanguage,
       subtitle: context.l10n.chooseYourPreferredLanguage,
-      heading: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 16, 24, 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            IconButton(
-              tooltip: context.l10n.back,
-              onPressed: () =>
-                  context.canPop() ? context.pop() : context.go('/profile'),
-              icon: const DesignAsset('4_43_imgIconArrowRight'),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.l10n.appLanguage,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        height: 34 / 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      context.l10n.chooseYourPreferredLanguage,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        height: 1.5,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
       children: [
         languageRow('ar', 'العربية', context.l10n.arabicLanguageName),
         const SizedBox(height: 14),
@@ -945,6 +1163,165 @@ class _LanguageScreenState extends ConsumerState<_LanguageScreen> {
       ],
     );
   }
+}
+
+class _EmailChangeForm extends ConsumerStatefulWidget {
+  const _EmailChangeForm({required this.email});
+  final String email;
+
+  @override
+  ConsumerState<_EmailChangeForm> createState() => _EmailChangeFormState();
+}
+
+class _EmailChangeFormState extends ConsumerState<_EmailChangeForm> {
+  final form = GlobalKey<FormState>();
+  late final email = TextEditingController(text: widget.email);
+  final code = TextEditingController();
+  String? destination, error;
+  bool busy = false;
+  int remaining = 0;
+  Timer? timer;
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    email.dispose();
+    code.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit({bool resend = false}) async {
+    if (!resend && !form.currentState!.validate()) return;
+    final verifying = destination != null && !resend;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final token = ref.read(authProvider).value?.token;
+      final result = await ref
+          .read(profileApiProvider)
+          .request(
+            verifying ? 'profile/email/verify' : 'profile/email',
+            method: 'POST',
+            body: verifying
+                ? {'code': code.text.trim()}
+                : {'email': destination ?? email.text.trim()},
+          );
+      if (!mounted || container.read(authProvider).value?.token != token) {
+        return;
+      }
+      if (verifying) {
+        container
+            .read(authProvider.notifier)
+            .updateIdentity(
+              result['name'] as String,
+              email: result['email'] as String,
+            );
+        container.invalidate(profileProvider);
+        Navigator.pop(context);
+        _saved(context);
+      } else {
+        setState(() {
+          destination = result['email'] as String;
+          code.clear();
+          remaining = result['resend_after'] as int? ?? 30;
+        });
+        timer?.cancel();
+        timer = Timer.periodic(const Duration(seconds: 1), (t) {
+          if (!mounted) {
+            t.cancel();
+            return;
+          }
+          setState(() {
+            if (remaining > 0) remaining--;
+          });
+          if (remaining == 0) t.cancel();
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _SettingsContent(
+    title: context.l10n.editEmailAddress,
+    subtitle: destination == null
+        ? context.l10n.keepYourDetailsUpToDate
+        : '${context.l10n.weSentAVerificationCodeTo} $destination',
+    children: [
+      Form(
+        key: form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            if (destination == null)
+              _Field(
+                context.l10n.emailAddress,
+                email,
+                keyboard: TextInputType.emailAddress,
+                validator: (v) =>
+                    v == null ||
+                        !RegExp(
+                          r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                        ).hasMatch(v.trim())
+                    ? context.l10n.enterAValidEmailAddress
+                    : null,
+              )
+            else
+              _Field(
+                context.l10n.digitVerificationCode,
+                code,
+                keyboard: TextInputType.number,
+                validator: (v) =>
+                    v == null || !RegExp(r'^[0-9]{6}$').hasMatch(v.trim())
+                    ? context.l10n.enterTheDigitCode
+                    : null,
+              ),
+            if (error != null) _Error(error!),
+            FilledButton(
+              onPressed: busy ? null : () => submit(),
+              child: Text(
+                busy
+                    ? context.l10n.saving
+                    : destination == null
+                    ? context.l10n.sendCode
+                    : context.l10n.verifyEmail,
+              ),
+            ),
+            if (destination != null) ...[
+              TextButton(
+                onPressed: busy || remaining > 0
+                    ? null
+                    : () => submit(resend: true),
+                child: Text(
+                  remaining > 0
+                      ? context.l10n.didnTReceiveACodeResendIn(
+                          remaining.toString().padLeft(2, '0'),
+                        )
+                      : context.l10n.didnTReceiveACodeResend,
+                ),
+              ),
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                        destination = null;
+                        error = null;
+                      }),
+                child: Text(context.l10n.editEmailAddress),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 class _Field extends StatelessWidget {
@@ -1006,37 +1383,6 @@ class _Field extends StatelessWidget {
               hintStyle: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
           ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice(this.title, this.detail);
-  final String title, detail;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: AppColors.soft,
-      borderRadius: BorderRadius.circular(22),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.brand,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          detail,
-          style: const TextStyle(fontSize: 13, color: AppColors.muted),
         ),
       ],
     ),

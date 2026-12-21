@@ -139,6 +139,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Only count requests made by the destination, excluding the home feed.
+    repository.requests.clear();
     container.read(routerProvider).go(route);
     await tester.pumpAndSettle();
     return container;

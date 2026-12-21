@@ -49,6 +49,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('profile', [ProfileController::class, 'show']);
         Route::patch('profile', [ProfileController::class, 'update']);
+        Route::post('profile/email', [ProfileController::class, 'requestEmailChange'])->middleware('throttle:auth');
+        Route::post('profile/email/verify', [ProfileController::class, 'verifyEmailChange'])->middleware('throttle:auth');
         Route::put('profile/preferences', [ProfileController::class, 'preferences']);
         Route::put('profile/password', [ProfileController::class, 'password'])->middleware('throttle:auth');
         Route::get('me', fn (Request $request) => $request->user());

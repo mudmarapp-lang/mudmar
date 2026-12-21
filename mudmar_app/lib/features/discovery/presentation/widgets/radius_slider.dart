@@ -3,13 +3,19 @@ import 'package:flutter/material.dart';
 import '../../domain/venue.dart';
 
 class RadiusSlider extends StatelessWidget {
-  const RadiusSlider({super.key, required this.value, required this.onChanged});
+  const RadiusSlider({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.maxRadius = maxSearchRadiusKm,
+  });
+  final double maxRadius;
   final double value;
   final ValueChanged<double> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final radius = value.clamp(1.0, 30.0).toDouble();
+    final radius = value.clamp(1.0, maxRadius).toDouble();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -28,8 +34,8 @@ class RadiusSlider extends StatelessWidget {
         Slider(
           value: radius,
           min: 1,
-          max: 30,
-          divisions: 29,
+          max: maxRadius,
+          divisions: maxRadius.toInt() - 1,
           label: context.l10n.km2(
             (formatNumber(radius, context.l10n.localeName)).toString(),
           ),
@@ -40,29 +46,43 @@ class RadiusSlider extends StatelessWidget {
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [Text(context.l10n.km4), Text(context.l10n.km5)],
+          children: [
+            Text(context.l10n.km4),
+            Text(
+              context.l10n.km2(
+                formatNumber(maxRadius, context.l10n.localeName),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-Future<double?> showRadiusPicker(BuildContext context, double initialRadius) =>
-    showModalBottomSheet<double>(
-      context: context,
-      useSafeArea: true,
-      builder: (_) => _RadiusSheet(initialRadius: initialRadius),
-    );
+Future<double?> showRadiusPicker(
+  BuildContext context,
+  double initialRadius, {
+  double maxRadius = maxSearchRadiusKm,
+}) => showModalBottomSheet<double>(
+  context: context,
+  useSafeArea: true,
+  builder: (_) =>
+      _RadiusSheet(initialRadius: initialRadius, maxRadius: maxRadius),
+);
 
 class _RadiusSheet extends StatefulWidget {
-  const _RadiusSheet({required this.initialRadius});
+  const _RadiusSheet({required this.initialRadius, required this.maxRadius});
+  final double maxRadius;
   final double initialRadius;
   @override
   State<_RadiusSheet> createState() => _RadiusSheetState();
 }
 
 class _RadiusSheetState extends State<_RadiusSheet> {
-  late double radius = widget.initialRadius.clamp(1.0, 30.0).toDouble();
+  late double radius = widget.initialRadius
+      .clamp(1.0, widget.maxRadius)
+      .toDouble();
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(24),
@@ -71,6 +91,7 @@ class _RadiusSheetState extends State<_RadiusSheet> {
       children: [
         RadiusSlider(
           value: radius,
+          maxRadius: widget.maxRadius,
           onChanged: (value) => setState(() => radius = value),
         ),
         const SizedBox(height: 24),

@@ -12,6 +12,7 @@ import 'widgets/discovery_shell.dart';
 import 'widgets/catalog_refresh.dart';
 import '../../../core/design/shimmer.dart';
 import 'widgets/search_field.dart';
+import 'widgets/empty_search.dart';
 import 'widgets/paged_venue_list.dart';
 import 'pagination_controller.dart';
 
@@ -132,13 +133,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
             if (showEmpty)
               Expanded(
-                child: _EmptySearch(
-                  onFilters: () {
+                child: EmptySearch(
+                  title: context.l10n.widenYourSearch,
+                  description: context.l10n.noSportsVenuesMatchYourChoicesNtry,
+                  primaryLabel: context.l10n.adjustFilters,
+                  primaryIcon: '23_1336_imgIconSlidersHorizontal',
+                  secondaryLabel: context.l10n.changeLocation,
+                  secondaryIcon: '4_16_imgIconMapPin',
+                  onPrimary: () {
                     FocusScope.of(context).unfocus();
                     setState(() => _preview = null);
                     showFilters(context, ref);
                   },
-                  onLocation: () {
+                  onSecondary: () {
                     FocusScope.of(context).unfocus();
                     openLocationMap(context, ref);
                   },
@@ -255,80 +262,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 }
 
-class _EmptySearch extends StatelessWidget {
-  const _EmptySearch({required this.onFilters, required this.onLocation});
-
-  final VoidCallback onFilters;
-  final VoidCallback onLocation;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
-    return CustomScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      slivers: [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const DesignAsset('search_empty', width: 220, height: 143),
-                const SizedBox(height: 20),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    context.l10n.widenYourSearch,
-                    textAlign: TextAlign.center,
-                    style: theme.headlineMedium,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  context.l10n.noSportsVenuesMatchYourChoicesNtry,
-                  textAlign: TextAlign.center,
-                  style: theme.bodyLarge?.copyWith(
-                    color: AppColors.muted,
-                    height: 1.6,
-                  ),
-                ),
-                const SizedBox(height: 32),
-                FilledButton.icon(
-                  onPressed: onFilters,
-                  icon: const ColorFiltered(
-                    colorFilter: ColorFilter.mode(
-                      Colors.white,
-                      BlendMode.srcIn,
-                    ),
-                    child: DesignAsset(
-                      '23_1336_imgIconSlidersHorizontal',
-                      size: 20,
-                    ),
-                  ),
-                  label: Text(context.l10n.adjustFilters),
-                ),
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: onLocation,
-                  icon: const DesignAsset('4_16_imgIconMapPin', size: 21),
-                  label: Text(
-                    context.l10n.changeLocation,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class SearchLoading extends StatelessWidget {
   const SearchLoading({super.key});
   @override
@@ -387,111 +320,129 @@ class SearchMessage extends StatelessWidget {
   final bool error;
   final VoidCallback onPrimary, onSecondary;
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
+  Widget build(BuildContext context) => CustomScrollView(
     physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
-    child: Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
-          decoration: BoxDecoration(
-            color: AppColors.soft,
-            borderRadius: BorderRadius.circular(20),
-          ),
+    slivers: [
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
-                height: 88,
-                width: error ? 120 : 88,
-                child: Stack(
-                  alignment: Alignment.center,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: AppColors.line),
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Column(
                   children: [
-                    if (error)
-                      const DesignAsset('6_454_imgSoftHalo', size: 88)
-                    else
-                      Container(
-                        width: 88,
-                        height: 88,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.paper,
-                        ),
+                    SizedBox(
+                      height: 88,
+                      width: error ? 120 : 88,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (error)
+                            const DesignAsset('6_454_imgSoftHalo', size: 88)
+                          else
+                            Container(
+                              width: 88,
+                              height: 88,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.paper,
+                              ),
+                            ),
+                          DesignAsset(
+                            error
+                                ? '6_454_imgIconGlobe'
+                                : '6_432_imgIconSearch',
+                            size: 44,
+                          ),
+                          if (error)
+                            PositionedDirectional(
+                              start: 18,
+                              bottom: 6,
+                              child: Container(
+                                width: 26,
+                                height: 26,
+                                decoration: BoxDecoration(
+                                  color: AppColors.brand,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.soft,
+                                    width: 3,
+                                  ),
+                                ),
+                                child: const Center(
+                                  child: DesignAsset(
+                                    '6_454_imgIconX',
+                                    size: 16,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                    DesignAsset(
-                      error ? '6_454_imgIconGlobe' : '6_432_imgIconSearch',
-                      size: 44,
                     ),
-                    if (error)
-                      PositionedDirectional(
-                        start: 18,
-                        bottom: 6,
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: AppColors.brand,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.soft, width: 3),
-                          ),
-                          child: const Center(
-                            child: DesignAsset('6_454_imgIconX', size: 16),
-                          ),
+                    const SizedBox(height: 20),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        error
+                            ? context.l10n.unableToLoadPlaces
+                            : context.l10n.widenYourSearch,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 25,
+                          height: 1.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.brand,
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      error
+                          ? context
+                                .l10n
+                                .checkYourInternetConnectionNthenTryAgain
+                          : context.l10n.noSportsVenuesMatchYourChoicesNtry,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.6,
+                        color: AppColors.muted,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Semantics(
-                liveRegion: true,
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: onPrimary,
                 child: Text(
-                  error
-                      ? context.l10n.unableToLoadPlaces
-                      : context.l10n.widenYourSearch,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 25,
-                    height: 1.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brand,
-                  ),
+                  error ? context.l10n.tryAgain : context.l10n.adjustFilters,
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                error
-                    ? context.l10n.checkYourInternetConnectionNthenTryAgain
-                    : context.l10n.noSportsVenuesMatchYourChoicesNtry,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 15,
-                  height: 1.6,
-                  color: AppColors.muted,
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: onSecondary,
+                child: Text(
+                  error
+                      ? context.l10n.backToDiscover
+                      : context.l10n.changeLocation,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: onPrimary,
-          child: Text(
-            error ? context.l10n.tryAgain : context.l10n.adjustFilters,
-          ),
-        ),
-        const SizedBox(height: 16),
-        InformationRow(
-          title: error
-              ? context.l10n.backToDiscover
-              : context.l10n.changeLocation,
-          detail: error
-              ? context.l10n.browsePlacesFromTheHomeScreen
-              : context.l10n.searchAnotherNeighbourhoodOrCity,
-          onTap: onSecondary,
-          center: true,
-        ),
-      ],
-    ),
+      ),
+    ],
   );
 }
 

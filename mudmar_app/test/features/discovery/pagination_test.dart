@@ -79,7 +79,8 @@ void main() {
       expect(
         repo.queries.every(
           (query) =>
-              query.radius == 15 &&
+              query.radius ==
+                  (query.collection == VenueCollection.all ? 5 : 15) &&
               query.nearby &&
               query.origin?.latitude == 24.8,
         ),

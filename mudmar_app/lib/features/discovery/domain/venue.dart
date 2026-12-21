@@ -5,6 +5,9 @@ import 'opening_hours.dart';
 import '../../../core/location/location_service.dart';
 
 const homeVenueRadiusKm = 15.0;
+const defaultNearbyRadiusKm = 5.0;
+const maxNearbyRadiusKm = 15.0;
+const maxSearchRadiusKm = 30.0;
 
 typedef CourtQuote = ({PlaceResource resource, PlaceSlot slot});
 

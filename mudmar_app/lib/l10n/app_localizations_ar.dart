@@ -1001,11 +1001,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reloadNearbyPlaces => 'إعادة تحميل الأماكن القريبة';
 
   @override
-  String get noPlacesWithinThisRadius => 'لا توجد أماكن ضمن النطاق';
+  String get tryAnotherArea => 'نجرّب موقعًا آخر؟';
 
   @override
-  String get increaseYourSearchRadiusToSeeMore =>
-      'غيّر نطاق البحث لعرض أماكن أبعد';
+  String get noNearbyOpenNow => 'جرّب وقتًا آخر';
+
+  @override
+  String noNearbyOpenWithinKm(String radius) {
+    return 'لم نجد أماكن رياضية مفتوحة الآن ضمن $radius كم.';
+  }
+
+  @override
+  String get showAllHours => 'عرض كل الأماكن';
+
+  @override
+  String get expandNearbyTitle => 'نوسّع نطاق البحث؟';
+
+  @override
+  String noNearbyVenuesWithinKm(String radius) {
+    return 'لم نجد أماكن رياضية ضمن $radius كم من موقعك.';
+  }
+
+  @override
+  String expandNearbyToKm(String radius) {
+    return 'توسيع البحث إلى $radius كم';
+  }
 
   @override
   String get placesNearYou => 'أماكن قريبة منك';

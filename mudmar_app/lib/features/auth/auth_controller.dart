@@ -52,10 +52,12 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     return result.data;
   }
 
-  void updateIdentity(String name) {
+  void updateIdentity(String name, {String? email}) {
     final session = state.value;
     if (session != null) {
-      state = AsyncData(AuthSession(session.token, name, session.email));
+      state = AsyncData(
+        AuthSession(session.token, name, email ?? session.email),
+      );
     }
   }
 

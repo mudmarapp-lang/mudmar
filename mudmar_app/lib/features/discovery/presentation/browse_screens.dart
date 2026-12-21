@@ -11,6 +11,7 @@ import 'widgets/discovery_shell.dart';
 import 'widgets/catalog_refresh.dart';
 import 'widgets/paged_venue_list.dart';
 import 'widgets/radius_slider.dart';
+import 'widgets/empty_search.dart';
 import 'pagination_controller.dart';
 
 class CategoriesScreen extends ConsumerWidget {
@@ -116,6 +117,7 @@ class NearbyScreen extends ConsumerWidget {
                       final radius = await showRadiusPicker(
                         context,
                         query.radius,
+                        maxRadius: maxNearbyRadiusKm,
                       );
                       if (radius != null) {
                         ref
@@ -172,30 +174,77 @@ class NearbyScreen extends ConsumerWidget {
                         );
                       }
                       final nearby = feed.items;
-                      return nearby.isEmpty
-                          ? SearchMessage(
-                              onPrimary: () => ref
-                                  .read(nearbyQueryProvider.notifier)
-                                  .update(const VenueQuery()),
-                              onSecondary: () => openLocationMap(context, ref),
-                            )
-                          : PagedVenueList(
-                              key: ValueKey((
-                                query,
-                                ref.watch(locationPointProvider),
-                              )),
-                              feed: feed,
-                              nearby: true,
-                              onLoadMore: ref
-                                  .read(nearbyFeedProvider.notifier)
-                                  .loadMore,
-                            );
+                      if (nearby.isEmpty) {
+                        return _emptyNearby(context, ref, query);
+                      }
+                      return PagedVenueList(
+                        key: ValueKey((
+                          query,
+                          ref.watch(locationPointProvider),
+                        )),
+                        feed: feed,
+                        nearby: true,
+                        onLoadMore: ref
+                            .read(nearbyFeedProvider.notifier)
+                            .loadMore,
+                      );
                     },
                   ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _emptyNearby(BuildContext context, WidgetRef ref, VenueQuery query) {
+    final l10n = context.l10n;
+    final atLimit = query.radius >= maxNearbyRadiusKm;
+    final distance = formatNumber(query.radius, l10n.localeName);
+    void changeLocation() => openLocationMap(context, ref);
+    return EmptySearch(
+      title: query.openNow
+          ? l10n.noNearbyOpenNow
+          : atLimit
+          ? l10n.tryAnotherArea
+          : l10n.expandNearbyTitle,
+      description: query.openNow
+          ? l10n.noNearbyOpenWithinKm(distance)
+          : l10n.noNearbyVenuesWithinKm(distance),
+      primaryLabel: query.openNow
+          ? l10n.showAllHours
+          : atLimit
+          ? l10n.changeLocation
+          : l10n.expandNearbyToKm(
+              formatNumber(maxNearbyRadiusKm, l10n.localeName),
+            ),
+      primaryIcon: query.openNow
+          ? '7_837_imgIconClock'
+          : atLimit
+          ? '4_16_imgIconMapPin'
+          : '6_432_imgIconSearch',
+      onPrimary: () {
+        if (query.openNow) {
+          ref
+              .read(nearbyQueryProvider.notifier)
+              .update(query.copyWith(openNow: false));
+        } else if (atLimit) {
+          changeLocation();
+        } else {
+          ref
+              .read(nearbyQueryProvider.notifier)
+              .update(query.copyWith(radius: maxNearbyRadiusKm));
+        }
+      },
+      secondaryLabel: atLimit && !query.openNow
+          ? l10n.backToDiscover
+          : l10n.changeLocation,
+      secondaryIcon: atLimit && !query.openNow
+          ? '4_37_imgIconHouse'
+          : '4_16_imgIconMapPin',
+      onSecondary: atLimit && !query.openNow
+          ? () => context.go('/')
+          : changeLocation,
     );
   }
 

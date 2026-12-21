@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudmar_app/app/app.dart';
@@ -13,6 +14,7 @@ import '../../support/demo_venue_repository.dart';
 
 class ChangesRepository extends DemoVenueRepository {
   bool fail = false;
+  bool emptyArea = false;
   final queries = <VenueQuery>[];
   @override
   Future<VenuePage> searchPage(
@@ -21,12 +23,22 @@ class ChangesRepository extends DemoVenueRepository {
     int perPage = 10,
   }) {
     queries.add(query);
+    if (emptyArea) {
+      return Future.value(const VenuePage(items: [], total: 0));
+    }
     if (fail) return Future.error(Exception('offline'));
     return super.searchPage(query, page: page, perPage: perPage);
   }
 }
 
 void main() {
+  setUpAll(() async {
+    final font = FontLoader('ThmanyahSans')
+      ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
+      ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Bold.otf'));
+    await font.load();
+  });
+
   Future<ProviderContainer> launch(
     WidgetTester tester,
     ChangesRepository repo, {
@@ -64,6 +76,55 @@ void main() {
     await tester.pumpAndSettle();
     return container;
   }
+
+  testWidgets(
+    'empty home banner expands nearby search around the selected point',
+    (tester) async {
+      final repo = ChangesRepository()..emptyArea = true;
+      final container = await launch(tester, repo, path: '/');
+      tester.view.physicalSize = const Size(320, 844);
+      await tester.pumpAndSettle();
+      final expand = find.text('توسيع البحث إلى ١٥ كم');
+      await tester.ensureVisible(expand);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('٥ كم من موقعك'), findsOneWidget);
+      expect(find.text('تغيير الموقع'), findsOneWidget);
+      expect(find.text('افتح الخريطة'), findsNothing);
+      await tester.tap(expand);
+      await tester.pumpAndSettle();
+      expect(container.read(nearbyQueryProvider).radius, 15);
+      final search = repo.queries.lastWhere((query) => query.nearby);
+      expect(search.radius, 15);
+      expect(find.textContaining('ضمن ١٥ كم'), findsOneWidget);
+      expect(find.text('نجرّب موقعًا آخر؟'), findsOneWidget);
+      expect(find.text('العودة للاكتشاف'), findsOneWidget);
+      expect(find.text('تغيير الموقع'), findsOneWidget);
+      expect(find.text('نوسّع الدائرة؟'), findsNothing);
+      expect(search.origin, container.read(locationPointProvider));
+    },
+  );
+
+  testWidgets(
+    'nearby caps stale radii and clearing open now keeps the radius',
+    (tester) async {
+      final repo = ChangesRepository()..emptyArea = true;
+      final container = await launch(tester, repo, path: '/nearby');
+      await tester.tap(find.text('توسيع البحث إلى ١٥ كم'));
+      await tester.pumpAndSettle();
+      expect(repo.queries.last.radius, 15);
+      container
+          .read(nearbyQueryProvider.notifier)
+          .update(const VenueQuery(radius: 30, openNow: true));
+      await tester.pumpAndSettle();
+      expect(repo.queries.last.radius, 15);
+      expect(repo.queries.last.openNow, isTrue);
+      await tester.tap(find.text('عرض كل الأماكن'));
+      await tester.pumpAndSettle();
+      expect(repo.queries.last.openNow, isFalse);
+      expect(repo.queries.last.radius, 15);
+      expect(find.text('نجرّب موقعًا آخر؟'), findsOneWidget);
+    },
+  );
 
   testWidgets('search uses the home-selected center and five km by default', (
     tester,
@@ -103,7 +164,7 @@ void main() {
   });
 
   testWidgets(
-    'nearby radius slider reaches 1 and 30 km and applies only on confirmation',
+    'nearby radius slider reaches 1 and 15 km and applies only on confirmation',
     (tester) async {
       final repo = ChangesRepository();
       final container = await launch(tester, repo, path: '/nearby');
@@ -114,7 +175,7 @@ void main() {
       // The maximum is on the left in Arabic layouts.
       await tester.tapAt(Offset(bounds.left + 1, bounds.center.dy));
       await tester.pumpAndSettle();
-      expect(tester.widget<Slider>(slider).value, 30);
+      expect(tester.widget<Slider>(slider).value, 15);
       expect(container.read(nearbyQueryProvider).radius, 5);
       await tester.tapAt(Offset(bounds.right - 1, bounds.center.dy));
       await tester.pumpAndSettle();

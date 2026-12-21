@@ -1844,17 +1844,47 @@ abstract class AppLocalizations {
   /// **'إعادة تحميل الأماكن القريبة'**
   String get reloadNearbyPlaces;
 
-  /// No description provided for @noPlacesWithinThisRadius.
+  /// No description provided for @tryAnotherArea.
   ///
   /// In ar, this message translates to:
-  /// **'لا توجد أماكن ضمن النطاق'**
-  String get noPlacesWithinThisRadius;
+  /// **'نجرّب موقعًا آخر؟'**
+  String get tryAnotherArea;
 
-  /// No description provided for @increaseYourSearchRadiusToSeeMore.
+  /// No description provided for @noNearbyOpenNow.
   ///
   /// In ar, this message translates to:
-  /// **'غيّر نطاق البحث لعرض أماكن أبعد'**
-  String get increaseYourSearchRadiusToSeeMore;
+  /// **'جرّب وقتًا آخر'**
+  String get noNearbyOpenNow;
+
+  /// No description provided for @noNearbyOpenWithinKm.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم نجد أماكن رياضية مفتوحة الآن ضمن {radius} كم.'**
+  String noNearbyOpenWithinKm(String radius);
+
+  /// No description provided for @showAllHours.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض كل الأماكن'**
+  String get showAllHours;
+
+  /// No description provided for @expandNearbyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوسّع نطاق البحث؟'**
+  String get expandNearbyTitle;
+
+  /// No description provided for @noNearbyVenuesWithinKm.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم نجد أماكن رياضية ضمن {radius} كم من موقعك.'**
+  String noNearbyVenuesWithinKm(String radius);
+
+  /// No description provided for @expandNearbyToKm.
+  ///
+  /// In ar, this message translates to:
+  /// **'توسيع البحث إلى {radius} كم'**
+  String expandNearbyToKm(String radius);
 
   /// No description provided for @placesNearYou.
   ///

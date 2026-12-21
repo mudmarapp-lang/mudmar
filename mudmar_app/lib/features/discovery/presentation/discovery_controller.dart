@@ -43,8 +43,8 @@ final categoriesProvider = FutureProvider<List<VenueCategory>>(
 final queryProvider = NotifierProvider<VenueQueryController, VenueQuery>(
   VenueQueryController.new,
 );
-final nearbyQueryProvider = NotifierProvider<VenueQueryController, VenueQuery>(
-  VenueQueryController.new,
+final nearbyQueryProvider = NotifierProvider<NearbyQueryController, VenueQuery>(
+  NearbyQueryController.new,
 );
 final venuesProvider = FutureProvider<List<Venue>>(
   (ref) => ref
@@ -134,6 +134,17 @@ class VenueQueryController extends Notifier<VenueQuery> {
   @override
   VenueQuery build() => const VenueQuery();
   void update(VenueQuery query) => state = query;
+}
+
+class NearbyQueryController extends VenueQueryController {
+  @override
+  VenueQuery build() => const VenueQuery(radius: defaultNearbyRadiusKm);
+
+  @override
+  void update(VenueQuery query) {
+    final radius = query.radius.clamp(1.0, maxNearbyRadiusKm).toDouble();
+    super.update(query.copyWith(radius: radius));
+  }
 }
 
 class LocationController extends Notifier<LocationState> {

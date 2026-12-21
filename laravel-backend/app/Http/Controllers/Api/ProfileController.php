@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
-use Closure;
+use App\Mail\EmailChangeCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
@@ -29,16 +33,60 @@ class ProfileController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => ['nullable', 'string', 'regex:/^(?:0?|\+966)5[0-9]{8}$/D', function (string $attribute, mixed $value, Closure $fail) use ($user): void {
-                $national = preg_replace('/^(?:\+966|0)/', '', (string) $value);
-                if (User::whereKeyNot($user->id)->whereIn('phone', [$national, '0'.$national, '+966'.$national])->exists()) {
-                    $fail('رقم الجوال مسجّل بالفعل.');
-                }
-            }],
+            'phone' => ['sometimes', Rule::in([(string) $user->phone])],
+            'email' => 'prohibited',
         ]);
-        $user->update($data);
+        $user->update(['name' => $data['name']]);
 
         return response()->json($user);
+    }
+
+    public function requestEmailChange(Request $request): JsonResponse
+    {
+        $request->validate(['email' => 'required|string|max:255']);
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate(['email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')]]);
+        $key = 'email-change:'.$request->user()->id;
+
+        return Cache::lock($key.':lock', 10)->block(3, function () use ($key, $data): JsonResponse {
+            abort_if(Cache::has($key.':sent'), 429);
+            $code = (string) random_int(100000, 999999);
+            Mail::to($data['email'])->send(new EmailChangeCode($code));
+            Cache::put($key, [
+                'email' => $data['email'], 'hash' => Hash::make($code), 'attempts' => 0,
+                'expires_at' => now()->addMinutes(10)->timestamp,
+            ], now()->addMinutes(10));
+            Cache::put($key.':sent', true, now()->addSeconds(30));
+
+            return response()->json(['email' => $data['email'], 'resend_after' => 30]);
+        });
+    }
+
+    public function verifyEmailChange(Request $request): JsonResponse
+    {
+        $data = $request->validate(['code' => 'required|digits:6']);
+        $key = 'email-change:'.$request->user()->id;
+
+        return Cache::lock($key.':lock', 10)->block(3, function () use ($request, $key, $data): JsonResponse {
+            $pending = Cache::get($key);
+            if (! $pending || $pending['expires_at'] <= now()->timestamp || $pending['attempts'] >= 5) {
+                throw ValidationException::withMessages(['code' => 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.']);
+            }
+            if (! Hash::check($data['code'], $pending['hash'])) {
+                $pending['attempts']++;
+                Cache::put($key, $pending, now()->addSeconds(max(1, $pending['expires_at'] - now()->timestamp)));
+                throw ValidationException::withMessages(['code' => 'رمز التحقق غير صحيح.']);
+            }
+
+            return Cache::lock('email-account:'.hash('sha256', $pending['email']), 10)->block(3, function () use ($request, $key, $pending): JsonResponse {
+                validator(['email' => $pending['email']], ['email' => Rule::unique('users', 'email')])->validate();
+                $user = $request->user();
+                $user->forceFill(['email' => $pending['email'], 'email_verified_at' => now()])->save();
+                Cache::forget($key);
+
+                return response()->json($user);
+            });
+        });
     }
 
     public function preferences(Request $request): JsonResponse

@@ -203,7 +203,7 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               _AssistantBanner(onTap: () => context.push('/ai')),
               const SizedBox(height: 20),
-              if (items.items.isNotEmpty)
+              if (items.items.isNotEmpty) ...[
                 _VenueSection(
                   scrollId: 'home-recommended',
                   title: context.l10n.placesWorthTrying,
@@ -221,13 +221,11 @@ class HomeScreen extends ConsumerWidget {
                     context.push('/search');
                   },
                 ),
-              const SizedBox(height: 20),
-              _MapBanner(onTap: () => context.go('/map')),
-              const SizedBox(height: 20),
+                const SizedBox(height: 20),
+              ],
               const _NearbySection(),
-              const SizedBox(height: 20),
               const _MostVisitedSection(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               TextButton(
                 onPressed: () => context.push('/categories'),
                 child: Text(context.l10n.browseAllCategories),
@@ -333,34 +331,39 @@ class _VenueSection extends StatelessWidget {
 class _MostVisitedSection extends ConsumerWidget {
   const _MostVisitedSection();
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ref
-      .watch(mostVisitedFeedProvider)
-      .when(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final feed = ref.watch(mostVisitedFeedProvider);
+    if (feed.asData?.value.items.isEmpty == true) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: feed.when(
         loading: () => const SizedBox(height: 292, child: SearchLoading()),
         error: (error, stack) => TextButton(
           onPressed: () => ref.invalidate(mostVisitedFeedProvider),
           child: Text(context.l10n.reloadMostVisitedPlaces),
         ),
-        data: (items) => items.items.isEmpty
-            ? const SizedBox.shrink()
-            : _VenueSection(
-                scrollId: 'home-most-visited',
-                title: context.l10n.mostVisitedOnMudmar,
-                feed: items,
-                onLoadMore: ref.read(mostVisitedFeedProvider.notifier).loadMore,
-                onAll: () {
-                  ref
-                      .read(queryProvider.notifier)
-                      .update(
-                        const VenueQuery(
-                          collection: VenueCollection.mostVisited,
-                          radius: homeVenueRadiusKm,
-                        ),
-                      );
-                  context.push('/search');
-                },
-              ),
-      );
+        data: (items) => _VenueSection(
+          scrollId: 'home-most-visited',
+          title: context.l10n.mostVisitedOnMudmar,
+          feed: items,
+          onLoadMore: ref.read(mostVisitedFeedProvider.notifier).loadMore,
+          onAll: () {
+            ref
+                .read(queryProvider.notifier)
+                .update(
+                  const VenueQuery(
+                    collection: VenueCollection.mostVisited,
+                    radius: homeVenueRadiusKm,
+                  ),
+                );
+            context.push('/search');
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class _AssistantBanner extends StatelessWidget {
@@ -418,7 +421,8 @@ class _AssistantBanner extends StatelessWidget {
 }
 
 class _MapBanner extends StatelessWidget {
-  const _MapBanner({required this.onTap});
+  const _MapBanner({required this.onTap, this.onExpand});
+  final VoidCallback? onExpand;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
@@ -426,7 +430,7 @@ class _MapBanner extends StatelessWidget {
     borderRadius: BorderRadius.circular(24),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
-      onTap: onTap,
+      onTap: onExpand == null ? onTap : null,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 154),
         child: Stack(
@@ -482,13 +486,20 @@ class _MapBanner extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 90, 20),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                20,
+                20,
+                90,
+                onExpand == null ? 20 : 4,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    context.l10n.yourNextPlaceIsCloserThanYou,
+                    onExpand != null
+                        ? context.l10n.expandNearbyTitle
+                        : context.l10n.yourNextPlaceIsCloserThanYou,
                     style: TextStyle(
                       fontSize: 21,
                       color: AppColors.brand,
@@ -497,24 +508,66 @@ class _MapBanner extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    context.l10n.discoverPlacesAroundYouAndChooseNthe,
+                    onExpand != null
+                        ? context.l10n.noNearbyVenuesWithinKm(
+                            formatNumber(
+                              defaultNearbyRadiusKm,
+                              context.l10n.localeName,
+                            ),
+                          )
+                        : context.l10n.discoverPlacesAroundYouAndChooseNthe,
                     style: TextStyle(fontSize: 13, color: AppColors.brand),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Text(
-                        context.l10n.openMap,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.brand,
-                          fontWeight: FontWeight.w700,
+                  if (onExpand != null) ...[
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 8,
+                        ),
+                        textStyle: Theme.of(
+                          context,
+                        ).textTheme.titleMedium?.copyWith(fontSize: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      const SizedBox(width: 13),
-                      const DesignAsset('4_16_imgIconChevronLeft', size: 16),
-                    ],
-                  ),
+                      onPressed: onExpand,
+                      child: Text(
+                        context.l10n.expandNearbyToKm(
+                          formatNumber(
+                            maxNearbyRadiusKm,
+                            context.l10n.localeName,
+                          ),
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: onTap,
+                      icon: const DesignAsset('4_16_imgIconMapPin', size: 18),
+                      label: Text(
+                        context.l10n.changeLocation,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ] else
+                    Row(
+                      children: [
+                        Text(
+                          context.l10n.openMap,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.brand,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        const DesignAsset('4_16_imgIconChevronLeft', size: 16),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -529,44 +582,49 @@ class _NearbySection extends ConsumerWidget {
   const _NearbySection();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    void openNearby() {
-      ref
-          .read(nearbyQueryProvider.notifier)
-          .update(const VenueQuery(radius: homeVenueRadiusKm));
+    void openNearby(double radius) {
+      ref.read(nearbyQueryProvider.notifier).update(VenueQuery(radius: radius));
       context.push('/nearby');
     }
 
-    if (ref.watch(locationPointProvider) == null) {
-      return InformationRow(
-        title: context.l10n.discoverPlacesNearYou,
-        detail: context.l10n.tapToSetYourCurrentLocation,
+    final feed = ref.watch(locationPointProvider) == null
+        ? null
+        : ref.watch(homeNearbyFeedProvider);
+    if (feed?.asData?.value.items.isEmpty == true) {
+      return _MapBanner(
         onTap: () => openLocationMap(context, ref),
+        onExpand: () => openNearby(maxNearbyRadiusKm),
       );
     }
-    return ref
-        .watch(homeNearbyFeedProvider)
-        .when(
-          skipLoadingOnRefresh: false,
-          loading: () => const SizedBox(height: 292, child: SearchLoading()),
-          error: (error, stack) => TextButton(
-            onPressed: () => ref.invalidate(homeNearbyFeedProvider),
-            child: Text(context.l10n.reloadNearbyPlaces),
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _MapBanner(onTap: () => context.go('/map')),
+        const SizedBox(height: 20),
+        if (feed == null)
+          InformationRow(
+            title: context.l10n.discoverPlacesNearYou,
+            detail: context.l10n.tapToSetYourCurrentLocation,
+            onTap: () => openLocationMap(context, ref),
+          )
+        else
+          feed.when(
+            skipLoadingOnRefresh: false,
+            loading: () => const SizedBox(height: 292, child: SearchLoading()),
+            error: (error, stack) => TextButton(
+              onPressed: () => ref.invalidate(homeNearbyFeedProvider),
+              child: Text(context.l10n.reloadNearbyPlaces),
+            ),
+            data: (items) => _VenueSection(
+              scrollId: 'home-nearby',
+              title: context.l10n.placesNearYou,
+              feed: items,
+              onLoadMore: ref.read(homeNearbyFeedProvider.notifier).loadMore,
+              onAll: () => openNearby(defaultNearbyRadiusKm),
+            ),
           ),
-          data: (items) => items.items.isEmpty
-              ? InformationRow(
-                  title: context.l10n.noPlacesWithinThisRadius,
-                  detail: context.l10n.increaseYourSearchRadiusToSeeMore,
-                  onTap: openNearby,
-                )
-              : _VenueSection(
-                  scrollId: 'home-nearby',
-                  title: context.l10n.placesNearYou,
-                  feed: items,
-                  onLoadMore: ref
-                      .read(homeNearbyFeedProvider.notifier)
-                      .loadMore,
-                  onAll: openNearby,
-                ),
-        );
+      ],
+    );
   }
 }
