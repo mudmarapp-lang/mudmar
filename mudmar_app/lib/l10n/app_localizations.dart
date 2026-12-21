@@ -155,7 +155,7 @@ abstract class AppLocalizations {
   /// No description provided for @paymentReview.
   ///
   /// In ar, this message translates to:
-  /// **'تم استلام المبلغ. تواصل مع الدعم لمراجعة الحجز.'**
+  /// **'الدفع يحتاج إلى مراجعة. يرجى التواصل مع الدعم بخصوص هذا الحجز.'**
   String get paymentReview;
 
   /// No description provided for @paymentReceived.
@@ -1193,8 +1193,8 @@ abstract class AppLocalizations {
   /// No description provided for @noPlacesMatchYourSearchWithinKm.
   ///
   /// In ar, this message translates to:
-  /// **'لا توجد أماكن تطابق بحثك ضمن ٧ كم'**
-  String get noPlacesMatchYourSearchWithinKm;
+  /// **'لا توجد أماكن تطابق بحثك ضمن {radius} كم'**
+  String noPlacesMatchYourSearchWithinKm(String radius);
 
   /// No description provided for @adjustFilters.
   ///
@@ -4057,6 +4057,144 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إعادة التحقق من توفر المحفظة'**
   String get walletRetry;
+
+  /// No description provided for @membershipValidity.
+  ///
+  /// In ar, this message translates to:
+  /// **'صلاحية الاشتراك'**
+  String get membershipValidity;
+
+  /// No description provided for @bookingDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الحجز'**
+  String get bookingDate;
+
+  /// No description provided for @validityDuration.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدة الصلاحية'**
+  String get validityDuration;
+
+  /// No description provided for @sessionsRemaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجلسات المتبقية'**
+  String get sessionsRemaining;
+
+  /// No description provided for @paymentDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفاصيل الدفع'**
+  String get paymentDetails;
+
+  /// No description provided for @bookingNotes.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظات الحجز'**
+  String get bookingNotes;
+
+  /// No description provided for @bookingReference.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الحجز'**
+  String get bookingReference;
+
+  /// No description provided for @bookingCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغي'**
+  String get bookingCancelled;
+
+  /// No description provided for @bookingPaymentUnpaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مدفوع'**
+  String get bookingPaymentUnpaid;
+
+  /// No description provided for @bookingPaymentProcessing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحقق من الدفع'**
+  String get bookingPaymentProcessing;
+
+  /// No description provided for @bookingPaymentPaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدفوع'**
+  String get bookingPaymentPaid;
+
+  /// No description provided for @bookingPaymentPartial.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدفوع جزئياً'**
+  String get bookingPaymentPartial;
+
+  /// No description provided for @bookingPaymentRefunded.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسترد'**
+  String get bookingPaymentRefunded;
+
+  /// No description provided for @bookingPaymentPartiallyRefunded.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسترد جزئياً'**
+  String get bookingPaymentPartiallyRefunded;
+
+  /// No description provided for @bookingPaymentReview.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدفع يحتاج إلى مراجعة'**
+  String get bookingPaymentReview;
+
+  /// No description provided for @accessPaymentRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'يجب تحصيل المبلغ قبل الدخول. رمز QR يعرّف حجزك.'**
+  String get accessPaymentRequired;
+
+  /// No description provided for @accessUpcoming.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجزك مؤكد. يتاح الدخول عند وقت البداية.'**
+  String get accessUpcoming;
+
+  /// No description provided for @accessUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تسجيل الدخول لهذه الزيارة.'**
+  String get accessUsed;
+
+  /// No description provided for @accessExhausted.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم استخدام جميع الجلسات.'**
+  String get accessExhausted;
+
+  /// No description provided for @accessRevoked.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخول غير متاح. تواصل مع المنشأة.'**
+  String get accessRevoked;
+
+  /// No description provided for @bookingPendingDeadline.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر موعد للتأكيد'**
+  String get bookingPendingDeadline;
+
+  /// No description provided for @cancelBookingAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الحجز'**
+  String get cancelBookingAction;
+
+  /// No description provided for @cancelBookingQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'هل تريد إلغاء هذا الحجز؟'**
+  String get cancelBookingQuestion;
 }
 
 class _AppLocalizationsDelegate

@@ -427,10 +427,10 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
     final l = context.l10n;
     final upcoming =
         booking.isSlot &&
-        row['status'] == 'confirmed' &&
+        booking.bookingState == 'confirmed' &&
         booking.start?.isAfter(DateTime.now()) == true;
     final cancellable =
-        (booking.pending || row['status'] == 'confirmed') &&
+        booking.canCancel &&
         {AiPanel.cancel, AiPanel.bookings, AiPanel.upcoming}.contains(panel);
     final statusColor = booking.pending
         ? const Color(0xff875000)
@@ -511,7 +511,10 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
             alignment: WrapAlignment.spaceBetween,
             children: [
               TextButton.icon(
-                onPressed: () => context.push('/memberships/${booking.id}'),
+                onPressed: () async {
+                  await context.push('/memberships/${booking.id}');
+                  if (current) refresh();
+                },
                 icon: const Icon(Icons.receipt_long_outlined),
                 label: Text(tr('التفاصيل', 'Details')),
               ),
@@ -543,6 +546,7 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
   }
 
   Future<void> cancel(Membership b) async {
+    if (!b.canCancel) return;
     if (!await confirmAi(
           context,
           tr('إلغاء الحجز؟', 'Cancel booking?'),

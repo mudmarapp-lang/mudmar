@@ -16,6 +16,7 @@ class Payment extends DomainModel
     {
         return [
             'amount_riyal' => WholeRiyal::class,
+            'review_after' => 'datetime',
             'checkout_url' => 'encrypted', 'checkout_expires_at' => 'datetime', 'needs_review' => 'boolean', 'paid_at' => 'datetime',
         ];
     }

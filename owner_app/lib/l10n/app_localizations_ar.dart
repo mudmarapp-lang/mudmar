@@ -923,4 +923,59 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sessionsAfter => 'بعد التأكيد';
+
+  @override
+  String get bookingPaymentUnpaid => 'غير مدفوع';
+
+  @override
+  String get bookingPaymentProcessing => 'جارٍ التحقق من الدفع';
+
+  @override
+  String get bookingPaymentPaid => 'مدفوع';
+
+  @override
+  String get bookingPaymentPartial => 'مدفوع جزئياً';
+
+  @override
+  String get bookingPaymentRefunded => 'مسترد';
+
+  @override
+  String get bookingPaymentPartiallyRefunded => 'مسترد جزئياً';
+
+  @override
+  String get bookingPaymentReview => 'الدفع يحتاج إلى مراجعة';
+
+  @override
+  String get accessPaymentRequired =>
+      'يجب تحصيل المبلغ قبل الدخول. رمز QR يعرّف حجزك.';
+
+  @override
+  String get accessUpcoming => 'حجزك مؤكد. يتاح الدخول عند وقت البداية.';
+
+  @override
+  String get accessUsed => 'تم تسجيل الدخول لهذه الزيارة.';
+
+  @override
+  String get accessExhausted => 'تم استخدام جميع الجلسات.';
+
+  @override
+  String get accessRevoked => 'الدخول غير متاح. تواصل مع المنشأة.';
+
+  @override
+  String get bookingPendingDeadline => 'آخر موعد للتأكيد';
+
+  @override
+  String get cancelBookingAction => 'إلغاء الحجز';
+
+  @override
+  String get cancelBookingQuestion => 'هل تريد إلغاء هذا الحجز؟';
+
+  @override
+  String get collectPaymentAction => 'تسجيل تحصيل المبلغ';
+
+  @override
+  String get collectPaymentQuestion => 'أكد استلام كامل المبلغ المتبقي.';
+
+  @override
+  String get refreshBooking => 'تحديث الحجز';
 }

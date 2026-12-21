@@ -13,6 +13,7 @@ import '../places/place_widgets.dart';
 import 'operations_repository.dart';
 
 import 'operation_widgets.dart';
+import '../places/organization_screen.dart' show requestId;
 
 class OperationalBookingScreen extends ConsumerStatefulWidget {
   const OperationalBookingScreen({super.key, required this.id});
@@ -25,23 +26,105 @@ class OperationalBookingScreen extends ConsumerStatefulWidget {
 class _OperationalBookingState extends ConsumerState<OperationalBookingScreen> {
   late Future<OperationalBooking> future;
   bool confirming = false;
+  String collectionKey = requestId();
+  int? collectionAmount;
   @override
   void initState() {
     super.initState();
     future = ref.read(operationsProvider).booking(widget.id);
   }
 
-  Future<void> confirmSlot() async {
+  Future<void> refresh() async {
+    if (confirming) return;
+    final request = ref.read(operationsProvider).booking(widget.id);
+    setState(() {
+      future = request;
+    });
+    try {
+      await request;
+    } catch (_) {
+      /* FutureBuilder renders the error. */
+    }
+  }
+
+  Future<void> confirmBooking() async {
     setState(() => confirming = true);
     try {
-      final booking = await ref.read(operationsProvider).confirmSlot(widget.id);
-      if (mounted) setState(() => future = Future.value(booking));
+      final booking = await ref
+          .read(operationsProvider)
+          .confirmBooking(widget.id);
+      if (mounted) {
+        setState(() {
+          future = Future.value(booking);
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failureMessage(context, error))));
-      setState(() => future = ref.read(operationsProvider).booking(widget.id));
+      setState(() {
+        future = ref.read(operationsProvider).booking(widget.id);
+      });
+    } finally {
+      if (mounted) setState(() => confirming = false);
+    }
+  }
+
+  Future<void> perform(
+    OperationalBooking booking, {
+    required bool collect,
+  }) async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(
+          collect
+              ? dialog.l10n.collectPaymentQuestion
+              : dialog.l10n.cancelBookingQuestion,
+        ),
+        content: collect ? Text(money(dialog, booking.outstanding!)) : null,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(dialog.l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(dialog.l10n.confirm),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    setState(() => confirming = true);
+    if (collectionAmount != booking.outstanding) {
+      collectionKey = requestId();
+      collectionAmount = booking.outstanding;
+    }
+    try {
+      final repository = ref.read(operationsProvider);
+      final updated = collect
+          ? await repository.collectPayment(
+              booking.id,
+              booking.outstanding!,
+              collectionKey,
+            )
+          : await repository.cancelBooking(booking.id);
+      if (mounted) {
+        setState(() {
+          future = Future.value(updated);
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failureMessage(context, error))));
+        setState(() {
+          future = ref.read(operationsProvider).booking(widget.id);
+        });
+      }
     } finally {
       if (mounted) setState(() => confirming = false);
     }
@@ -52,30 +135,51 @@ class _OperationalBookingState extends ConsumerState<OperationalBookingScreen> {
     future: future,
     builder: (context, snapshot) => PlacePage(
       title: context.l10n.bookingDetailsTitle,
+      actions: [
+        IconButton(
+          tooltip: context.l10n.refreshBooking,
+          onPressed: confirming ? null : refresh,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
       subtitle: snapshot.data?.reference ?? '',
-      footer: snapshot.data?.canConfirm == true
+      footer: snapshot.data?.allows('collect_payment') == true
           ? FilledButton(
-              onPressed: confirming ? null : confirmSlot,
+              onPressed: confirming
+                  ? null
+                  : () => perform(snapshot.requireData, collect: true),
+              child: Text(context.l10n.collectPaymentAction),
+            )
+          : snapshot.data?.canConfirm == true
+          ? FilledButton(
+              onPressed: confirming ? null : confirmBooking,
               child: Text(context.l10n.confirmBooking),
             )
           : snapshot.data?.canCheckIn == true
           ? FilledButton(
-              onPressed: () => context.push(
-                '/check-in',
-                extra: <String, Object?>{
-                  'place_id': snapshot.requireData.placeId,
-                  'code': snapshot.requireData.reference,
-                },
-              ),
+              onPressed: () async {
+                await context.push(
+                  '/check-in',
+                  extra: <String, Object?>{
+                    'place_id': snapshot.requireData.placeId,
+                    'code': snapshot.requireData.reference,
+                  },
+                );
+                if (mounted) {
+                  setState(() {
+                    future = ref.read(operationsProvider).booking(widget.id);
+                  });
+                }
+              },
               child: Text(context.l10n.confirmCheckIn),
             )
           : null,
       child: snapshot.hasError
           ? StatusView(
               message: failureMessage(context, snapshot.error),
-              onRetry: () => setState(
-                () => future = ref.read(operationsProvider).booking(widget.id),
-              ),
+              onRetry: () => setState(() {
+                future = ref.read(operationsProvider).booking(widget.id);
+              }),
             )
           : !snapshot.hasData
           ? StatusView(message: context.l10n.loading, loading: true)
@@ -94,7 +198,7 @@ class _OperationalBookingState extends ConsumerState<OperationalBookingScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${operationStatus(context, booking.status)} · ${paymentLabel(context, booking.paymentState)}',
+              '${operationStatus(context, booking.status)} · ${bookingPaymentLabel(context, booking)}',
               style: const TextStyle(
                 color: AppColors.brand,
                 fontWeight: FontWeight.w700,
@@ -113,6 +217,10 @@ class _OperationalBookingState extends ConsumerState<OperationalBookingScreen> {
           ],
         ),
       ),
+      if (booking.accessStatus != null) ...[
+        const SizedBox(height: 12),
+        Text(accessLabel(context, booking.accessStatus)),
+      ],
       const SizedBox(height: 12),
       OwnerSurface(
         radius: 20,
@@ -124,8 +232,11 @@ class _OperationalBookingState extends ConsumerState<OperationalBookingScreen> {
               context.l10n.bookingResource,
               booking.resourceName ?? booking.packageName ?? '—',
             ),
-            dataRow(context.l10n.startTime, timeLabel(context, booking.starts)),
-            dataRow(context.l10n.endTime, timeLabel(context, booking.ends)),
+            dataRow(
+              context.l10n.startTime,
+              dateTimeLabel(context, booking.starts),
+            ),
+            dataRow(context.l10n.endTime, dateTimeLabel(context, booking.ends)),
             if (booking.total != null)
               dataRow(
                 context.l10n.bookingTotal,
@@ -150,6 +261,11 @@ class _OperationalBookingState extends ConsumerState<OperationalBookingScreen> {
         onPressed: () => context.push('/bookings/${booking.id}/history'),
         child: Text(context.l10n.bookingHistory),
       ),
+      if (booking.allows('cancel'))
+        OutlinedButton(
+          onPressed: confirming ? null : () => perform(booking, collect: false),
+          child: Text(context.l10n.cancelBookingAction),
+        ),
       if (booking.createdBy != null) ...[
         const SizedBox(height: 16),
         Text(
@@ -233,7 +349,7 @@ class _BookingRecordsState extends ConsumerState<BookingRecordsScreen> {
         child: OwnerValue(
           label: '${record['created_at']}',
           value: widget.collection == 'payments'
-              ? '${paymentLabel(context, record['status'] as String?)} · ${money(context, record['amount_riyal'] as int)}'
+              ? '${record['needs_review'] == true ? context.l10n.bookingPaymentReview : paymentLabel(context, (record['payment_status'] ?? record['status']) as String?)} · ${money(context, record['amount_riyal'] as int)}'
               : operationStatus(context, record['to_status'] as String),
         ),
       ),

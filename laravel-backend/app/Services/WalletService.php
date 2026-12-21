@@ -52,15 +52,21 @@ class WalletService
         $eligible = $this->access->eligible($booking);
         $code = $from && $until ? $this->access->code($booking) : null;
         $revoked = $code !== null && AccessPass::where('token_hash', hash('sha256', $code))->whereNotNull('revoked_at')->exists();
-        $state = $booking->status;
+        $lifecycle = app(BookingLifecycle::class)->snapshot($booking);
+        $state = $lifecycle['booking_status'];
         if ($state === 'confirmed') {
-            $state = $revoked ? 'revoked' : ($eligible ? ($booking->type === 'slot' ? 'confirmed' : 'active') : 'expired');
+            $state = match ($lifecycle['access_status']) {
+                'available' => 'active', 'payment_required' => 'payment_required', 'upcoming' => 'upcoming', 'used' => 'used',
+                default => $revoked ? 'revoked' : 'expired',
+            };
         }
-        $labels = ['pending' => 'بانتظار التأكيد', 'confirmed' => 'مؤكد', 'active' => 'نشط', 'completed' => 'مكتمل', 'cancelled' => 'ملغى', 'expired' => 'منتهي', 'revoked' => 'غير صالح'];
+        $labels = ['pending' => 'بانتظار التأكيد', 'confirmed' => 'مؤكد', 'active' => 'نشط', 'completed' => 'مكتمل', 'cancelled' => 'ملغى', 'expired' => 'منتهي', 'revoked' => 'غير صالح', 'payment_required' => 'يجب الدفع قبل الدخول', 'upcoming' => 'الدخول عند وقت البداية', 'used' => 'تم تسجيل الدخول'];
         $place = $booking->place;
         $destination = $place->latitude !== null && $place->longitude !== null ? $place->latitude.','.$place->longitude : $place->name.' '.$place->address;
 
         return [
+            'booking_status' => $lifecycle['booking_status'], 'payment_status' => $lifecycle['payment_status'],
+            'access_status' => $lifecycle['access_status'], 'blocked_reason' => $lifecycle['blocked_reason'],
             'type' => $booking->type, 'reference' => $booking->reference,
             'place' => $place->name, 'address' => $place->address ?? '',
             'latitude' => $place->latitude, 'longitude' => $place->longitude,

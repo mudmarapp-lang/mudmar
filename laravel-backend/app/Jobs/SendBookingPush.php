@@ -53,6 +53,8 @@ class SendBookingPush implements ShouldQueue
             [$title, $body] = match ($this->event) {
                 'confirmed' => ['تم تأكيد الحجز', "حجزك{$location} مؤكد. يمكنك عرض التفاصيل في حجوزاتي."],
                 'cancelled' => ['تم إلغاء الحجز', "أُلغي حجزك{$location}."],
+                'expired' => ['انتهى الحجز', "انتهت صلاحية حجزك{$location}."],
+                'completed' => ['اكتمل الحجز', "اكتمل حجزك{$location}."],
             };
         }
         $push->send($booking->user, $title, $body, $booking->id);

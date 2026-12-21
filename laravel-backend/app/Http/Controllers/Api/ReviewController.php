@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\BookingResource;
 use App\Models\Booking;
 use App\Models\Place;
 use App\Models\Review;
+use App\Services\BookingLifecycle;
+use App\Services\BookingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -30,10 +33,12 @@ class ReviewController extends Controller
         $this->visible($place);
         $data = $request->validate(['page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:50']);
 
-        return $request->user()->bookings()->where('place_id', $place->id)
-            ->where('status', 'completed')->whereDoesntHave('review')
-            ->with('slotBooking:id,booking_id,starts_at')->orderByDesc('created_at')->orderByDesc('id')
-            ->paginate($data['per_page'] ?? 10)->withQueryString();
+        $query = $request->user()->bookings()->getQuery()->where('place_id', $place->id);
+        app(BookingLifecycle::class)->filterStatus($query, 'completed');
+
+        return $query->whereDoesntHave('review')
+            ->with(['slotBooking', 'packageBooking.customerPackage'])->orderByDesc('created_at')->orderByDesc('id')
+            ->paginate($data['per_page'] ?? 10)->withQueryString()->through(fn ($booking) => (new BookingResource($booking))->resolve($request));
     }
 
     public function store(Request $request, Booking $booking): JsonResponse
@@ -53,9 +58,10 @@ class ReviewController extends Controller
         $review = DB::transaction(function () use ($booking, $data): Review {
             $locked = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
             abort_if($locked->review()->exists(), 409, 'سبق أن أضفت تقييمًا لهذا الحجز.');
-            abort_unless($locked->status === 'completed', 422, 'يمكن تقييم الحجوزات المكتملة فقط.');
+            abort_unless(app(BookingLifecycle::class)->status($locked) === 'completed', 422, 'يمكن تقييم الحجوزات المكتملة فقط.');
             abort_if($data['visit_date'] < $locked->created_at->toDateString(), 422, 'تاريخ الزيارة يجب أن يكون بعد إنشاء الحجز.');
             $this->visible($locked->place);
+            app(BookingService::class)->finishIfDue($locked);
 
             return Review::create([
                 'booking_id' => $locked->id, 'user_id' => $locked->user_id, 'place_id' => $locked->place_id,

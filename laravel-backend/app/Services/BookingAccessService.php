@@ -10,19 +10,7 @@ class BookingAccessService
 {
     public function eligible(Booking $booking): bool
     {
-        if ($booking->status !== 'confirmed') {
-            return false;
-        }
-        if ($booking->type === 'slot') {
-            return $booking->slotBooking !== null && $booking->slotBooking->ends_at->isFuture()
-                && ! $booking->accessPasses()->whereNotNull('revoked_at')->exists();
-        }
-        $membership = $booking->packageBooking?->customerPackage;
-
-        return $membership !== null && $membership->status === 'active'
-            && $membership->activated_at->lessThanOrEqualTo(now()) && $membership->expires_at->isFuture()
-            && ($membership->remaining_sessions === null || $membership->remaining_sessions > 0)
-            && ! $membership->accessPasses()->whereNotNull('revoked_at')->exists();
+        return app(BookingLifecycle::class)->passBlocked($booking) === null;
     }
 
     public function code(Booking $booking): string
@@ -43,14 +31,14 @@ class BookingAccessService
             }
             abort_unless($this->eligible($booking), 422, 'Booking is not eligible for an access pass.');
             $code = $this->code($booking);
-            $relation = $booking->type === 'slot' ? $booking->accessPasses() : $membership->accessPasses();
+            $relation = $booking->accessPasses();
             $from = $booking->type === 'slot' ? $booking->slotBooking->starts_at : $membership->activated_at;
             $until = $booking->type === 'slot' ? $booking->slotBooking->ends_at : $membership->expires_at;
-            $pass = $relation->firstOrCreate(['token_hash' => hash('sha256', $code)], ['valid_from' => $from, 'valid_until' => $until]);
+            $pass = $relation->firstOrCreate(['token_hash' => hash('sha256', $code)], ['valid_from' => $from, 'valid_until' => $until, 'customer_package_id' => $membership?->id]);
             abort_if($pass->revoked_at !== null, 422, 'Access pass has been revoked.');
-            $pass->update(['valid_from' => $from, 'valid_until' => $until]);
+            $pass->update(['valid_from' => $from, 'valid_until' => $until, 'customer_package_id' => $membership?->id]);
 
-            return ['code' => $code, 'valid_from' => $from, 'valid_until' => $until];
+            return ['code' => $code, 'valid_from' => $from, 'valid_until' => $until, 'access_status' => app(BookingLifecycle::class)->snapshot($booking)['access_status'], 'blocked_reason' => app(BookingLifecycle::class)->admissionBlocked($booking)];
         });
     }
 
@@ -62,7 +50,7 @@ class BookingAccessService
         $start = $booking?->type === 'slot' ? $booking->slotBooking?->starts_at : $booking?->packageBooking?->customerPackage?->activated_at;
         $end = $booking?->type === 'slot' ? $booking->slotBooking?->ends_at : $booking?->packageBooking?->customerPackage?->expires_at;
 
-        return $booking !== null && $this->eligible($booking) && $pass->revoked_at === null
+        return $booking !== null && app(BookingLifecycle::class)->admissionBlocked($booking) === null && $pass->revoked_at === null
             && $start !== null && $end !== null && $start->lessThanOrEqualTo(now()) && $end->isFuture()
             && $pass->valid_from->lessThanOrEqualTo(now()) && $pass->valid_until->isFuture();
     }

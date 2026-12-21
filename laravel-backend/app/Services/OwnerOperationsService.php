@@ -26,8 +26,7 @@ class OwnerOperationsService
 
     public function paid(int $booking): int
     {
-        return (int) DB::table('payments')->where('booking_id', $booking)->whereIn('status', ['paid', 'partially_refunded', 'refunded'])
-            ->selectRaw('COALESCE(SUM(GREATEST(amount_riyal - COALESCE((SELECT SUM(refunds.amount_riyal) FROM refunds WHERE refunds.payment_id = payments.id AND refunds.status = ?), 0), 0)), 0) AS total', ['succeeded'])->value('total');
+        return app(BookingPayments::class)->paid($booking);
     }
 
     /** @return array<string, mixed> */
@@ -37,21 +36,41 @@ class OwnerOperationsService
         $financial = $this->scope->places($actor, 'payments.view', place: $booking->place_id)->exists();
         $paid = $financial ? $this->paid($booking->id) : null;
 
-        return [
-            'can_check_in' => $this->scope->places($actor, 'checkins.manage', place: $booking->place_id)->exists() && $booking->status === 'confirmed',
+        $lifecycle = app(BookingLifecycle::class);
+        $state = $lifecycle->snapshot($booking);
+        $view = $this->scope->places($actor, 'bookings.view', place: $booking->place_id)->exists();
+        $manage = $view && $this->scope->places($actor, 'bookings.manage', place: $booking->place_id)->exists();
+        $collect = $view && $financial && $this->scope->places($actor, 'payments.collect', place: $booking->place_id)->exists()
+            && $state['booking_status'] === 'confirmed' && app(BookingPayments::class)->outstanding($booking) > 0
+            && $state['payment_status'] !== 'processing' && ! $state['payment_needs_review'];
+        $state['allowed_actions'] = array_values(array_filter([
+            $manage && $lifecycle->canConfirm($booking) ? 'confirm' : null,
+            $manage && $lifecycle->canCancel($booking, true) ? 'cancel' : null,
+            $collect ? 'collect_payment' : null,
+            $this->scope->places($actor, 'checkins.manage', place: $booking->place_id)->exists() && $state['blocked_reason'] === null ? 'check_in' : null,
+        ]));
+        if (! $financial) {
+            $state['payment_status'] = null;
+            $state['payment_needs_review'] = null;
+        }
+
+        return array_merge($state, [
+            'can_confirm' => in_array('confirm', $state['allowed_actions'], true),
+            'can_collect_payment' => $collect,
+            'can_check_in' => in_array('check_in', $state['allowed_actions'], true),
             'id' => $booking->id, 'reference' => $booking->reference, 'organization_id' => $booking->place->organization_id,
             'place_id' => $booking->place_id, 'place_name' => $booking->place->name, 'category_name' => $booking->place->category?->name,
             'resource_name' => $booking->slotBooking?->resource?->name, 'package_name' => $booking->packageBooking?->name_snapshot,
             'customer_name' => $booking->user->name, 'customer_phone' => $booking->user->phone,
             'benefit_type' => $booking->packageBooking?->benefit_type_snapshot, 'remaining_sessions' => $booking->packageBooking?->customerPackage?->remaining_sessions,
-            'valid_until' => $booking->packageBooking?->customerPackage?->expires_at?->toIso8601String(),
-            'type' => $booking->type, 'status' => $booking->status,
+            'valid_until' => $state['valid_until'],
+            'type' => $booking->type, 'status' => $state['booking_status'],
             'starts_at' => $booking->slotBooking?->starts_at?->toIso8601String(), 'ends_at' => $booking->slotBooking?->ends_at?->toIso8601String(),
             'created_at' => $booking->created_at->toIso8601String(),
             'total_riyal' => $financial ? $booking->total_riyal : null, 'collected_riyal' => $paid,
             'outstanding_riyal' => $financial ? max(0, $booking->total_riyal - $paid) : null,
-            'payment_state' => ! $financial ? null : ($paid >= $booking->total_riyal ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid')),
-        ];
+            'payment_state' => $state['payment_status'],
+        ]);
     }
 
     public function day(Builder $query, CarbonImmutable $day): Builder
@@ -68,7 +87,8 @@ class OwnerOperationsService
         $data = $request->validate(['date' => 'sometimes|date_format:Y-m-d']);
         $day = CarbonImmutable::parse($data['date'] ?? now()->toDateString(), 'Asia/Riyadh')->startOfDay();
         $visible = $this->bookings($request);
-        $daily = $this->day(clone $visible, $day)->whereIn('status', ['confirmed', 'completed']);
+        $daily = $this->day(clone $visible, $day)->where(fn ($q) => $q->where(fn ($q) => app(BookingLifecycle::class)->filterStatus($q, 'confirmed'))
+            ->orWhere(fn ($q) => app(BookingLifecycle::class)->filterStatus($q, 'completed')));
         $counts = (clone $daily)->selectRaw("COUNT(*) AS total, COUNT(*) FILTER (WHERE type = 'slot') AS slots, COUNT(*) FILTER (WHERE type = 'package') AS packages")->first();
         $filters = $this->scope->filters($request);
         $financialPlaces = $this->scope->places($request->user(), 'payments.view', $filters['organization_id'] ?? null, $filters['place_id'] ?? null);

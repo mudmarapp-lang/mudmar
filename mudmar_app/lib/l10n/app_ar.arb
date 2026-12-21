@@ -9,7 +9,7 @@
   "checkingPayment": "جارٍ التحقق من الدفع",
   "paymentFailed": "تعذّر الدفع",
   "paymentPending": "بانتظار الدفع",
-  "paymentReview": "تم استلام المبلغ. تواصل مع الدعم لمراجعة الحجز.",
+  "paymentReview": "الدفع يحتاج إلى مراجعة. يرجى التواصل مع الدعم بخصوص هذا الحجز.",
   "paymentReceived": "تم الدفع",
   "checkAgain": "تحقق مرة أخرى",
   "payToConfirm": "ادفع إلكترونيًا لتأكيد الحجز",
@@ -299,7 +299,12 @@
   "findMyLocationAgain": "إعادة تحديد موقعي",
   "unableToLoadPlaces": "تعذّر تحميل الأماكن",
   "unableToLoadSomePlaces": "تعذّر تحميل بعض الأماكن",
-  "noPlacesMatchYourSearchWithinKm": "لا توجد أماكن تطابق بحثك ضمن ٧ كم",
+  "noPlacesMatchYourSearchWithinKm": "لا توجد أماكن تطابق بحثك ضمن {radius} كم",
+  "@noPlacesMatchYourSearchWithinKm": {
+    "placeholders": {
+      "radius": {"type": "String"}
+    }
+  },
   "adjustFilters": "تعديل التصفية",
   "openSettings": "فتح الإعدادات",
   "unrated": "بلا تقييم",
@@ -1156,5 +1161,28 @@
   "addToGoogleWallet": "الإضافة إلى محفظة Google",
   "walletAdding": "جارٍ الإضافة إلى المحفظة…",
   "walletAddFailed": "تعذرت الإضافة إلى المحفظة. حاول مرة أخرى.",
-  "walletRetry": "إعادة التحقق من توفر المحفظة"
+  "walletRetry": "إعادة التحقق من توفر المحفظة",
+  "membershipValidity": "صلاحية الاشتراك",
+  "bookingDate": "تاريخ الحجز",
+  "validityDuration": "مدة الصلاحية",
+  "sessionsRemaining": "الجلسات المتبقية",
+  "paymentDetails": "تفاصيل الدفع",
+  "bookingNotes": "ملاحظات الحجز",
+  "bookingReference": "رقم الحجز",
+  "bookingCancelled": "ملغي",
+  "bookingPaymentUnpaid": "غير مدفوع",
+  "bookingPaymentProcessing": "جارٍ التحقق من الدفع",
+  "bookingPaymentPaid": "مدفوع",
+  "bookingPaymentPartial": "مدفوع جزئياً",
+  "bookingPaymentRefunded": "مسترد",
+  "bookingPaymentPartiallyRefunded": "مسترد جزئياً",
+  "bookingPaymentReview": "الدفع يحتاج إلى مراجعة",
+  "accessPaymentRequired": "يجب تحصيل المبلغ قبل الدخول. رمز QR يعرّف حجزك.",
+  "accessUpcoming": "حجزك مؤكد. يتاح الدخول عند وقت البداية.",
+  "accessUsed": "تم تسجيل الدخول لهذه الزيارة.",
+  "accessExhausted": "تم استخدام جميع الجلسات.",
+  "accessRevoked": "الدخول غير متاح. تواصل مع المنشأة.",
+  "bookingPendingDeadline": "آخر موعد للتأكيد",
+  "cancelBookingAction": "إلغاء الحجز",
+  "cancelBookingQuestion": "هل تريد إلغاء هذا الحجز؟"
 }

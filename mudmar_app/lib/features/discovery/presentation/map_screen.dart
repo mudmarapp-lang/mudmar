@@ -612,13 +612,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 !feed.hasError &&
                 _locationFailure == null &&
                 !feed.isLoading &&
-                venues.isEmpty)
+                venues.isEmpty &&
+                _radiusDraft == null)
               PositionedDirectional(
                 end: 72,
                 start: 16,
                 bottom: 88,
                 child: _message(
-                  context.l10n.noPlacesMatchYourSearchWithinKm,
+                  context.l10n.noPlacesMatchYourSearchWithinKm(
+                    formatNumber(selectedRadius, context.l10n.localeName),
+                  ),
                   () => showMapFilters(context, ref, fixedRadius: true),
                   context.l10n.adjustFilters,
                 ),

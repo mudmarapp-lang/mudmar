@@ -1891,6 +1891,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'After confirmation'**
   String get sessionsAfter;
+
+  /// No description provided for @bookingPaymentUnpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid'**
+  String get bookingPaymentUnpaid;
+
+  /// No description provided for @bookingPaymentProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment processing'**
+  String get bookingPaymentProcessing;
+
+  /// No description provided for @bookingPaymentPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get bookingPaymentPaid;
+
+  /// No description provided for @bookingPaymentPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially paid'**
+  String get bookingPaymentPartial;
+
+  /// No description provided for @bookingPaymentRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded'**
+  String get bookingPaymentRefunded;
+
+  /// No description provided for @bookingPaymentPartiallyRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially refunded'**
+  String get bookingPaymentPartiallyRefunded;
+
+  /// No description provided for @bookingPaymentReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment needs review'**
+  String get bookingPaymentReview;
+
+  /// No description provided for @accessPaymentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment must be collected before entry. This QR identifies your booking.'**
+  String get accessPaymentRequired;
+
+  /// No description provided for @accessUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Your booking is confirmed. Entry opens at the start time.'**
+  String get accessUpcoming;
+
+  /// No description provided for @accessUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry has already been recorded for this visit.'**
+  String get accessUsed;
+
+  /// No description provided for @accessExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'All sessions have been used.'**
+  String get accessExhausted;
+
+  /// No description provided for @accessRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry is unavailable. Contact the venue.'**
+  String get accessRevoked;
+
+  /// No description provided for @bookingPendingDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmation deadline'**
+  String get bookingPendingDeadline;
+
+  /// No description provided for @cancelBookingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel booking'**
+  String get cancelBookingAction;
+
+  /// No description provided for @cancelBookingQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this booking?'**
+  String get cancelBookingQuestion;
+
+  /// No description provided for @collectPaymentAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Record payment received'**
+  String get collectPaymentAction;
+
+  /// No description provided for @collectPaymentQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm that you have received the full outstanding amount.'**
+  String get collectPaymentQuestion;
+
+  /// No description provided for @refreshBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh booking'**
+  String get refreshBooking;
 }
 
 class _AppLocalizationsDelegate

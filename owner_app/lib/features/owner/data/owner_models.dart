@@ -120,10 +120,16 @@ class OwnerBooking {
       placeId = integer(json, 'place_id'),
       reference = json['reference'] as String,
       type = json['type'] as String,
-      status = json['status'] as String,
-      totalRiyal = integer(json, 'total_riyal'),
+      status = (json['booking_status'] ?? json['status']) as String,
+      paymentStatus = json['payment_status'] as String?,
+      paymentNeedsReview = json['payment_needs_review'] == true,
+      accessStatus = json['access_status'] as String?,
+      totalRiyal = json['total_riyal'] as int?,
       createdAt = DateTime.parse(json['created_at'] as String);
-  final int id, placeId, totalRiyal;
+  final int id, placeId;
+  final int? totalRiyal;
+  final bool paymentNeedsReview;
+  final String? paymentStatus, accessStatus;
   final String reference, type, status;
   final DateTime createdAt;
 }

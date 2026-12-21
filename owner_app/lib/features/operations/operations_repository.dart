@@ -10,8 +10,18 @@ final operationsProvider = Provider<OperationsRepository>(
 
 class OperationalBooking {
   OperationalBooking.fromJson(Json data)
-    : canConfirm = data['can_confirm'] == true,
-      canCheckIn = data['can_check_in'] as bool? ?? false,
+    : canConfirm = data.containsKey('allowed_actions')
+          ? (data['allowed_actions'] as List).contains('confirm')
+          : data['can_confirm'] == true,
+      allowedActions = List<String>.from(
+        data['allowed_actions'] as List? ?? const [],
+      ),
+      accessStatus = data['access_status'] as String?,
+      blockedReason = data['blocked_reason'] as String?,
+      paymentNeedsReview = data['payment_needs_review'] == true,
+      canCheckIn = data.containsKey('allowed_actions')
+          ? (data['allowed_actions'] as List).contains('check_in')
+          : data['can_check_in'] as bool? ?? false,
       id = data['id'] as int,
       placeId = data['place_id'] as int,
       reference = data['reference'] as String,
@@ -24,16 +34,24 @@ class OperationalBooking {
       remainingSessions = data['remaining_sessions'] as int?,
       validUntil = DateTime.tryParse(data['valid_until'] as String? ?? ''),
       type = data['type'] as String,
-      status = data['status'] as String,
-      paymentState = data['payment_state'] as String?,
+      status = (data['booking_status'] ?? data['status']) as String,
+      paymentState =
+          (data['payment_status'] ?? data['payment_state']) as String?,
       total = data['total_riyal'] as int?,
       collected = data['collected_riyal'] as int?,
       outstanding = data['outstanding_riyal'] as int?,
-      starts = DateTime.tryParse(data['starts_at'] as String? ?? ''),
-      ends = DateTime.tryParse(data['ends_at'] as String? ?? ''),
+      starts = DateTime.tryParse(
+        (data['valid_from'] ?? data['starts_at']) as String? ?? '',
+      ),
+      ends = DateTime.tryParse(
+        (data['valid_until'] ?? data['ends_at']) as String? ?? '',
+      ),
       notes = data['notes'] as String? ?? '',
       createdBy = data['created_by'] as String?;
-  final bool canConfirm, canCheckIn;
+  final bool canConfirm, canCheckIn, paymentNeedsReview;
+  final List<String> allowedActions;
+  final String? accessStatus, blockedReason;
+  bool allows(String action) => allowedActions.contains(action);
   final int id, placeId;
   final String reference,
       placeName,
@@ -100,8 +118,20 @@ class OperationsRepository {
   );
   Future<OperationalBooking> booking(int id) async =>
       OperationalBooking.fromJson(await get('owner/bookings/$id'));
-  Future<OperationalBooking> confirmSlot(int id) async =>
+  Future<OperationalBooking> confirmBooking(int id) async =>
       OperationalBooking.fromJson(await post('owner/bookings/$id/confirm', {}));
+  Future<OperationalBooking> collectPayment(
+    int id,
+    int amount,
+    String key,
+  ) async => OperationalBooking.fromJson(
+    await post('owner/bookings/$id/collect-payment', {
+      'amount_riyal': amount,
+      'idempotency_key': key,
+    }),
+  );
+  Future<OperationalBooking> cancelBooking(int id) async =>
+      OperationalBooking.fromJson(await post('owner/bookings/$id/cancel', {}));
   Future<Page<OwnerPlace>> places(PageQuery query, String permission) => list(
     'owner/places',
     PageQuery(

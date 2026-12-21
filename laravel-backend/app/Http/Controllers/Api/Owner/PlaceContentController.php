@@ -8,7 +8,9 @@ use App\Models\Package;
 use App\Models\Place;
 use App\Models\PlaceImage;
 use App\Models\Resource;
+use App\Services\BookingLifecycle;
 use App\Services\OwnerAccessService;
+use App\Services\OwnerOperationsService;
 use App\Services\ResourceScheduleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,12 +40,13 @@ class PlaceContentController extends Controller
                 ->when(array_key_exists('is_active', $filters), fn ($q) => $q->where('is_active', $filters['is_active']));
         }
         if (in_array($collection, ['reviews', 'bookings'], true)) {
-            $query->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            $query->when($filters['status'] ?? null, fn ($q, $status) => $collection === 'bookings' ? app(BookingLifecycle::class)->filterStatus($q, $status) : $q->where('status', $status))
                 ->when($filters['from'] ?? null, fn ($q, $from) => $q->whereDate('created_at', '>=', $from))
                 ->when($filters['to'] ?? null, fn ($q, $to) => $q->whereDate('created_at', '<=', $to));
         }
         if ($collection === 'bookings') {
-            $query->when($filters['type'] ?? null, fn ($q, $type) => $q->where('type', $type));
+            $request->validate(['status' => 'sometimes|in:pending,confirmed,completed,cancelled,expired']);
+            $query->with(['place.category', 'user', 'slotBooking.resource', 'packageBooking.customerPackage'])->when($filters['type'] ?? null, fn ($q, $type) => $q->where('type', $type));
         }
         if ($collection === 'images') {
             $query->orderBy('sort_order');
@@ -52,7 +55,9 @@ class PlaceContentController extends Controller
             $query->when(array_key_exists('weekday', $filters), fn ($q) => $q->where('weekday', $filters['weekday']))->orderBy('weekday')->orderBy('opens_at');
         }
 
-        return $query->orderBy($idColumn)->paginate($page['per_page'])->withQueryString();
+        $result = $query->orderBy($idColumn)->paginate($page['per_page'])->withQueryString();
+
+        return $collection === 'bookings' ? $result->through(fn ($booking) => app(OwnerOperationsService::class)->summary($booking, $request->user())) : $result;
     }
 
     public function resource(Request $request, Organization $organization, Place $place, Resource $resource): JsonResponse

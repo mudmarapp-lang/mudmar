@@ -20,6 +20,16 @@ String timeLabel(BuildContext context, DateTime? date) => date == null
         'HH:mm',
         Localizations.localeOf(context).languageCode,
       ).format(date.toUtc().add(const Duration(hours: 3)));
+String dateTimeLabel(BuildContext context, DateTime? date) => date == null
+    ? '—'
+    : DateFormat(
+        'yyyy/MM/dd HH:mm',
+        Localizations.localeOf(context).languageCode,
+      ).format(date.toUtc().add(const Duration(hours: 3)));
+String bookingPaymentLabel(BuildContext context, OperationalBooking booking) =>
+    booking.paymentNeedsReview
+    ? context.l10n.bookingPaymentReview
+    : paymentLabel(context, booking.paymentState);
 String operationFailure(BuildContext context, Object? error) =>
     error is ApiFailure && error.statusCode == 409
     ? context.l10n.priceChanged
@@ -34,6 +44,7 @@ String operationStatus(BuildContext context, String status) => switch (status) {
   _ => context.l10n.statusPending,
 };
 String paymentLabel(BuildContext context, String? value) => switch (value) {
+  'processing' => context.l10n.bookingPaymentProcessing,
   'paid' => context.l10n.paidLabel,
   'partial' => context.l10n.partialPaidLabel,
   'unpaid' || 'pending' => context.l10n.unpaidLabel,
@@ -41,6 +52,17 @@ String paymentLabel(BuildContext context, String? value) => switch (value) {
   'partially_refunded' => context.l10n.partiallyRefundedLabel,
   'failed' => context.l10n.paymentFailedLabel,
   _ => context.l10n.noFinancialAccess,
+};
+
+String accessLabel(BuildContext context, String? state) => switch (state) {
+  'payment_required' => context.l10n.accessPaymentRequired,
+  'upcoming' => context.l10n.accessUpcoming,
+  'used' => context.l10n.accessUsed,
+  'exhausted' => context.l10n.accessExhausted,
+  'available' => context.l10n.confirmCheckIn,
+  'awaiting_confirmation' => context.l10n.statusPending,
+  'expired' => context.l10n.statusExpired,
+  _ => context.l10n.accessRevoked,
 };
 
 class BookingCard extends StatelessWidget {
@@ -63,7 +85,7 @@ class BookingCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${operationStatus(context, booking.status)}${booking.paymentState == null ? '' : ' · ${paymentLabel(context, booking.paymentState)}'}',
+              '${operationStatus(context, booking.status)}${booking.paymentState == null ? '' : ' · ${bookingPaymentLabel(context, booking)}'}',
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.brand,
@@ -77,7 +99,7 @@ class BookingCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${timeLabel(context, booking.starts)}–${timeLabel(context, booking.ends)} · ${booking.placeName}',
+              '${dateTimeLabel(context, booking.starts)} — ${dateTimeLabel(context, booking.ends)} · ${booking.placeName}',
               style: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
             if (booking.total != null) ...[

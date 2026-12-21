@@ -9,7 +9,7 @@
   "checkingPayment": "Checking payment",
   "paymentFailed": "Payment failed",
   "paymentPending": "Payment pending",
-  "paymentReview": "Payment received. Please contact support about this booking.",
+  "paymentReview": "Payment needs review. Please contact support about this booking.",
   "paymentReceived": "Payment received",
   "checkAgain": "Check again",
   "payToConfirm": "Pay online to confirm",
@@ -299,7 +299,12 @@
   "findMyLocationAgain": "Find my location again",
   "unableToLoadPlaces": "Unable to load places",
   "unableToLoadSomePlaces": "Unable to load some places",
-  "noPlacesMatchYourSearchWithinKm": "No places match your search within 7 km",
+  "noPlacesMatchYourSearchWithinKm": "No places match your search within {radius} km",
+  "@noPlacesMatchYourSearchWithinKm": {
+    "placeholders": {
+      "radius": {"type": "String"}
+    }
+  },
   "adjustFilters": "Adjust filters",
   "openSettings": "Open settings",
   "unrated": "Unrated",
@@ -1156,5 +1161,28 @@
   "addToGoogleWallet": "Add to Google Wallet",
   "walletAdding": "Adding to wallet…",
   "walletAddFailed": "Unable to add to wallet. Please try again.",
-  "walletRetry": "Check wallet availability again"
+  "walletRetry": "Check wallet availability again",
+  "membershipValidity": "Membership validity",
+  "bookingDate": "Booking date",
+  "validityDuration": "Validity period",
+  "sessionsRemaining": "Sessions remaining",
+  "paymentDetails": "Payment details",
+  "bookingNotes": "Booking notes",
+  "bookingReference": "Booking reference",
+  "bookingCancelled": "Cancelled",
+  "bookingPaymentUnpaid": "Unpaid",
+  "bookingPaymentProcessing": "Payment processing",
+  "bookingPaymentPaid": "Paid",
+  "bookingPaymentPartial": "Partially paid",
+  "bookingPaymentRefunded": "Refunded",
+  "bookingPaymentPartiallyRefunded": "Partially refunded",
+  "bookingPaymentReview": "Payment needs review",
+  "accessPaymentRequired": "Payment must be collected before entry. This QR identifies your booking.",
+  "accessUpcoming": "Your booking is confirmed. Entry opens at the start time.",
+  "accessUsed": "Entry has already been recorded for this visit.",
+  "accessExhausted": "All sessions have been used.",
+  "accessRevoked": "Entry is unavailable. Contact the venue.",
+  "bookingPendingDeadline": "Confirmation deadline",
+  "cancelBookingAction": "Cancel booking",
+  "cancelBookingQuestion": "Cancel this booking?"
 }

@@ -16,7 +16,9 @@ Route::prefix('owner')->name('owner.')->middleware(['auth:sanctum', EnsureActive
     Route::get('dashboard', [OperationsController::class, 'dashboard']);
     Route::get('bookings', [OperationsController::class, 'bookings']);
     Route::get('bookings/{booking}', [OperationsController::class, 'booking'])->whereNumber('booking');
-    Route::post('bookings/{booking}/confirm', [OperationsController::class, 'confirmSlot'])->whereNumber('booking');
+    Route::post('bookings/{booking}/confirm', [OperationsController::class, 'confirmBooking'])->whereNumber('booking');
+    Route::post('bookings/{booking}/collect-payment', [OperationsController::class, 'collectPayment'])->whereNumber('booking');
+    Route::post('bookings/{booking}/cancel', [OperationsController::class, 'cancelBooking'])->whereNumber('booking');
     Route::get('bookings/{booking}/{collection}', [OperationsController::class, 'history'])->whereNumber('booking')->whereIn('collection', ['payments', 'history']);
     Route::get('booking-requests', [OperationsController::class, 'requests']);
     Route::get('booking-requests/{entry}', [OperationsController::class, 'requestDetail'])->whereNumber('entry');

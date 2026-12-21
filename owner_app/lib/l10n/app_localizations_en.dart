@@ -936,4 +936,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionsAfter => 'After confirmation';
+
+  @override
+  String get bookingPaymentUnpaid => 'Unpaid';
+
+  @override
+  String get bookingPaymentProcessing => 'Payment processing';
+
+  @override
+  String get bookingPaymentPaid => 'Paid';
+
+  @override
+  String get bookingPaymentPartial => 'Partially paid';
+
+  @override
+  String get bookingPaymentRefunded => 'Refunded';
+
+  @override
+  String get bookingPaymentPartiallyRefunded => 'Partially refunded';
+
+  @override
+  String get bookingPaymentReview => 'Payment needs review';
+
+  @override
+  String get accessPaymentRequired =>
+      'Payment must be collected before entry. This QR identifies your booking.';
+
+  @override
+  String get accessUpcoming =>
+      'Your booking is confirmed. Entry opens at the start time.';
+
+  @override
+  String get accessUsed => 'Entry has already been recorded for this visit.';
+
+  @override
+  String get accessExhausted => 'All sessions have been used.';
+
+  @override
+  String get accessRevoked => 'Entry is unavailable. Contact the venue.';
+
+  @override
+  String get bookingPendingDeadline => 'Confirmation deadline';
+
+  @override
+  String get cancelBookingAction => 'Cancel booking';
+
+  @override
+  String get cancelBookingQuestion => 'Cancel this booking?';
+
+  @override
+  String get collectPaymentAction => 'Record payment received';
+
+  @override
+  String get collectPaymentQuestion =>
+      'Confirm that you have received the full outstanding amount.';
+
+  @override
+  String get refreshBooking => 'Refresh booking';
 }

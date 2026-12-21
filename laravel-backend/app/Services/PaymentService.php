@@ -37,11 +37,11 @@ class PaymentService
         return DB::transaction(function () use ($booking, $language) {
             $booking = Booking::lockForUpdate()->findOrFail($booking->id);
             abort_unless($booking->total_riyal > 0 && ($booking->confirmation_method === 'online' || $booking->status === 'pending'), 422);
-            $active = $booking->payments()->whereIn('status', ['paid', 'pending'])->orderByRaw("CASE WHEN status = 'paid' THEN 0 ELSE 1 END")->orderByDesc('id')->first();
+            $active = $booking->payments()->whereNotNull('gateway_mode')->whereIn('status', ['paid', 'pending'])->orderByRaw("CASE WHEN status = 'paid' THEN 0 ELSE 1 END")->orderByDesc('id')->first();
             if ($active) {
                 return $active;
             }
-            abort_unless($booking->status === 'pending' && $this->enabled(), 422);
+            abort_unless(app(BookingLifecycle::class)->canPay($booking) && $this->enabled(), 422);
             $slot = $booking->slotBooking;
             if ($slot) {
                 abort_if($slot->hold_expires_at->lte(now()) || $slot->starts_at->lte(now()->addMinutes(self::SESSION_MINUTES)), 422);
@@ -58,6 +58,7 @@ class PaymentService
                 'fallback_method' => $fallback, 'provider' => $provider, 'gateway_mode' => $mode, 'amount_riyal' => $booking->total_riyal,
                 'currency' => $booking->currency, 'idempotency_key' => (string) Str::uuid(), 'status' => 'pending',
                 'checkout_expires_at' => now()->addMinutes(self::SESSION_MINUTES),
+                'review_after' => now()->addMinutes(self::SESSION_MINUTES + config('mudmar.payment_review_minutes')),
             ]);
             $url = $this->gateway($provider, $mode)->checkout($payment, $language);
             $payment->update(['checkout_url' => $url]);
@@ -65,6 +66,8 @@ class PaymentService
                 // Allow the scheduler to reconcile the order after checkout expires.
                 $slot->update(['hold_expires_at' => $payment->checkout_expires_at->copy()->addMinutes(3)->max($slot->hold_expires_at)->min($slot->starts_at)]);
             }
+
+            $booking->update(['pending_expires_at' => $slot?->hold_expires_at ?? $payment->checkout_expires_at->copy()->addMinutes(3)->max(app(BookingLifecycle::class)->deadline($booking))]);
 
             return $payment;
         });
@@ -99,6 +102,9 @@ class PaymentService
         if ($payment->status !== 'pending' && ! ($recheck && $payment->status === 'failed')) {
             return $payment;
         }
+        if (($payment->review_after ?? $payment->checkout_expires_at->copy()->addMinutes(config('mudmar.payment_review_minutes')))->lte(now())) {
+            Payment::whereKey($payment->id)->where('status', 'pending')->update(['needs_review' => true]);
+        }
         $order = $this->gateway($payment->provider, $payment->gateway_mode)->lookup($payment);
 
         return DB::transaction(function () use ($payment, $order, $closed) {
@@ -116,6 +122,9 @@ class PaymentService
             $abandoned = ! $order && ! $payment->provider_reference
                 && ($closed || $payment->checkout_expires_at->lte(now()->subMinutes(2)));
             if ($status === 'pending' && ! $abandoned) {
+                if (($payment->review_after ?? $payment->checkout_expires_at->copy()->addMinutes(config('mudmar.payment_review_minutes')))->lte(now())) {
+                    $payment->update(['needs_review' => true, 'checkout_url' => null]);
+                }
                 if ($order && ($payment->status === 'pending' || ! $payment->provider_reference)) {
                     $payment->update(['status' => 'pending', 'provider_reference' => $order['order_id']]);
                     if ($booking->status === 'pending') {
@@ -127,7 +136,7 @@ class PaymentService
             }
             if ($abandoned || $status === 'failed') {
                 if ($payment->status === 'pending') {
-                    $payment->update(['status' => 'failed', 'provider_reference' => $order['order_id'] ?? null, 'checkout_url' => null]);
+                    $payment->update(['status' => 'failed', 'provider_reference' => $order['order_id'] ?? null, 'checkout_url' => null, 'needs_review' => false]);
                     if ($booking->status === 'pending' && $booking->confirmation_method === 'online'
                         && ! $booking->payments()->whereIn('status', ['pending', 'paid'])->exists()) {
                         $booking->update(['confirmation_method' => $payment->fallback_method ?? 'pay_on_arrival']);
@@ -137,7 +146,7 @@ class PaymentService
                 return $payment;
             }
             $slot = $booking->slotBooking;
-            $review = $booking->status !== 'pending'
+            $review = app(BookingLifecycle::class)->status($booking) !== 'pending'
                 || $booking->payments()->whereKeyNot($payment->id)->whereIn('status', ['pending', 'paid'])->exists()
                 || ($slot && (! $slot->blocks_availability || $slot->starts_at->isPast()));
             $payment->update(['status' => 'paid', 'provider_reference' => $order['order_id'], 'paid_at' => now(), 'checkout_url' => null, 'needs_review' => $review]);

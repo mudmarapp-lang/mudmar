@@ -30,57 +30,12 @@ class OwnerAdmissionService
 
     public function admissionKey(Booking $booking, ?string $operation = null): string
     {
-        if ($booking->type === 'slot') {
-            return 'slot:'.$booking->id;
-        }
-        if ($booking->packageBooking->benefit_type_snapshot === 'session_credits') {
-            return 'session:'.$booking->id.':'.$operation;
-        }
-
-        return 'package:'.$booking->id.':'.now('Asia/Riyadh')->toDateString();
+        return app(BookingLifecycle::class)->admissionKey($booking, $operation);
     }
 
     public function blocked(Booking $booking): ?string
     {
-        if ($booking->status !== 'confirmed') {
-            return 'not_confirmed';
-        }
-        if (! $booking->user->is_active || ! $booking->place->organization->is_active || $booking->place->status !== 'published') {
-            return 'inactive';
-        }
-        $membership = $booking->packageBooking?->customerPackage;
-        if ($booking->type === 'package' && ($membership === null || ($membership->remaining_sessions !== null && $membership->remaining_sessions <= 0))) {
-            return 'exhausted';
-        }
-        if ($booking->type === 'slot' || $booking->packageBooking->benefit_type_snapshot === 'period_access') {
-            $admissions = CheckIn::where(function ($query) use ($booking): void {
-                $query->where('admission_key', $this->admissionKey($booking))->orWhereHas('accessPass', function ($pass) use ($booking): void {
-                    $pass->where('booking_id', $booking->id)->orWhereHas('customerPackage.packageBooking', fn ($package) => $package->where('booking_id', $booking->id));
-                });
-            });
-            if ($booking->type === 'package') {
-                $admissions->where('checked_in_at', '>=', now('Asia/Riyadh')->startOfDay())->where('checked_in_at', '<', now('Asia/Riyadh')->addDay()->startOfDay());
-            }
-            if ($admissions->exists()) {
-                return 'already_checked_in';
-            }
-        }
-        if ($this->operations->paid($booking->id) < $booking->total_riyal) {
-            return 'unpaid';
-        }
-        if (! $this->passes->eligible($booking)) {
-            return 'expired_or_revoked';
-        }
-        $start = $booking->type === 'slot' ? $booking->slotBooking->starts_at : $membership->activated_at;
-        $end = $booking->type === 'slot' ? $booking->slotBooking->ends_at : $membership->expires_at;
-        if ($start->isFuture()) {
-            return 'not_started';
-        }
-        if (! $end->isFuture()) {
-            return 'expired';
-        }
-
-        return null;
+        return app(BookingLifecycle::class)->admissionBlocked($booking);
     }
 
     public function confirm(User $actor, string $code, int $place, string $key): CheckIn
@@ -111,6 +66,8 @@ class OwnerAdmissionService
                 $membership->decrement('remaining_sessions');
                 PackageUsage::create(['customer_package_id' => $membership->id, 'check_in_id' => $checkIn->id, 'sessions_used' => 1, 'used_at' => now()]);
             }
+
+            app(BookingService::class)->finishIfDue($booking->fresh());
 
             return $checkIn;
         });

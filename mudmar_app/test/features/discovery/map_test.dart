@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:mudmar_app/l10n/localization.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ class MapRepository extends DemoVenueRepository {
   final requests = <(VenueQuery, int)>[];
   bool failMore = false;
   bool failFirst = false;
+  bool empty = false;
   Completer<List<VenueAmenity>>? amenityRequest;
   @override
   Future<List<VenueAmenity>> amenities() =>
@@ -34,6 +36,7 @@ class MapRepository extends DemoVenueRepository {
     int perPage = 10,
   }) async {
     requests.add((query, page));
+    if (empty) return const VenuePage(items: [], total: 0);
     if (page == 1 && failFirst) throw Exception('offline');
     if (page == 2 && failMore) throw Exception('offline');
     return VenuePage(
@@ -96,6 +99,7 @@ void main() {
     MapRepository repository, {
     MapGps? gps,
     MapPlaces? places,
+    String locale = 'ar',
   }) async {
     tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
@@ -116,6 +120,7 @@ void main() {
     );
     final container = ProviderContainer(
       overrides: [
+        initialLocaleProvider.overrideWithValue(Locale(locale)),
         locationServiceProvider.overrideWithValue(gps ?? MapGps()),
         placeSearchServiceProvider.overrideWithValue(places ?? MapPlaces()),
         mapsConfiguredProvider.overrideWith((ref) async => false),
@@ -172,6 +177,41 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  for (final locale in ['ar', 'en']) {
+    testWidgets('empty map message follows selected radius in $locale', (
+      tester,
+    ) async {
+      final repository = MapRepository()..empty = true;
+      await launch(tester, '/map', repository, locale: locale);
+      for (final radius in [5.0, 8.0, 10.0]) {
+        if (radius != 5) {
+          final slider = tester.widget<Slider>(find.byType(Slider));
+          slider.onChanged!(radius);
+          await tester.pump();
+          expect(
+            find.textContaining(
+              locale == 'ar' ? 'لا توجد أماكن تطابق' : 'No places match',
+            ),
+            findsNothing,
+          );
+          slider.onChangeEnd!(radius);
+          await tester.pumpAndSettle();
+        }
+        final number = formatNumber(radius, locale);
+        expect(
+          find.text(
+            locale == 'ar'
+                ? 'لا توجد أماكن تطابق بحثك ضمن $number كم'
+                : 'No places match your search within $number km',
+          ),
+          findsOneWidget,
+        );
+        expect(repository.requests.last.$1.radius, radius);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
   testWidgets('map retains partial results and retries remaining pages', (
     tester,
   ) async {
@@ -229,7 +269,7 @@ void main() {
     container.invalidate(mapFeedProvider);
     await tester.pumpAndSettle();
     expect(find.text('تعذّر تحميل الأماكن'), findsOneWidget);
-    expect(find.text('لا توجد أماكن تطابق بحثك ضمن ٧ كم'), findsNothing);
+    expect(find.text('لا توجد أماكن تطابق بحثك ضمن ٥ كم'), findsNothing);
     expect(find.text('تعديل التصفية'), findsNothing);
     repository.failFirst = false;
     await tester.tap(find.text('إعادة المحاولة'));

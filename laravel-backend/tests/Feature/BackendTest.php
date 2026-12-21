@@ -196,10 +196,11 @@ class BackendTest extends TestCase
         ]]])]);
         $this->postJson("/api/v1/payments/$reference/check")->assertJsonPath('status', 'review');
         $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'expired']);
-        Queue::assertPushed(SendBookingPush::class, 1);
+        Queue::assertPushed(SendBookingPush::class, 2);
+        Queue::assertNotPushed(SendBookingPush::class, fn ($job) => $job->event === 'confirmed');
         $sender = $this->mock(FirebasePush::class);
         $sender->shouldReceive('send')->once()->withArgs(fn ($user, $title, $body, $bookingId) => $bookingId === $id && $title === 'الدفعة قيد المراجعة')->andReturn(1);
-        Queue::pushed(SendBookingPush::class)->first()->handle($sender);
+        Queue::pushed(SendBookingPush::class)->first(fn ($job) => $job->event === 'paid')->handle($sender);
         $this->assertDatabaseHas('payments', ['booking_id' => $id, 'status' => 'paid', 'needs_review' => true]);
     }
 

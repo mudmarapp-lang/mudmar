@@ -37,6 +37,8 @@ class CheckoutController extends Notifier<CheckoutState> {
       'type': 'package',
       'package_id': int.parse(selection.package.id),
       'confirmation_method': method,
+      'payment_method': method == 'online' ? 'online' : 'pay_on_arrival',
+      if (method == 'whatsapp') 'contact_channel': 'whatsapp',
       'notes': notes.trim(),
       'idempotency_key': _key,
     },
@@ -52,6 +54,7 @@ class CheckoutController extends Notifier<CheckoutState> {
     () => {
       'type': 'slot',
       if (online) 'confirmation_method': 'online',
+      'payment_method': online ? 'online' : 'pay_on_arrival',
       'resource_id': int.parse(selection.resource.id),
       'starts_at': selection.slot.start.toUtc().toIso8601String(),
       'duration_minutes': selection.slot.end

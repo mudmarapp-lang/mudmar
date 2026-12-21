@@ -24,7 +24,11 @@ final membershipProvider = FutureProvider.autoDispose
       ref.watch(authProvider.select((value) => value.value?.token));
       final booking = await ref.read(bookingRepositoryProvider).details(id);
       if (!ref.mounted) return booking;
-      final expiry = booking.end;
+      final expiry = booking.pending
+          ? booking.pendingDeadline
+          : (booking.start?.isAfter(DateTime.now()) == true
+                ? booking.start
+                : booking.end);
       if (expiry != null && expiry.isAfter(DateTime.now())) {
         final timer = Timer(
           expiry.difference(DateTime.now()),
@@ -32,6 +36,8 @@ final membershipProvider = FutureProvider.autoDispose
         );
         ref.onDispose(timer.cancel);
       }
+      final refresh = Timer(const Duration(seconds: 30), ref.invalidateSelf);
+      ref.onDispose(refresh.cancel);
       return booking;
     }, retry: (_, _) => null);
 

@@ -140,6 +140,7 @@ class WalletPassTest extends TestCase
         $this->assertDatabaseCount('access_passes', 1);
         $pass = $booking->accessPasses()->first();
         $this->assertFalse(app(BookingAccessService::class)->valid($pass));
+        $booking->payments()->create(['provider' => 'pay_on_arrival', 'status' => 'paid', 'amount_riyal' => $booking->total_riyal, 'currency' => 'SAR', 'idempotency_key' => (string) Str::uuid(), 'paid_at' => now()]);
         $this->travel(1)->days();
         $this->assertTrue(app(BookingAccessService::class)->valid($pass));
         $booking->slotBooking->update(['starts_at' => now()->addHours(2), 'ends_at' => now()->addHours(3)]);
@@ -160,7 +161,7 @@ class WalletPassTest extends TestCase
         $this->assertSame($pass->serial, $again->serial);
         $this->assertSame($access['code'], $pass->snapshot['code']);
         $this->assertSame('نادي مضمار', $pass->snapshot['place']);
-        $this->assertSame('active', $pass->snapshot['state']);
+        $this->assertSame('payment_required', $pass->snapshot['state']);
         $booking->packageBooking->customerPackage->accessPasses()->first()->update(['revoked_at' => now()]);
         $pass = $wallet->refresh($pass);
         $this->assertNull($pass->snapshot['code']);
@@ -321,6 +322,7 @@ class WalletPassTest extends TestCase
         } catch (HttpException $exception) {
             $this->assertSame(422, $exception->getStatusCode());
         }
+        $booking->payments()->create(['provider' => 'pay_on_arrival', 'status' => 'paid', 'amount_riyal' => $booking->total_riyal, 'currency' => 'SAR', 'idempotency_key' => (string) Str::uuid(), 'paid_at' => now()]);
         $this->travel(1)->days();
         $pass->checkIns()->create(['checked_in_at' => now()]);
         $booking->update(['status' => 'cancelled']);

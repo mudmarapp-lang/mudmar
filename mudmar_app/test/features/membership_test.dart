@@ -19,6 +19,7 @@ import 'package:mudmar_app/features/memberships/checkout_screen.dart';
 import 'package:mudmar_app/features/memberships/slot_checkout_screen.dart';
 import 'package:mudmar_app/features/memberships/membership.dart';
 import 'package:mudmar_app/features/memberships/membership_screens.dart';
+import 'package:mudmar_app/features/memberships/membership_widgets.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
 import 'package:mudmar_app/features/discovery/domain/place_details.dart';
 import '../support/auth_fixture.dart';
@@ -103,6 +104,8 @@ void main() {
     Future<http.Response> Function(http.Request) handler, {
     double width = 390,
     bool online = false,
+    String locale = 'ar',
+    double textScale = 1,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.physicalSize = Size(width, 844);
@@ -148,8 +151,14 @@ void main() {
           key: const ValueKey('capture'),
           child: MaterialApp.router(
             theme: AppTheme.light,
-            locale: const Locale('ar'),
-            supportedLocales: const [Locale('ar')],
+            locale: Locale(locale),
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             routerConfig: router,
           ),
@@ -259,7 +268,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(requests, contains('/api/v1/payments/abc/check'));
-    expect(find.text('اشتراكك نشط'), findsOneWidget);
+    expect(find.text('نشط'), findsOneWidget);
   });
 
   testWidgets(
@@ -327,7 +336,7 @@ void main() {
     expect(reservations[0]['duration_minutes'], 60);
     expect(reservations[0]['expected_price_riyal'], 120);
     expect(reservations[0]['notes'], 'حجز مسائي');
-    expect(find.text('بانتظار تأكيد المكان'), findsOneWidget);
+    expect(find.text('بانتظار التأكيد'), findsOneWidget);
     expect(find.text('تفاصيل الحجز'), findsOneWidget);
     expect(find.textContaining('لن يبدأ الاشتراك'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -420,6 +429,8 @@ void main() {
       }, online: true);
       final action = find.text('ادفع إلكترونيًا لتأكيد الحجز');
       expect(action, findsOneWidget);
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
       await capture(tester, 'pay_$type');
       await tester.tap(action);
       await tester.pumpAndSettle();
@@ -451,11 +462,7 @@ void main() {
           width: width,
         );
         expect(tester.takeException(), isNull);
-        expect(
-          find.text('تفاصيل الطلب').evaluate().isNotEmpty ||
-              find.text('تفاصيل الاشتراك').evaluate().isNotEmpty,
-          isTrue,
-        );
+        expect(find.text('تفاصيل الحجز'), findsOneWidget);
         if (status == 'pending') {
           expect(find.text('عرض بطاقة الدخول'), findsNothing);
         }
@@ -463,6 +470,84 @@ void main() {
       }
     });
   }
+  for (final type in ['package', 'slot']) {
+    for (final locale in ['ar', 'en']) {
+      testWidgets('$type details share sections and gate passes in $locale', (
+        tester,
+      ) async {
+        for (final status in [
+          'pending',
+          'confirmed',
+          'expired',
+          'cancelled',
+          'completed',
+        ]) {
+          var accessCalls = 0;
+          await launch(
+            tester,
+            const MembershipScreen(id: '1'),
+            (request) async {
+              if (request.url.path.endsWith('/access')) {
+                accessCalls++;
+                return json({'code': 'MD-8K42'});
+              }
+              if (request.url.path.endsWith('/wallet')) {
+                return json({'eligible': false});
+              }
+              return json({
+                ...booking(status),
+                'type': type,
+                'notes': 'Evening visit',
+                if (type == 'slot')
+                  'slot_booking': {
+                    'starts_at': status == 'expired'
+                        ? '2020-01-02T12:00:00Z'
+                        : '2099-01-02T12:00:00Z',
+                    'ends_at': status == 'expired'
+                        ? '2020-01-02T13:00:00Z'
+                        : '2099-01-02T13:00:00Z',
+                    'resource': {'name': 'Court 1'},
+                  },
+              });
+            },
+            width: 320,
+            locale: locale,
+            textScale: 1.4,
+          );
+          final l = AppLocalizations.of(
+            tester.element(find.byType(MembershipScreen)),
+          )!;
+          expect(find.text(l.bookingDetails), findsOneWidget);
+          expect(find.byType(BookingStatusCard), findsOneWidget);
+          final expectedStatus = switch (status) {
+            'confirmed' => type == 'package' ? l.active : l.confirmed,
+            'expired' => l.expired,
+            'cancelled' => l.bookingCancelled,
+            'completed' => l.completed,
+            _ => l.awaitingConfirmation,
+          };
+          expect(find.text(expectedStatus), findsOneWidget);
+          final section = find.text(l.paymentDetails);
+          await tester.scrollUntilVisible(
+            section,
+            240,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text(l.paymentMethod), findsOneWidget);
+          expect(find.text(l.total), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text(l.directionsToTheVenue),
+            240,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('Evening visit'), findsOneWidget);
+          expect(accessCalls, status == 'confirmed' ? 1 : 0);
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+  }
+
   testWidgets('entry card requires active membership and server issued code', (
     tester,
   ) async {

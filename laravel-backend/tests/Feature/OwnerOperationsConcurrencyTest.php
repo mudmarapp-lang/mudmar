@@ -7,6 +7,8 @@ use App\Models\OrganizationUser;
 use App\Models\OwnerBookingRequest;
 use App\Models\Place;
 use App\Models\User;
+use App\Services\BookingPayments;
+use App\Services\BookingService;
 use App\Services\OwnerAdmissionService;
 use App\Services\OwnerOperationsService;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -81,5 +83,29 @@ class OwnerOperationsConcurrencyTest extends TestCase
         $this->assertDatabaseCount('check_ins', 1);
         $this->assertDatabaseCount('package_usage', 1);
         $this->assertDatabaseHas('customer_packages', ['id' => $booking->packageBooking->customerPackage->id, 'remaining_sessions' => 0]);
+    }
+
+    public function test_concurrent_collection_records_one_payment_and_keeps_retries_idempotent(): void
+    {
+        $entry = OwnerBookingRequest::factory()->create();
+        $actor = User::factory()->create();
+        OrganizationUser::create(['organization_id' => $entry->place->organization_id, 'user_id' => $actor->id, 'role' => 'owner', 'access_scope' => 'all']);
+        $booking = app(BookingService::class)->purchasePackage($entry->user, $entry->package_id, (string) Str::uuid());
+        app(BookingService::class)->confirmForOwner($booking, $actor);
+        $connection = config('database.connections.pgsql');
+        $bookingId = $booking->id;
+        $actorId = $actor->id;
+        $key = (string) Str::uuid();
+        $collect = static function () use ($connection, $bookingId, $actorId, $key): int {
+            abort_unless($connection['database'] === 'mudmar_test', 500);
+            config(['database.connections.pgsql' => $connection]);
+            DB::purge('pgsql');
+
+            return app(BookingPayments::class)->collect(Booking::findOrFail($bookingId), User::findOrFail($actorId), $key, 200)->id;
+        };
+        $ids = Concurrency::driver('process')->run([$collect, $collect]);
+        $this->assertSame($ids[0], $ids[1]);
+        $this->assertSame(1, $booking->payments()->where('status', 'paid')->count());
+        $this->assertSame(200, app(OwnerOperationsService::class)->paid($bookingId));
     }
 }

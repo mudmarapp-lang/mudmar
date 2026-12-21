@@ -194,7 +194,10 @@ class _OwnerDashboardState extends ConsumerState<OwnerDashboard> {
                             ),
                           ),
                           onPressed: data.can('check_in')
-                              ? () => context.push('/check-in')
+                              ? () async {
+                                  await context.push('/check-in');
+                                  if (mounted) await refresh();
+                                }
                               : null,
                           icon: const OwnerQrIcon(),
                           label: Text(context.l10n.scanBooking),
@@ -365,7 +368,10 @@ class _OwnerDashboardState extends ConsumerState<OwnerDashboard> {
                   else
                     BookingCard(
                       booking: data.next!,
-                      onTap: () => context.push('/bookings/${data.next!.id}'),
+                      onTap: () async {
+                        await context.push('/bookings/${data.next!.id}');
+                        if (mounted) await refresh();
+                      },
                     ),
                 ],
               ),

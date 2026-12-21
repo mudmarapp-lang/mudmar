@@ -8,6 +8,8 @@ use App\Models\OwnerBookingRequest;
 use App\Models\Place;
 use App\Models\Resource;
 use App\Services\AvailabilityService;
+use App\Services\BookingLifecycle;
+use App\Services\BookingPayments;
 use App\Services\BookingService;
 use App\Services\OwnerAdmissionService;
 use App\Services\OwnerOperationsService;
@@ -42,7 +44,7 @@ class OperationsController extends Controller
     public function bookings(Request $request): LengthAwarePaginator
     {
         $data = $request->validate(['date' => 'sometimes|date_format:Y-m-d', 'status' => 'sometimes|in:pending,confirmed,completed,cancelled,expired', 'type' => 'sometimes|in:slot,package', 'search' => 'sometimes|string|max:100']);
-        $query = $this->operations->bookings($request)->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+        $query = $this->operations->bookings($request)->when($data['status'] ?? null, fn ($q, $status) => app(BookingLifecycle::class)->filterStatus($q, $status))
             ->when($data['type'] ?? null, fn ($q, $type) => $q->where('type', $type))
             ->when($data['search'] ?? null, fn ($q, $search) => $q->whereRaw('reference::text ILIKE ?', ['%'.$search.'%']));
         if (isset($data['date'])) {
@@ -57,11 +59,6 @@ class OperationsController extends Controller
     {
         $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
         $result = $this->operations->summary($booking, $request->user());
-        $result['can_confirm'] = $booking->confirmation_method !== 'online' && $booking->status === 'pending'
-            && ($booking->type === 'package' || ($booking->type === 'slot'
-                && $booking->slotBooking?->hold_expires_at?->isFuture()
-                && $booking->slotBooking->starts_at->isFuture()))
-            && $this->scope->places($request->user(), 'bookings.manage', place: $booking->place_id)->exists();
         $result['created_by'] = $booking->created_by_id ? DB::table('users')->where('id', $booking->created_by_id)->value('name') : null;
         $result['notes'] = $booking->notes;
         $result['remaining_sessions'] = $booking->packageBooking?->customerPackage?->remaining_sessions;
@@ -69,7 +66,7 @@ class OperationsController extends Controller
         return response()->json($result);
     }
 
-    public function confirmSlot(Request $request, Booking $booking, BookingService $bookings): JsonResponse
+    public function confirmBooking(Request $request, Booking $booking, BookingService $bookings): JsonResponse
     {
         $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
         abort_unless(in_array($booking->type, ['slot', 'package'], true), 404);
@@ -77,13 +74,38 @@ class OperationsController extends Controller
         return $this->booking($request, $bookings->confirmForOwner($booking, $request->user()));
     }
 
+    public function collectPayment(Request $request, Booking $booking, BookingPayments $payments): JsonResponse
+    {
+        $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
+        $data = $request->validate(['idempotency_key' => 'required|uuid', 'amount_riyal' => 'required|integer|min:1']);
+        $payments->collect($booking, $request->user(), $data['idempotency_key'], (int) $data['amount_riyal']);
+
+        return $this->booking($request, $booking->fresh());
+    }
+
+    public function cancelBooking(Request $request, Booking $booking, BookingService $bookings): JsonResponse
+    {
+        $this->scope->authorize($request->user(), $booking->place_id, 'bookings.view');
+        $this->scope->authorize($request->user(), $booking->place_id, 'bookings.manage');
+
+        return $this->booking($request, $bookings->cancelForOwner($booking, $request->user()));
+    }
+
     public function history(Request $request, Booking $booking, string $collection): LengthAwarePaginator
     {
         $this->scope->authorize($request->user(), $booking->place_id, $collection === 'payments' ? 'payments.view' : 'bookings.view');
         $relation = $collection === 'payments' ? $booking->payments() : $booking->statusHistory();
-        $columns = $collection === 'payments' ? ['id', 'status', 'amount_riyal', 'currency', 'paid_at', 'created_at'] : ['id', 'from_status', 'to_status', 'reason', 'created_at'];
+        $columns = $collection === 'payments' ? ['id', 'status', 'amount_riyal', 'currency', 'paid_at', 'created_at', 'gateway_mode', 'needs_review'] : ['id', 'from_status', 'to_status', 'reason', 'created_at'];
 
-        return $relation->select($columns)->orderByDesc('id')->paginate($this->page($request))->withQueryString();
+        $page = $relation->select($columns)->orderByDesc('id')->paginate($this->page($request))->withQueryString();
+
+        return $collection !== 'payments' ? $page : $page->through(function ($payment): array {
+            $row = $payment->toArray();
+            $row['payment_status'] = $payment->status === 'pending' ? ($payment->gateway_mode ? 'processing' : 'unpaid') : $payment->status;
+            unset($row['gateway_mode']);
+
+            return $row;
+        });
     }
 
     public function options(Request $request, Place $place, string $collection): LengthAwarePaginator

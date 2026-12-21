@@ -4,12 +4,15 @@ namespace App\Providers;
 
 use App\Models\AccessPass;
 use App\Models\Booking;
+use App\Models\CheckIn;
 use App\Models\CustomerPackage;
 use App\Models\Organization;
 use App\Models\OrganizationRole;
 use App\Models\OrganizationUser;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Place;
+use App\Models\Refund;
 use App\Models\Resource;
 use App\Models\ResourceAvailabilityException;
 use App\Models\ResourceAvailabilityRule;
@@ -34,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
         foreach ([User::class, Organization::class, OrganizationUser::class, OrganizationRole::class, Place::class, Package::class, Resource::class, ResourceAvailabilityRule::class, ResourceAvailabilityException::class, ResourceBookingOption::class, ResourcePriceRule::class, Booking::class] as $model) {
             $model::observe(AuditObserver::class);
         }
-        foreach ([Booking::class, CustomerPackage::class, SlotBooking::class, AccessPass::class, Place::class, Resource::class] as $model) {
+        foreach ([Booking::class, CustomerPackage::class, SlotBooking::class, AccessPass::class, Place::class, Resource::class, Payment::class, Refund::class, CheckIn::class] as $model) {
             $model::observe(WalletObserver::class);
         }
         RateLimiter::for('api', fn (Request $r) => Limit::perMinute(120)->by($r->user()?->id ?? $r->ip()));

@@ -36,7 +36,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paymentPending => 'بانتظار الدفع';
 
   @override
-  String get paymentReview => 'تم استلام المبلغ. تواصل مع الدعم لمراجعة الحجز.';
+  String get paymentReview =>
+      'الدفع يحتاج إلى مراجعة. يرجى التواصل مع الدعم بخصوص هذا الحجز.';
 
   @override
   String get paymentReceived => 'تم الدفع';
@@ -631,8 +632,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get unableToLoadSomePlaces => 'تعذّر تحميل بعض الأماكن';
 
   @override
-  String get noPlacesMatchYourSearchWithinKm =>
-      'لا توجد أماكن تطابق بحثك ضمن ٧ كم';
+  String noPlacesMatchYourSearchWithinKm(String radius) {
+    return 'لا توجد أماكن تطابق بحثك ضمن $radius كم';
+  }
 
   @override
   String get adjustFilters => 'تعديل التصفية';
@@ -2283,4 +2285,74 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get walletRetry => 'إعادة التحقق من توفر المحفظة';
+
+  @override
+  String get membershipValidity => 'صلاحية الاشتراك';
+
+  @override
+  String get bookingDate => 'تاريخ الحجز';
+
+  @override
+  String get validityDuration => 'مدة الصلاحية';
+
+  @override
+  String get sessionsRemaining => 'الجلسات المتبقية';
+
+  @override
+  String get paymentDetails => 'تفاصيل الدفع';
+
+  @override
+  String get bookingNotes => 'ملاحظات الحجز';
+
+  @override
+  String get bookingReference => 'رقم الحجز';
+
+  @override
+  String get bookingCancelled => 'ملغي';
+
+  @override
+  String get bookingPaymentUnpaid => 'غير مدفوع';
+
+  @override
+  String get bookingPaymentProcessing => 'جارٍ التحقق من الدفع';
+
+  @override
+  String get bookingPaymentPaid => 'مدفوع';
+
+  @override
+  String get bookingPaymentPartial => 'مدفوع جزئياً';
+
+  @override
+  String get bookingPaymentRefunded => 'مسترد';
+
+  @override
+  String get bookingPaymentPartiallyRefunded => 'مسترد جزئياً';
+
+  @override
+  String get bookingPaymentReview => 'الدفع يحتاج إلى مراجعة';
+
+  @override
+  String get accessPaymentRequired =>
+      'يجب تحصيل المبلغ قبل الدخول. رمز QR يعرّف حجزك.';
+
+  @override
+  String get accessUpcoming => 'حجزك مؤكد. يتاح الدخول عند وقت البداية.';
+
+  @override
+  String get accessUsed => 'تم تسجيل الدخول لهذه الزيارة.';
+
+  @override
+  String get accessExhausted => 'تم استخدام جميع الجلسات.';
+
+  @override
+  String get accessRevoked => 'الدخول غير متاح. تواصل مع المنشأة.';
+
+  @override
+  String get bookingPendingDeadline => 'آخر موعد للتأكيد';
+
+  @override
+  String get cancelBookingAction => 'إلغاء الحجز';
+
+  @override
+  String get cancelBookingQuestion => 'هل تريد إلغاء هذا الحجز؟';
 }

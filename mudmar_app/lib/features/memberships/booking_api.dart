@@ -13,6 +13,8 @@ class BookingApi {
   );
   Future<Map<String, dynamic>> details(String id) =>
       transport.request('bookings/$id');
+  Future<Map<String, dynamic>> cancel(String id) =>
+      transport.request('bookings/$id/cancel', method: 'POST');
   Future<Map<String, dynamic>> access(String id) =>
       transport.request('bookings/$id/access');
   Future<Map<String, dynamic>> create(Map<String, dynamic> body) =>

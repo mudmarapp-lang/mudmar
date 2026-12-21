@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -408,6 +409,23 @@ class _CheckInState extends ConsumerState<CheckInScreen> {
                 ],
               ),
             ),
+            if (!admitted &&
+                (booking.allows('collect_payment') || booking.canConfirm))
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        await context.push('/bookings/${booking.id}');
+                        if (mounted) await resolve();
+                      },
+                child: Text(
+                  booking.canConfirm
+                      ? context.l10n.confirmBooking
+                      : context.l10n.collectPaymentAction,
+                ),
+              ),
+            if (booking.paymentNeedsReview)
+              Text(context.l10n.bookingPaymentReview),
             const SizedBox(height: 12),
             OwnerValue(label: context.l10n.places, value: booking.placeName),
             const SizedBox(height: 12),

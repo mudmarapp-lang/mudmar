@@ -11,6 +11,7 @@ import '../profile/profile_screens.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
 import '../discovery/presentation/widgets/place_widgets.dart';
 import 'membership.dart';
+import '../discovery/domain/venue.dart' show formatNumber;
 import 'booking_controller.dart';
 import 'online_payment.dart';
 import 'wallet_action.dart';
@@ -168,13 +169,15 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                   for (final booking in rows)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
-                      child: _MembershipCard(booking: booking),
+                      child: _MembershipCard(
+                        booking: booking,
+                        onTap: () async {
+                          await context.push('/memberships/${booking.id}');
+                          if (mounted) await refresh();
+                        },
+                      ),
                     ),
-                  if (busy)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
+                  if (busy) BookingsShimmer(count: rows.isEmpty ? 3 : 1),
                   if (error != null)
                     TextButton(
                       onPressed: load,
@@ -273,8 +276,9 @@ class _BookingBadge extends StatelessWidget {
 }
 
 class _MembershipCard extends StatelessWidget {
-  const _MembershipCard({required this.booking});
+  const _MembershipCard({required this.booking, required this.onTap});
   final Membership booking;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white,
@@ -284,7 +288,7 @@ class _MembershipCard extends StatelessWidget {
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
-      onTap: () => context.push('/memberships/${booking.id}'),
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -408,12 +412,20 @@ class MembershipScreen extends ConsumerWidget {
     if (submitted != null) return _Submitted(booking: submitted!);
     final state = ref.watch(membershipProvider(id));
     return state.when(
-      loading: () => const DiscoveryShell(
-        navigation: false,
-        child: Center(child: CircularProgressIndicator()),
+      loading: () => MembershipPage(
+        title: access ? context.l10n.entryPass : context.l10n.bookingDetails,
+        subtitle: access
+            ? context.l10n.showYourCodeWhenYouArriveAt
+            : context.l10n.allYourBookingDetailsInOnePlace,
+        children: [
+          if (access)
+            const BookingPassShimmer()
+          else
+            const BookingDetailsShimmer(),
+        ],
       ),
       error: (e, _) => MembershipPage(
-        title: access ? context.l10n.entryPass : context.l10n.requestDetails,
+        title: access ? context.l10n.entryPass : context.l10n.bookingDetails,
         subtitle: context.l10n.unableToLoadData,
         children: [
           Text('$e'),
@@ -543,235 +555,181 @@ class _Submitted extends StatelessWidget {
 class _Details extends ConsumerWidget {
   const _Details({required this.booking});
   final Membership booking;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = booking;
-    final now = DateTime.now();
-    final hold = DateTime.tryParse("${b.slot['hold_expires_at']}");
+    final l = context.l10n;
     final canSwitch =
-        b.pending &&
-        !b.online &&
-        !b.expired &&
-        (b.json['total_riyal'] as int? ?? 0) > 0 &&
-        (!b.isSlot ||
-            (hold != null &&
-                hold.isAfter(now) &&
-                b.start?.isAfter(now.add(const Duration(minutes: 15))) ==
-                    true)) &&
-        ref.watch(onlinePaymentProvider).value == true;
+        b.canPay && !b.online && ref.watch(onlinePaymentProvider).value == true;
+    final canEnter = b.canShowQr;
+    final guidance =
+        b.accessGuidance(l) ??
+        (b.pending && !b.expired
+            ? b.online
+                  ? l.onlineConfirmation
+                  : b.isSlot
+                  ? l.waitForVenueConfirmationBeforeVisitingAnd
+                  : l.yourRequestHasBeenSentMembershipStarts
+            : b.isSlot
+            ? canEnter
+                  ? b.online
+                        ? l.paymentReceived
+                        : l.payOnArrivalAtTheVenueKeep
+                  : l.checkYourBookingStatusBeforeVisitingThe
+            : b.expired
+            ? l.yourMembershipHasExpiredAndTheEntry
+            : b.active
+            ? l.showThisCodeAtReception
+            : l.contactTheVenueToUnderstandWhyYour);
+    final address = (b.place['address'] as String? ?? '').trim();
+    final notes = (b.json['notes'] as String? ?? '').trim();
     return MembershipPage(
       onRefresh: () async {
         ref.invalidate(membershipProvider(b.id));
+        ref.invalidate(accessProvider(b.id));
+        ref.invalidate(walletAvailabilityProvider(b.id));
         await ref.read(membershipProvider(b.id).future);
       },
-      title: b.isSlot
-          ? context.l10n.bookingDetails
-          : b.expired || b.active
-          ? context.l10n.membershipDetails
-          : context.l10n.requestDetails,
-      subtitle: b.isSlot
-          ? context.l10n.allYourBookingDetailsInOnePlace
-          : b.expired
-          ? context.l10n.previousMembership
-          : context.l10n.trackTheNextStepForYourMembership,
+      title: l.bookingDetails,
+      subtitle: l.allYourBookingDetailsInOnePlace,
       children: [
-        MembershipBox(
-          soft: true,
-          padding: 18,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 12,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 46,
-                    height: 46,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        const MembershipIcon('fbcce', size: 46),
-                        MembershipIcon(
-                          b.active ||
-                                  (b.isSlot && b.json['status'] == 'confirmed')
-                              ? 'fbc8f'
-                              : b.pending || b.expired
-                              ? '8357d'
-                              : 'da305',
-                          size: 22,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        DetailText(
-                          b.isSlot
-                              ? context.l10n.booking((b.reference).toString())
-                              : b.expired
-                              ? context.l10n.previousMembership
-                              : context.l10n.request((b.reference).toString()),
-                          size: 12,
-                          bold: true,
-                          color: AppColors.brand,
-                        ),
-                        DetailText(
-                          b.isSlot
-                              ? b.status(context.l10n)
-                              : b.active
-                              ? context.l10n.yourMembershipIsActive
-                              : b.pending
-                              ? b.online
-                                    ? context.l10n.paymentPending
-                                    : context.l10n.awaitingVenueConfirmation
-                              : b.expired
-                              ? context.l10n.yourMembershipHasExpired
-                              : context.l10n.theRequestWasnTActivated,
-                          size: 21,
-                          bold: true,
-                          color: AppColors.brand,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              DetailText(
-                b.isSlot
-                    ? b.dates(context.l10n)
-                    : b.pending
-                    ? b.online
-                          ? context.l10n.onlineConfirmation
-                          : context.l10n.yourRequestHasBeenSentMembershipStarts
-                    : b.expired
-                    ? context.l10n.yourMembershipHasExpiredAndTheEntry
-                    : b.active
-                    ? b.dates(context.l10n)
-                    : context.l10n.checkWithTheVenueBeforeSubmittingA,
-                size: 12,
-                color: AppColors.muted,
-              ),
-            ],
-          ),
+        BookingStatusCard(
+          type: b.isSlot ? l.timedBooking2 : l.membershipBadge,
+          status: b.status(l),
+          reference: b.reference,
+          detail: guidance,
+          ready: b.hasLifecycle ? b.accessState == 'available' : canEnter,
+          pending: b.pending && !b.expired,
         ),
         MembershipSummary(
-          name: b.name(context.l10n),
-          detail: b.packageName(context.l10n),
-          meta: '${b.price(context.l10n)} · ${b.method(context.l10n)}',
+          name: b.name(l),
+          detail: b.packageName(l),
+          meta: address.isEmpty ? null : address,
           photo: b.photo,
         ),
         if (canSwitch) _ResumePayment(b.id, switchMethod: true),
-        if (b.online &&
-            b.pending &&
-            !b.expired &&
-            (b.json['total_riyal'] as int? ?? 0) > 0)
-          _ResumePayment(b.id)
-        else if (b.online && b.isSlot && b.json['status'] == 'confirmed')
-          MembershipNotice(
-            context.l10n.yourBookingIsConfirmed,
-            context.l10n.paymentReceived,
-          )
-        else if (b.isSlot)
-          MembershipNotice(
-            b.json['status'] == 'confirmed'
-                ? context.l10n.yourBookingIsConfirmed
-                : b.pending
-                ? context.l10n.awaitingVenueConfirmation
-                : context.l10n.bookingStatus(
-                    (b.status(context.l10n)).toString(),
+        if (b.canCheckPayment || (b.online && b.canPay)) _ResumePayment(b.id),
+        BookingDetailSection(
+          title: b.isSlot ? l.bookingTime : l.membershipValidity,
+          icon: Icons.calendar_month_outlined,
+          children: [
+            if (b.isSlot) ...[
+              BookingDetailRow(
+                label: l.bookingDate,
+                value: membershipDate(b.start, l),
+              ),
+              BookingDetailRow(
+                label: l.bookingTime,
+                value:
+                    '${membershipTime(b.start, l)} — ${membershipTime(b.end, l)}',
+              ),
+            ] else ...[
+              BookingDetailRow(label: l.package, value: b.packageName(l)),
+              BookingDetailRow(label: l.validityDuration, value: b.duration(l)),
+              if (b.start != null || b.end != null) ...[
+                BookingDetailRow(
+                  label: l.startDate,
+                  value: membershipDate(b.start, l),
+                ),
+                BookingDetailRow(
+                  label: l.endDate,
+                  value: membershipDate(b.end, l),
+                ),
+              ] else
+                DetailText(
+                  l.datesAndEntryCodeAppearAfterActivation,
+                  size: 12,
+                  color: AppColors.muted,
+                ),
+              if (b.entitlement['remaining_sessions'] != null)
+                BookingDetailRow(
+                  label: l.sessionsRemaining,
+                  value: formatNumber(
+                    b.entitlement['remaining_sessions'] as int,
+                    l.localeName,
                   ),
-            b.json['status'] == 'confirmed'
-                ? context.l10n.payOnArrivalAtTheVenueKeep
-                : b.pending
-                ? context.l10n.waitForVenueConfirmationBeforeVisitingAnd
-                : context.l10n.checkYourBookingStatusBeforeVisitingThe,
-          )
-        else if (b.pending) ...[
-          _Timeline(
-            context.l10n.requestSent,
-            membershipDate(
-              DateTime.tryParse('${b.json['created_at']}'),
-              context.l10n,
+                ),
+            ],
+          ],
+        ),
+        BookingDetailSection(
+          title: l.paymentDetails,
+          icon: Icons.receipt_long_outlined,
+          children: [
+            BookingDetailRow(label: l.paymentMethod, value: b.method(l)),
+            if (b.hasLifecycle)
+              BookingDetailRow(
+                label: l.paymentDetails,
+                value: b.paymentLabel(l),
+              ),
+            const Divider(height: 1, color: AppColors.line),
+            BookingDetailRow(
+              label: l.total,
+              value: b.price(l),
+              emphasized: true,
             ),
-            'fbc8f',
-          ),
-          _Timeline(
-            context.l10n.awaitingVenueConfirmation,
-            context.l10n.theVenueMayContactYouToComplete,
-            '4d96a',
-          ),
-          _Timeline(
-            context.l10n.membershipActivation,
-            context.l10n.datesAndEntryCodeAppearAfterActivation,
-            'eecd4',
-          ),
-          MembershipNotice(
-            context.l10n.beforeVisitingTheClub,
-            context.l10n.waitForConfirmationEntryCodesAreUnavailable,
-          ),
-        ] else if (b.expired)
-          MembershipNotice(
-            context.l10n.readyToGetBackToTraining,
-            context.l10n.checkCurrentPricesAndPackagesBeforeRequesting,
-          )
-        else if (!b.active && !b.isSlot)
-          MembershipNotice(
-            context.l10n.whatSNext,
-            context.l10n.contactTheVenueToUnderstandWhyYour,
-            soft: false,
-          ),
-        if (b.isSlot && b.json['status'] == 'confirmed' && !b.expired) ...[
-          _BookingQr(bookingId: b.id),
+          ],
+        ),
+        if (canEnter) ...[
+          _BookingQr(booking: b),
           WalletAction(bookingId: b.id),
         ],
-        if (b.active)
+        if (b.pending && b.pendingDeadline != null)
+          BookingDetailSection(
+            title: l.bookingPendingDeadline,
+            icon: Icons.timer_outlined,
+            children: [
+              Text(
+                '${membershipDate(b.pendingDeadline, l)} · ${membershipTime(b.pendingDeadline, l)}',
+              ),
+            ],
+          ),
+        if (b.allows('cancel')) _CancelBooking(b.id),
+        if (notes.isNotEmpty)
+          BookingDetailSection(
+            title: l.bookingNotes,
+            icon: Icons.notes_rounded,
+            children: [DetailText(notes, size: 14)],
+          ),
+        if (!b.isSlot && b.expired)
           MembershipAction(
-            context.l10n.viewEntryPass,
-            onTap: () => context.push('/memberships/${b.id}/access'),
+            l.browseCurrentPackages,
+            onTap: () => context.push('/places/${b.placeId}/packages'),
           ),
-        MembershipAction(
-          b.expired
-              ? context.l10n.browseCurrentPackages
-              : !b.pending && !b.active && !b.isSlot
-              ? context.l10n.chooseAnotherPackage
-              : context.l10n.viewVenueDetails,
-          onTap: () => context.push(
-            '/places/${b.placeId}${b.expired || (!b.pending && !b.active && !b.isSlot) ? '/packages' : ''}',
-          ),
+        BookingDetailSection(
+          title: l.venue,
+          icon: Icons.location_on_outlined,
+          children: [
+            if (address.isNotEmpty)
+              DetailText(address, size: 13, color: AppColors.muted),
+            MembershipAction(
+              l.directionsToTheVenue,
+              onTap: () => openMembershipLink(
+                context,
+                Uri.https('www.google.com', '/maps/dir/', {
+                  'api': '1',
+                  'destination':
+                      b.place['latitude'] != null &&
+                          b.place['longitude'] != null
+                      ? '${b.place['latitude']},${b.place['longitude']}'
+                      : '${b.name(l)} $address',
+                }),
+              ),
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => context.push('/places/${b.placeId}'),
+                child: Text(l.viewVenueDetails),
+              ),
+            ),
+            contactMembership(context, b),
+          ],
         ),
       ],
     );
   }
-}
-
-class _Timeline extends StatelessWidget {
-  const _Timeline(this.title, this.detail, this.icon);
-  final String title, detail, icon;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-    child: Row(
-      children: [
-        MembershipIcon(icon, size: 20),
-        const SizedBox(width: 18),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 5,
-            children: [
-              DetailText(title, size: 14, bold: true),
-              DetailText(detail, size: 11, color: AppColors.muted),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class _Access extends ConsumerWidget {
@@ -780,7 +738,7 @@ class _Access extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = booking;
-    if (!b.active) {
+    if (!b.canShowQr) {
       return MembershipPage(
         title: context.l10n.entryPass,
         subtitle: context.l10n.membershipInactive,
@@ -804,6 +762,8 @@ class _Access extends ConsumerWidget {
       title: context.l10n.entryPass,
       subtitle: context.l10n.showYourCodeWhenYouArriveAt,
       children: [
+        if (b.accessGuidance(context.l10n) != null)
+          Text(b.accessGuidance(context.l10n)!, textAlign: TextAlign.center),
         MembershipBox(
           color: AppColors.brand,
           padding: 20,
@@ -822,7 +782,7 @@ class _Access extends ConsumerWidget {
                     ),
                   ),
                   DetailText(
-                    context.l10n.active,
+                    b.status(context.l10n),
                     size: 12,
                     bold: true,
                     color: AppColors.lime,
@@ -849,7 +809,7 @@ class _Access extends ConsumerWidget {
         MembershipBox(
           padding: 24,
           child: pass.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const BookingPassShimmer(),
             error: (_, _) => Column(
               children: [
                 Text(context.l10n.unableToDisplayEntryCode),
@@ -951,21 +911,21 @@ class _Access extends ConsumerWidget {
 }
 
 class _BookingQr extends ConsumerWidget {
-  const _BookingQr({required this.bookingId});
-  final String bookingId;
+  const _BookingQr({required this.booking});
+  final Membership booking;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => MembershipBox(
     padding: 24,
     child: ref
-        .watch(accessProvider(bookingId))
+        .watch(accessProvider(booking.id))
         .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const BookingPassShimmer(),
           error: (_, _) => Column(
             children: [
               Text(context.l10n.unableToDisplayEntryCode),
               TextButton(
-                onPressed: () => ref.invalidate(accessProvider(bookingId)),
+                onPressed: () => ref.invalidate(accessProvider(booking.id)),
                 child: Text(context.l10n.tryAgain),
               ),
             ],
@@ -973,6 +933,16 @@ class _BookingQr extends ConsumerWidget {
           data: (data) => Column(
             children: [
               DetailText(context.l10n.entryCode, color: AppColors.muted),
+              if ((booking.accessState ?? data['access_status']) ==
+                  'payment_required')
+                Text(
+                  context.l10n.accessPaymentRequired,
+                  textAlign: TextAlign.center,
+                ),
+              if ((booking.accessState ?? data['access_status']) == 'upcoming')
+                Text(context.l10n.accessUpcoming, textAlign: TextAlign.center),
+              if ((booking.accessState ?? data['access_status']) == 'used')
+                Text(context.l10n.accessUsed, textAlign: TextAlign.center),
               QrImageView(
                 data: '${data['code']}',
                 size: 200,
@@ -992,6 +962,60 @@ class _BookingQr extends ConsumerWidget {
             ],
           ),
         ),
+  );
+}
+
+class _CancelBooking extends ConsumerStatefulWidget {
+  const _CancelBooking(this.id);
+  final String id;
+  @override
+  ConsumerState<_CancelBooking> createState() => _CancelBookingState();
+}
+
+class _CancelBookingState extends ConsumerState<_CancelBooking> {
+  bool busy = false;
+  Future<void> cancel() async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(dialog.l10n.cancelBookingQuestion),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(dialog.l10n.close),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(dialog.l10n.cancelBookingAction),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      await ref.read(bookingRepositoryProvider).cancel(widget.id);
+      if (mounted) {
+        ref.invalidate(membershipProvider(widget.id));
+        ref.invalidate(profileProvider);
+        ref.invalidate(accessProvider(widget.id));
+        ref.invalidate(walletAvailabilityProvider(widget.id));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.unableToCompleteTheRequest)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    onPressed: busy ? null : cancel,
+    child: Text(context.l10n.cancelBookingAction),
   );
 }
 

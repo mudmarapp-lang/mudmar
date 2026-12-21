@@ -31,6 +31,7 @@ class BookingRepository {
 
   Future<Membership> details(String id) async =>
       Membership(await api.details(id));
+  Future<Map<String, dynamic>> cancel(String id) => api.cancel(id);
   Future<Map<String, dynamic>> access(String id) => api.access(id);
   Future<Membership> create(Map<String, dynamic> body) async {
     final booking = Membership(await api.create(body));

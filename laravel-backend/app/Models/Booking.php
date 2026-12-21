@@ -18,6 +18,7 @@ class Booking extends DomainModel
             'tax_riyal' => WholeRiyal::class,
             'total_riyal' => WholeRiyal::class,
             'cancelled_at' => 'datetime',
+            'pending_expires_at' => 'datetime',
             'cancellation_notice_hours_snapshot' => 'integer',
         ];
     }

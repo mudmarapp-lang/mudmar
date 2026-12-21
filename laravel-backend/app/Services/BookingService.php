@@ -7,7 +7,6 @@ use App\Models\Booking;
 use App\Models\CustomerPackage;
 use App\Models\Package;
 use App\Models\Resource;
-use App\Models\SlotBooking;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -19,17 +18,17 @@ class BookingService
 {
     public function __construct(private AvailabilityService $availability) {}
 
-    public function reserveSlot(User $user, int $resourceId, string $startsAt, int $duration, string $key, ?string $notes = null, ?int $expectedPrice = null, string $method = 'pay_on_arrival'): Booking
+    public function reserveSlot(User $user, int $resourceId, string $startsAt, int $duration, string $key, ?string $notes = null, ?int $expectedPrice = null, string $method = 'pay_on_arrival', ?string $contactChannel = null): Booking
     {
         try {
-            return DB::transaction(function () use ($user, $resourceId, $startsAt, $duration, $key, $notes, $expectedPrice, $method) {
+            return DB::transaction(function () use ($user, $resourceId, $startsAt, $duration, $key, $notes, $expectedPrice, $method, $contactChannel) {
                 User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
                 $resource = Resource::query()->lockForUpdate()->findOrFail($resourceId);
                 $start = CarbonImmutable::parse($startsAt, 'Asia/Riyadh')->setTimezone('Asia/Riyadh');
                 $existing = $user->bookings()->where('idempotency_key', $key)->first();
                 if ($existing) {
                     $slot = $existing->slotBooking;
-                    abort_unless($existing->confirmation_method === $method && $slot && $slot->resource_id === $resourceId && $slot->starts_at->equalTo($start) && $slot->ends_at->equalTo($start->addMinutes($duration)), 409, __('Idempotency key was already used for a different request.'));
+                    abort_unless($existing->confirmation_method === $method && $existing->contact_channel === ($contactChannel ?? ($method === 'whatsapp' ? 'whatsapp' : null)) && $existing->notes === $notes && $slot && $slot->resource_id === $resourceId && $slot->starts_at->equalTo($start) && $slot->ends_at->equalTo($start->addMinutes($duration)), 409, __('Idempotency key was already used for a different request.'));
 
                     return $existing->load('slotBooking');
                 }
@@ -43,7 +42,7 @@ class BookingService
                 }
                 $expiresAt = $start->min(now()->addMinutes($method === 'online' ? PaymentService::SESSION_MINUTES : config('mudmar.slot_request_hold_minutes')));
                 $booking = $this->newBooking($user, $resource->place, 'slot', $price, $key, $notes);
-                $booking->update(['confirmation_method' => $method]);
+                $booking->update(['confirmation_method' => $method, 'contact_channel' => $contactChannel ?? ($method === 'whatsapp' ? 'whatsapp' : null), 'pending_expires_at' => $expiresAt]);
                 $booking->slotBooking()->create(['place_id' => $resource->place_id, 'resource_id' => $resource->id, 'starts_at' => $start, 'ends_at' => $start->addMinutes($duration), 'hold_expires_at' => $expiresAt, 'blocks_availability' => true]);
 
                 return $booking->load('slotBooking');
@@ -59,14 +58,14 @@ class BookingService
         }
     }
 
-    public function purchasePackage(User $user, int $packageId, string $key, ?string $notes = null, string $confirmationMethod = 'pay_on_arrival', ?int $expectedPrice = null): Booking
+    public function purchasePackage(User $user, int $packageId, string $key, ?string $notes = null, string $confirmationMethod = 'pay_on_arrival', ?int $expectedPrice = null, ?string $contactChannel = null): Booking
     {
-        return DB::transaction(function () use ($user, $packageId, $key, $notes, $confirmationMethod, $expectedPrice) {
+        return DB::transaction(function () use ($user, $packageId, $key, $notes, $confirmationMethod, $expectedPrice, $contactChannel) {
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $package = Package::query()->lockForUpdate()->findOrFail($packageId);
             $existing = $user->bookings()->where('idempotency_key', $key)->first();
             if ($existing) {
-                abort_unless($existing->packageBooking?->package_id === $packageId && $existing->confirmation_method === $confirmationMethod && $existing->notes === $notes, 409, __('Idempotency key was used for a different request.'));
+                abort_unless($existing->packageBooking?->package_id === $packageId && $existing->confirmation_method === $confirmationMethod && $existing->contact_channel === ($contactChannel ?? ($confirmationMethod === 'whatsapp' ? 'whatsapp' : null)) && $existing->notes === $notes, 409, __('Idempotency key was used for a different request.'));
 
                 return $existing->load('packageBooking');
             }
@@ -74,7 +73,7 @@ class BookingService
             abort_if($confirmationMethod === 'online' && $package->price_riyal === 0, 422);
             abort_if($expectedPrice !== null && $expectedPrice !== $package->price_riyal, 422, __('Package price changed.'));
             $booking = $this->newBooking($user, $package->place, 'package', $package->price_riyal, $key, $notes);
-            $booking->update(['confirmation_method' => $confirmationMethod]);
+            $booking->update(['confirmation_method' => $confirmationMethod, 'contact_channel' => $contactChannel ?? ($confirmationMethod === 'whatsapp' ? 'whatsapp' : null), 'pending_expires_at' => now()->addMinutes($confirmationMethod === 'online' ? PaymentService::SESSION_MINUTES : config('mudmar.booking_request_hold_minutes'))]);
             $booking->packageBooking()->create(['place_id' => $package->place_id, 'package_id' => $package->id, 'name_snapshot' => $package->name, 'description_snapshot' => $package->description, 'benefit_type_snapshot' => $package->benefit_type, 'validity_days_snapshot' => $package->validity_days, 'session_count_snapshot' => $package->session_count, 'session_duration_minutes_snapshot' => $package->session_duration_minutes]);
 
             return $booking->load('packageBooking');
@@ -98,20 +97,21 @@ class BookingService
             if ($owner) {
                 app(OwnerScopeService::class)->authorize($actor, $booking->place_id, 'bookings.manage');
             } else {
-                abort_unless($actor->is_admin && $booking->type === 'package', 403);
+                abort_unless($actor->is_admin, 403);
             }
-            abort_if($booking->confirmation_method === 'online', 422);
             if ($booking->status === 'confirmed') {
                 return $booking;
             }
-            abort_unless($booking->status === 'pending', 422, __('Only pending bookings can be confirmed.'));
+            abort_unless(app(BookingLifecycle::class)->canConfirm($booking), 422, __('Only valid pending bookings can be confirmed.'));
             if ($booking->type === 'slot') {
                 $slot = $booking->slotBooking;
                 abort_if($slot->hold_expires_at->isPast() || $slot->starts_at->isPast(), 422, __('This reservation has expired.'));
                 $this->availability->quote($slot->resource, CarbonImmutable::instance($slot->starts_at), (int) $slot->starts_at->diffInMinutes($slot->ends_at));
             }
             app(PaymentService::class)->ensureNoLateOrder($booking);
-            $booking->payments()->firstOrCreate(['provider' => 'pay_on_arrival'], ['status' => 'pending', 'amount_riyal' => $booking->total_riyal, 'currency' => 'SAR', 'idempotency_key' => (string) Str::uuid()]);
+            if ($booking->total_riyal > 0) {
+                $booking->payments()->firstOrCreate(['provider' => 'pay_on_arrival'], ['status' => 'pending', 'amount_riyal' => $booking->total_riyal, 'currency' => 'SAR', 'idempotency_key' => (string) Str::uuid()]);
+            }
 
             return $this->activate($booking, $actor->id);
         });
@@ -119,7 +119,7 @@ class BookingService
 
     public function confirmPaid(Booking $booking): void
     {
-        abort_unless($booking->status === 'pending' && $booking->confirmation_method === 'online' && $booking->payments()->where('status', 'paid')->exists(), 422);
+        abort_unless(app(BookingLifecycle::class)->status($booking) === 'pending' && $booking->confirmation_method === 'online' && app(BookingPayments::class)->outstanding($booking) === 0, 422);
         $this->activate($booking, null);
     }
 
@@ -131,23 +131,31 @@ class BookingService
             CustomerPackage::firstOrCreate(['package_booking_id' => $detail->id], ['user_id' => $booking->user_id, 'package_id' => $detail->package_id, 'status' => 'active', 'activated_at' => now(), 'expires_at' => now()->addDays($detail->validity_days_snapshot), 'remaining_sessions' => $detail->session_count_snapshot]);
         }
 
-        return $booking->fresh(['slotBooking', 'packageBooking', 'payments']);
+        return $booking->fresh(['slotBooking', 'packageBooking']);
     }
 
-    public function cancel(Booking $booking, User $actor): Booking
+    public function cancelForOwner(Booking $booking, User $actor): Booking
     {
-        return DB::transaction(function () use ($booking, $actor) {
+        return $this->cancel($booking, $actor, true);
+    }
+
+    public function cancel(Booking $booking, User $actor, bool $owner = false): Booking
+    {
+        return DB::transaction(function () use ($booking, $actor, $owner) {
             $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
-            abort_unless($actor->is_admin || $booking->user_id === $actor->id, 403);
+            if ($owner) {
+                app(OwnerScopeService::class)->authorize($actor, $booking->place_id, 'bookings.manage');
+            }
+            abort_unless($owner || $actor->is_admin || $booking->user_id === $actor->id, 403);
             if ($booking->status === 'cancelled') {
                 return $booking;
             }
-            abort_unless(in_array($booking->status, ['pending', 'confirmed'], true), 422, __('This booking cannot be cancelled.'));
-            if (! $actor->is_admin && $booking->type === 'slot' && $booking->status === 'confirmed') {
+            abort_unless(app(BookingLifecycle::class)->canCancel($booking, $owner || $actor->is_admin), 422, __('This booking cannot be cancelled.'));
+            if (! $owner && ! $actor->is_admin && $booking->type === 'slot' && $booking->status === 'confirmed') {
                 abort_if(now()->greaterThan($booking->slotBooking->starts_at->copy()->subHours($booking->cancellation_notice_hours_snapshot)), 422, __('The cancellation deadline has passed.'));
             }
             // A paid booking needs an explicit refund workflow, not an automatic status edit.
-            abort_if($booking->payments()->whereIn('status', ['paid', 'partially_refunded'])->exists(), 422, __('Resolve the payment/refund before cancellation.'));
+            abort_if(app(BookingPayments::class)->paid($booking->id) > 0, 422, __('Resolve the payment/refund before cancellation.'));
             if ($booking->type === 'package') {
                 $entitlement = $booking->packageBooking->customerPackage;
                 abort_if($entitlement && $entitlement->usage()->whereNull('reversed_at')->exists(), 422, __('A used package needs manual review.'));
@@ -165,16 +173,30 @@ class BookingService
         });
     }
 
+    public function finishIfDue(Booking $booking): void
+    {
+        $target = app(BookingLifecycle::class)->status($booking);
+        if ($target !== $booking->status) {
+            $this->transition($booking, $target, null);
+        }
+    }
+
     public function expireHolds(?int $resourceId = null): int
     {
-        $ids = SlotBooking::query()->when($resourceId, fn ($q) => $q->where('resource_id', $resourceId))->where('hold_expires_at', '<=', now())->whereHas('booking', fn ($q) => $q->where('status', 'pending'))->orderBy('id')->lazyById(100);
         $count = 0;
-        foreach ($ids as $expiredSlot) {
-            $id = $expiredSlot->booking_id;
-            DB::transaction(function () use ($id, &$count) {
-                $b = Booking::query()->lockForUpdate()->find($id);
-                if ($b?->status === 'pending' && $b->slotBooking->hold_expires_at->lessThanOrEqualTo(now())) {
-                    $this->transition($b, 'expired', null);
+        $bookings = app(BookingLifecycle::class)->due(Booking::query())
+            ->when($resourceId, fn ($q) => $q->whereHas('slotBooking', fn ($s) => $s->where('resource_id', $resourceId)))
+            ->with(['slotBooking', 'packageBooking.customerPackage'])->lazyById(100);
+        foreach ($bookings as $booking) {
+            DB::transaction(function () use ($booking, &$count) {
+                $booking = Booking::lockForUpdate()->findOrFail($booking->id);
+                $target = app(BookingLifecycle::class)->status($booking);
+                if ($booking->status !== $target) {
+                    $this->transition($booking, $target, null);
+                    $booking->accessPasses()->whereNull('revoked_at')->update(['revoked_at' => now()]);
+                    if ($membership = $booking->packageBooking?->customerPackage) {
+                        $membership->update(['status' => 'expired']);
+                    }
                     $count++;
                 }
             });
@@ -185,7 +207,7 @@ class BookingService
 
     private function newBooking(User $user, $place, string $type, int $price, string $key, ?string $notes): Booking
     {
-        $b = Booking::create(['reference' => (string) Str::uuid(), 'user_id' => $user->id, 'place_id' => $place->id, 'type' => $type, 'status' => 'pending', 'subtotal_riyal' => $price, 'tax_riyal' => 0, 'total_riyal' => $price, 'currency' => 'SAR', 'cancellation_policy_snapshot' => $place->cancellation_policy, 'cancellation_notice_hours_snapshot' => $place->cancellation_notice_hours, 'idempotency_key' => $key, 'notes' => $notes]);
+        $b = Booking::create(['reference' => (string) Str::uuid(), 'user_id' => $user->id, 'place_id' => $place->id, 'type' => $type, 'status' => 'pending', 'subtotal_riyal' => $price, 'tax_riyal' => 0, 'total_riyal' => $price, 'currency' => 'SAR', 'cancellation_policy_snapshot' => $place->cancellation_policy, 'cancellation_notice_hours_snapshot' => $place->cancellation_notice_hours, 'idempotency_key' => $key, 'notes' => $notes, 'pending_expires_at' => now()->addMinutes(config('mudmar.booking_request_hold_minutes'))]);
         $b->statusHistory()->create(['changed_by' => $user->id, 'to_status' => 'pending']);
 
         return $b;
@@ -196,7 +218,7 @@ class BookingService
         $from = $booking->status;
         $booking->update(['status' => $status]);
         $booking->statusHistory()->create(['changed_by' => $actor, 'from_status' => $from, 'to_status' => $status]);
-        if (in_array($status, ['confirmed', 'cancelled'], true)) {
+        if (in_array($status, ['confirmed', 'cancelled', 'expired', 'completed'], true)) {
             SendBookingPush::schedule($booking, $status);
         }
     }

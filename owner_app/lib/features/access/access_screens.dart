@@ -15,6 +15,7 @@ import '../../l10n/localization.dart';
 import '../owner/data/owner_models.dart';
 import 'owner_context.dart';
 import '../places/place_widgets.dart';
+import '../operations/operation_widgets.dart' show paymentLabel, accessLabel;
 
 class OrganizationScreen extends ConsumerStatefulWidget {
   const OrganizationScreen({super.key});
@@ -490,14 +491,23 @@ class _BookingListState extends ConsumerState<_BookingList> {
               style: const TextStyle(fontSize: 13, color: AppColors.muted),
             ),
             const SizedBox(height: 6),
-            Text(
-              '${booking.totalRiyal} ${context.l10n.currencySar}',
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.brand,
-                fontWeight: FontWeight.w700,
+            if (booking.paymentStatus != null)
+              Text(
+                booking.paymentNeedsReview
+                    ? context.l10n.bookingPaymentReview
+                    : paymentLabel(context, booking.paymentStatus),
               ),
-            ),
+            if (booking.accessStatus != null)
+              Text(accessLabel(context, booking.accessStatus)),
+            if (booking.totalRiyal != null)
+              Text(
+                '${booking.totalRiyal} ${context.l10n.currencySar}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.brand,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             OutlinedButton(
               onPressed: () async {
                 await context.push('/bookings/${booking.id}');

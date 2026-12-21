@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Services\BookingLifecycle;
 use App\Services\PaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,10 +24,11 @@ class PaymentController extends Controller
         abort_unless($booking->user_id === $request->user()->id, 403);
         $data = $request->validate(['language' => 'sometimes|in:ar,en']);
         $payment = $this->payments->start($booking, $data['language'] ?? 'ar');
+        $booking = $payment->booking;
 
         return [
             'reference' => $payment->idempotency_key,
-            'checkout_url' => $booking->status === 'pending' && $payment->status === 'pending' && $payment->checkout_expires_at->isFuture() ? $payment->checkout_url : null,
+            'checkout_url' => app(BookingLifecycle::class)->status($booking) === 'pending' && ! $payment->needs_review && $payment->status === 'pending' && $payment->checkout_expires_at->isFuture() ? $payment->checkout_url : null,
             'return_url' => rtrim(config('payments.url') ?: config('app.url'), '/').route('payments.return', $payment->idempotency_key, false),
         ];
     }
@@ -38,9 +40,11 @@ class PaymentController extends Controller
         $payment = $this->payments->check($payment, closed: $request->boolean('closed'));
         $booking = $payment->booking;
 
-        return ['status' => $payment->needs_review ? 'review' : $payment->status,
-            'confirmed' => $booking->status === 'confirmed',
-            'retryable' => $booking->status === 'pending' && (! $booking->slotBooking || ($booking->slotBooking->hold_expires_at->isFuture() && $booking->slotBooking->starts_at->gt(now()->addMinutes(PaymentService::SESSION_MINUTES))))];
+        $state = app(BookingLifecycle::class)->snapshot($booking);
+
+        return array_merge($state, ['status' => $payment->needs_review ? 'review' : $payment->status,
+            'confirmed' => $state['booking_status'] === 'confirmed',
+            'retryable' => app(BookingLifecycle::class)->canPay($booking)]);
     }
 
     public function callback(Request $request, Payment $payment): Response

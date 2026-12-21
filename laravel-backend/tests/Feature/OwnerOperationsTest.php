@@ -74,7 +74,7 @@ class OwnerOperationsTest extends TestCase
         $this->actingAs($owner, 'sanctum')->getJson('/api/v1/owner/dashboard?date=2026-12-16')->assertOk()
             ->assertJsonPath('bookings.total', 3)->assertJsonPath('bookings.slots', 2)->assertJsonPath('bookings.packages', 1)
             ->assertJsonPath('financial.confirmed_value_riyal', 440)->assertJsonPath('financial.collected_riyal', 100)->assertJsonPath('financial.outstanding_riyal', 340)
-            ->assertJsonPath('pending_requests', 1)->assertJsonPath('next_booking.id', $first->id)->assertJsonPath('next_booking.payment_state', 'partial');
+            ->assertJsonPath('pending_requests', 1)->assertJsonPath('next_booking.id', $first->id)->assertJsonPath('next_booking.payment_state', 'partially_refunded');
         $this->getJson('/api/v1/owner/dashboard?date=2026-12-17')->assertOk()->assertJsonPath('bookings.total', 1);
         $this->getJson('/api/v1/owner/dashboard?date=bad')->assertUnprocessable();
         $this->getJson('/api/v1/owner/bookings?per_page=1&type=slot&date=2026-12-16')->assertOk()->assertJsonPath('total', 2)->assertJsonCount(1, 'data');
