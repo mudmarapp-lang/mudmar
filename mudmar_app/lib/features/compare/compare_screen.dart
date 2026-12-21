@@ -74,63 +74,130 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                       onSelected: () => setState(() => choosing = false),
                     )
                   : items.isEmpty
-                  ? ListView(
-                      children: [
-                        const SizedBox(height: 50),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(16, 30, 16, 30),
-                          decoration: BoxDecoration(
-                            color: AppColors.soft,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Column(
-                            children: [
-                              const SizedBox(
-                                width: 88,
-                                height: 88,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    DesignAsset('compare_circle', size: 88),
-                                    DesignAsset('compare_icon', size: 44),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                context.l10n.compareBeforeYouChoose,
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.6,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                context
-                                    .l10n
-                                    .pricesFacilitiesAndRatingsSideBySide,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  height: 1.7,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: () => setState(() => choosing = true),
-                          child: Text(context.l10n.chooseTheFirstPlace),
-                        ),
-                      ],
+                  ? _ComparisonIntro(
+                      onStart: () => setState(() => choosing = true),
                     )
                   : ComparisonResults(
                       onChange: () => setState(() => choosing = true),
                     ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ComparisonIntro extends StatelessWidget {
+  const _ComparisonIntro({required this.onStart});
+
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.l10n;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: (MediaQuery.sizeOf(context).height * .28).clamp(
+              160.0,
+              260.0,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    for (final photo in [
+                      '25_1327_imgGymPhoto',
+                      '4_43_imgGymPhoto1',
+                    ])
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image.asset(
+                            'assets/design/$photo.png',
+                            fit: BoxFit.cover,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.lime,
+                    border: Border.all(color: AppColors.paper, width: 5),
+                  ),
+                  child: const Icon(
+                    Icons.compare_arrows_rounded,
+                    size: 34,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
+          Text(
+            strings.compareBeforeYouChoose,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            strings.pricesFacilitiesAndRatingsSideBySide,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.7,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (icon, label) in [
+                (Icons.sell_outlined, strings.packagePrice),
+                (Icons.fitness_center_rounded, strings.facilities),
+                (Icons.star_outline_rounded, strings.rating),
+              ])
+                Expanded(
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: AppColors.soft,
+                        foregroundColor: AppColors.brand,
+                        radius: 24,
+                        child: Icon(icon),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 32),
+          FilledButton.icon(
+            onPressed: onStart,
+            icon: const Icon(Icons.add_rounded, size: 23),
+            label: Text(strings.chooseTheFirstPlace),
           ),
         ],
       ),

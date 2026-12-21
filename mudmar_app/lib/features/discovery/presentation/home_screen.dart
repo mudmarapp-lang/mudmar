@@ -11,7 +11,7 @@ import 'discovery_controller.dart';
 import 'pagination_controller.dart';
 import 'widgets/discovery_shell.dart';
 import 'widgets/catalog_refresh.dart';
-import 'widgets/ai_sparkles.dart';
+import 'widgets/assistant_banner.dart';
 import 'widgets/search_field.dart';
 import 'widgets/venue_card.dart';
 import 'search_screen.dart';
@@ -201,7 +201,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              _AssistantBanner(onTap: () => context.push('/ai')),
+              AssistantBanner(onTap: () => context.push('/ai')),
               const SizedBox(height: 20),
               if (items.items.isNotEmpty) ...[
                 _VenueSection(
@@ -364,60 +364,6 @@ class _MostVisitedSection extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _AssistantBanner extends StatelessWidget {
-  const _AssistantBanner({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.brand,
-    borderRadius: BorderRadius.circular(24),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 140),
-        child: Stack(
-          children: [
-            const PositionedDirectional(end: -42, top: -31, child: AiGlow()),
-            const PositionedDirectional(end: 14, top: 30, child: AiSparkles()),
-            const PositionedDirectional(
-              end: 25,
-              bottom: 13,
-              child: CircleAvatar(
-                radius: 12,
-                backgroundColor: Colors.white,
-                child: DesignAsset('46_2274_imgIconChevronLeft', size: 14),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 28, 100, 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.aiBannerTitle,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  SizedBox(height: 7),
-                  Text(
-                    context.l10n.aiBannerSubtitle,
-                    style: TextStyle(fontSize: 13, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _MapBanner extends StatelessWidget {

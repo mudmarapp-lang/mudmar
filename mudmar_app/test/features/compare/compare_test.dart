@@ -63,6 +63,9 @@ class PagedRepository extends DemoVenueRepository {
 
 void main() {
   setUpAll(() async {
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     await (FontLoader('ThmanyahSans')
           ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
           ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Bold.otf')))
@@ -207,6 +210,9 @@ void main() {
       await launch(tester, repository: repo);
       await capture(tester, 'empty');
       expect(find.text('قارن قبل ما تختار'), findsOneWidget);
+      expect(find.text(testL10n.packagePrice), findsOneWidget);
+      expect(find.text(testL10n.facilities), findsOneWidget);
+      expect(find.text(testL10n.rating), findsOneWidget);
       expect(repo.calls, isEmpty);
       await tester.tap(find.text('اختر المكان الأول'));
       await tester.pumpAndSettle();

@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\LoginCode;
 use App\Models\User;
 use App\Services\SmsOtpSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -76,6 +78,54 @@ class AuthFlowTest extends TestCase
             $this->app['auth']->forgetGuards();
             $this->travel(31)->seconds();
         }
+    }
+
+    public function test_login_and_resend_email_the_same_code_as_sms_to_the_verified_address(): void
+    {
+        Mail::fake();
+        $this->freezeTime();
+        $this->app->instance('env', 'testing');
+        $user = User::factory()->create(['phone' => '0512345678']);
+        $codes = [];
+        $this->mock(SmsOtpSender::class)->shouldReceive('send')->twice()->withArgs(function (string $phone, string $code) use (&$codes): bool {
+            $codes[] = $code;
+
+            return $phone === '0512345678';
+        });
+
+        $pending = $this->postJson('/api/v1/login', ['phone' => $user->phone, 'email' => 'other@example.com'])
+            ->assertOk()->assertJsonMissingPath('email')->json();
+        Mail::assertSent(LoginCode::class, 1);
+        $this->travel(31)->seconds();
+        $new = $this->postJson('/api/v1/resend-verification', ['challenge' => $pending['challenge']])->assertOk()->json();
+
+        $messages = Mail::sent(LoginCode::class);
+        $this->assertSame($codes, $messages->pluck('code')->all());
+        foreach ($messages as $message) {
+            $message->assertTo($user->email);
+            $message->assertSeeInHtml($message->code);
+            $message->assertSeeInText($message->code);
+        }
+        $this->verify($new, $messages->last()->code)->assertOk();
+    }
+
+    public function test_login_without_a_verified_email_uses_only_sms(): void
+    {
+        Mail::fake();
+        $user = User::factory()->unverified()->create(['phone' => '0512345678']);
+        $pending = $this->postJson('/api/v1/login', ['phone' => $user->phone])->assertOk()->json();
+
+        Mail::assertNothingSent();
+        $this->verify($pending)->assertOk();
+    }
+
+    public function test_email_failure_does_not_prevent_sms_login(): void
+    {
+        $user = User::factory()->create(['phone' => '0512345678']);
+        Mail::shouldReceive('to')->once()->with($user->email)->andThrow(new \RuntimeException('Mail unavailable'));
+
+        $pending = $this->postJson('/api/v1/login', ['phone' => $user->phone])->assertOk()->json();
+        $this->verify($pending)->assertOk();
     }
 
     public function test_invalid_numbers_missing_names_and_duplicate_registration_are_rejected(): void

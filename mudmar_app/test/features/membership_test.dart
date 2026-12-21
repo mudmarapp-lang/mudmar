@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mudmar_app/l10n/localization.dart';
 import 'dart:convert';
@@ -102,6 +103,7 @@ void main() {
     WidgetTester tester,
     Widget screen,
     Future<http.Response> Function(http.Request) handler, {
+    bool settle = true,
     double width = 390,
     bool online = false,
     String locale = 'ar',
@@ -165,7 +167,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   Future<void> capture(WidgetTester tester, String name) async {
@@ -174,7 +176,9 @@ void main() {
       final boundary = tester.renderObject<RenderRepaintBoundary>(
         find.byKey(const ValueKey('capture')),
       );
-      final image = await boundary.toImage();
+      final image = await boundary.toImage(
+        pixelRatio: name == 'ticket' ? 3 : 1,
+      );
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       await File(
         '/tmp/membership_$name.png',
@@ -548,6 +552,76 @@ void main() {
     }
   }
 
+  testWidgets('ticket enlarges and copies only the issued entry code', (
+    tester,
+  ) async {
+    const code = 'MD-4A12BEF87901';
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = call.arguments['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await launch(tester, const MembershipScreen(id: '1'), (request) async {
+      if (request.url.path.endsWith('/access')) return json({'code': code});
+      if (request.url.path.endsWith('/wallet')) {
+        return json({'eligible': false});
+      }
+      return json(booking('confirmed'));
+    });
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('MD–2048'), findsNothing);
+    await capture(tester, 'ticket');
+    await tester.tap(find.text(code));
+    await tester.pump();
+    expect(copied, code);
+    await tester.tap(find.byType(QrImageView));
+    await tester.pumpAndSettle();
+    final enlarged = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(QrImageView),
+    );
+    expect(tester.getSize(enlarged).width, greaterThan(200));
+    expect(find.text('MD–2048'), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('ticket retries missing pass without encoding the booking UUID', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await launch(
+      tester,
+      const MembershipScreen(id: '1'),
+      (request) async {
+        if (request.url.path.endsWith('/access')) {
+          return json(++attempts == 1 ? {} : {'code': 'MD-4A12BEF87901'});
+        }
+        if (request.url.path.endsWith('/wallet')) {
+          return json({'eligible': false});
+        }
+        return json({
+          ...booking('confirmed'),
+          'reference': '00000000-0000-4000-8000-000000000001',
+        });
+      },
+      width: 320,
+      textScale: 1.4,
+    );
+    expect(find.byType(QrImageView), findsNothing);
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(attempts, 2);
+  });
+
   testWidgets('entry card requires active membership and server issued code', (
     tester,
   ) async {
@@ -577,6 +651,99 @@ void main() {
       }
     }
   });
+  testWidgets(
+    'next confirmed slot appears once with gated pass and directions',
+    (tester) async {
+      final upcoming = {
+        ...slotBooking(),
+        'payment_status': 'unpaid',
+        'status': 'confirmed',
+        'allowed_actions': <String>[],
+        'valid_from': '2099-12-21T15:00:00Z',
+        'valid_until': '2099-12-21T16:00:00Z',
+      };
+      await launch(tester, const BookingsScreen(), (request) async {
+        final featured = request.url.queryParameters['status'] == 'upcoming';
+        return json({
+          'data': [upcoming, if (!featured) booking('expired')],
+          'last_page': 1,
+          'total': featured ? 1 : 2,
+        });
+      });
+      expect(find.text('غير مدفوع'), findsOneWidget);
+      expect(find.text('حجزك القادم'), findsOneWidget);
+      expect(find.text('ملعب ١'), findsOneWidget);
+      expect(find.text('عرض بطاقة الدخول'), findsNothing);
+      expect(find.byIcon(Icons.directions_outlined), findsOneWidget);
+      expect(find.text('تجديد الاشتراك'), findsOneWidget);
+      final renew = find.ancestor(
+        of: find.text('تجديد الاشتراك'),
+        matching: find.byWidgetPredicate((widget) => widget is TextButton),
+      );
+      expect(
+        tester.getTopLeft(renew).dx,
+        tester.getTopLeft(find.byType(Divider).first).dx,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'first frame shows shimmer until the server confirms an empty list',
+    (tester) async {
+      final response = Completer<http.Response>();
+      await launch(
+        tester,
+        const BookingsScreen(),
+        (_) => response.future,
+        settle: false,
+      );
+      for (var i = 0; i < 3; i++) {
+        expect(find.byType(BookingsShimmer), findsOneWidget);
+        expect(find.text('اشتراكك الأول ينتظرك'), findsNothing);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      response.complete(json({'data': [], 'last_page': 1}));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookingsShimmer), findsNothing);
+      expect(find.text('اشتراكك الأول ينتظرك'), findsOneWidget);
+    },
+  );
+
+  for (final (payment, label) in [
+    ('unpaid', 'Unpaid'),
+    ('partial', 'Partially paid'),
+    ('processing', 'Payment processing'),
+    ('failed', 'Payment failed'),
+    ('paid', null),
+    ('refunded', null),
+    (null, null),
+  ]) {
+    testWidgets('active membership payment badge for $payment', (tester) async {
+      await launch(
+        tester,
+        const BookingsScreen(),
+        (request) async => json({
+          'data': request.url.queryParameters['status'] == 'upcoming'
+              ? []
+              : [
+                  {...booking('confirmed'), 'payment_status': payment},
+                  {...booking('expired', 2), 'payment_status': 'unpaid'},
+                  {...booking('pending', 3), 'payment_status': 'unpaid'},
+                ],
+          'last_page': 1,
+        }),
+        locale: 'en',
+        width: 320,
+      );
+      expect(
+        find.byIcon(Icons.credit_card_rounded),
+        label == null ? findsNothing : findsOneWidget,
+      );
+      if (label != null) expect(find.text(label), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('booking cards distinguish slots and memberships', (
     tester,
   ) async {
@@ -597,6 +764,10 @@ void main() {
     (tester) async {
       final calls = <Uri>[];
       await launch(tester, const BookingsScreen(), (request) async {
+        if (request.url.queryParameters['status'] == 'upcoming') {
+          expect(request.url.queryParameters['per_page'], '1');
+          return json({'data': [], 'last_page': 1});
+        }
         calls.add(request.url);
         final page = int.parse(request.url.queryParameters['page']!);
         return json({
@@ -628,6 +799,10 @@ void main() {
   ) async {
     final calls = <Uri>[];
     await launch(tester, const BookingsScreen(), (request) async {
+      if (request.url.queryParameters['status'] == 'upcoming') {
+        expect(request.url.queryParameters['per_page'], '1');
+        return json({'data': [], 'last_page': 1});
+      }
       calls.add(request.url);
       final current = int.parse(request.url.queryParameters['page']!);
       return json({

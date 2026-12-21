@@ -5,7 +5,8 @@ import 'booking_api.dart';
 import 'membership.dart';
 
 class BookingPage {
-  const BookingPage(this.items, this.nextPage);
+  const BookingPage(this.items, this.nextPage, this.total);
+  final int? total;
   final List<Membership> items;
   final int? nextPage;
 }
@@ -26,6 +27,7 @@ class BookingRepository {
         ),
       ),
       page < (data['last_page'] as int) ? page + 1 : null,
+      data['total'] as int?,
     );
   }
 

@@ -24,6 +24,9 @@ void main() {
       ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Regular.otf'))
       ..addFont(rootBundle.load('assets/fonts/thmanyahsans-Bold.otf'));
     await fonts.load();
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
   final user = <String, dynamic>{
@@ -39,6 +42,7 @@ void main() {
     String path,
     List<http.Request> requests, {
     Size size = const Size(390, 844),
+    Locale locale = const Locale('ar'),
     bool fail = false,
     Completer<void>? loading,
   }) async {
@@ -123,8 +127,8 @@ void main() {
           key: const ValueKey('capture'),
           child: MaterialApp.router(
             theme: AppTheme.light,
-            locale: const Locale('ar'),
-            supportedLocales: const [Locale('ar')],
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             routerConfig: router,
           ),
@@ -184,6 +188,54 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
   });
 
+  testWidgets('English profile centers the avatar and opens the editor', (
+    tester,
+  ) async {
+    await launch(
+      tester,
+      '/profile',
+      [],
+      locale: const Locale('en'),
+      size: const Size(320, 640),
+    );
+    final edit = find.text('Edit');
+    final card = find.ancestor(of: edit, matching: find.byType(InkWell)).first;
+    expect(tester.getSize(card).height, 122);
+    expect(
+      tester.getCenter(find.text('أ\u200Aع')).dy,
+      tester.getCenter(card).dy,
+    );
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  for (final locale in ['ar', 'en']) {
+    testWidgets(
+      'pastel shortcuts show localized counts and forward chevrons in $locale',
+      (tester) async {
+        await launch(tester, '/profile', [], locale: Locale(locale));
+        final rtl = locale == 'ar';
+        final arrows = find.byIcon(Icons.chevron_right_rounded);
+        expect(arrows, findsNWidgets(2));
+        expect(Icons.chevron_right_rounded.matchTextDirection, isTrue);
+        expect(
+          Directionality.of(tester.element(arrows.first)),
+          rtl ? TextDirection.rtl : TextDirection.ltr,
+        );
+        final favorites = find.text(rtl ? '٢' : '2');
+        expect(favorites, findsOneWidget);
+        expect(find.text(rtl ? '١' : '1'), findsOneWidget);
+        expect(
+          tester.getCenter(arrows.first).dx < tester.getCenter(favorites).dx,
+          rtl,
+        );
+        expect(find.byIcon(Icons.event_available_outlined), findsNWidgets(2));
+      },
+    );
+  }
+
   testWidgets('profile shimmer reserves the account card on a small phone', (
     tester,
   ) async {
@@ -220,7 +272,7 @@ void main() {
     (tester) async {
       final requests = <http.Request>[];
       await launch(tester, '/profile', requests, size: const Size(320, 640));
-      await tester.tap(find.text('تعديل الملف الشخصي'));
+      await tester.tap(find.text('تعديل'));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, '');
@@ -250,6 +302,7 @@ void main() {
       await launch(tester, '/profile', [], size: const Size(320, 640));
       final security = find.byType(ProfileRow).at(2);
       await tester.ensureVisible(security);
+      await tester.pumpAndSettle();
       await tester.tap(security);
       await tester.pumpAndSettle();
       tester.view.viewInsets = const FakeViewPadding(bottom: 260);
@@ -264,6 +317,8 @@ void main() {
       await tester.tap(find.byType(IconButton).last);
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
+      await tester.drag(find.byType(ListView), const Offset(0, 500));
+      await tester.pumpAndSettle();
       expect(find.text(user['name']), findsOneWidget);
     },
   );

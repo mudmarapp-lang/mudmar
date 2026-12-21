@@ -96,7 +96,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/places/:id',
-        builder: (_, state) => PlaceScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => PlaceScreen(
+          id: state.pathParameters['id']!,
+          section: state.uri.queryParameters['mode'] == 'times'
+              ? 'times'
+              : null,
+        ),
         routes: [
           GoRoute(
             path: 'reviews',

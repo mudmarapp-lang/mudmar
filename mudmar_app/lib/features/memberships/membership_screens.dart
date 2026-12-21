@@ -19,6 +19,8 @@ import 'membership_widgets.dart';
 
 export 'booking_controller.dart' show membershipProvider, accessProvider;
 
+part 'booking_cards.dart';
+
 Future<void> openMembershipLink(BuildContext context, Uri uri) async {
   try {
     if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
@@ -29,6 +31,14 @@ Future<void> openMembershipLink(BuildContext context, Uri uri) async {
     );
   }
 }
+
+Uri _directions(BuildContext context, Membership b) =>
+    Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': b.place['latitude'] != null && b.place['longitude'] != null
+          ? '${b.place['latitude']},${b.place['longitude']}'
+          : '${b.name(context.l10n)} ${b.place['address'] ?? ''}',
+    });
 
 Widget contactMembership(BuildContext context, Membership booking) {
   final phone = (booking.place['whatsapp'] as String? ?? '').replaceAll(
@@ -76,6 +86,11 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
 
   Future<void> load() => ref.read(bookingsProvider(bookingsId).notifier).load();
 
+  Future<void> open(String route) async {
+    await context.push(route);
+    if (mounted) await refresh();
+  }
+
   Future<void> refresh([String? status]) async {
     final refreshing = ref
         .read(bookingsProvider(bookingsId).notifier)
@@ -101,10 +116,12 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
       }
     });
     final state = ref.watch(bookingsProvider(bookingsId));
-    if (ref.watch(authProvider).value == null) return const ProfileScreen();
+    final auth = ref.watch(authProvider);
+    if (!auth.isLoading && auth.value == null) return const ProfileScreen();
     final rows = state.items, next = state.nextPage, filter = state.filter;
-    final busy = state.busy, error = state.error;
+    final busy = state.busy || state.initialLoading, error = state.error;
     final empty = rows.isEmpty && !busy && error == null && filter == 'all';
+    final featured = state.featured;
     return DiscoveryShell(
       child: Column(
         children: [
@@ -115,69 +132,27 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                 : context.l10n.yourFitnessJourneyInOnePlace,
             bottomPadding: 14,
           ),
+          if (!empty)
+            _BookingFilters(
+              filter: filter,
+              total: state.total,
+              change: refresh,
+            ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: refresh,
               child: ListView(
                 controller: scroll,
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
                 children: [
-                  if (!empty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          for (final tab in {
-                            'all': context.l10n.all,
-                            'active': context.l10n.active,
-                            'pending': context.l10n.awaitingConfirmation,
-                            'expired': context.l10n.expired,
-                          }.entries)
-                            Expanded(
-                              child: Semantics(
-                                selected: filter == tab.key,
-                                child: TextButton(
-                                  style: TextButton.styleFrom(
-                                    backgroundColor: filter == tab.key
-                                        ? AppColors.brand
-                                        : Colors.white,
-                                    foregroundColor: filter == tab.key
-                                        ? Colors.white
-                                        : AppColors.brand,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 2,
-                                    ),
-                                    textStyle: const TextStyle(
-                                      fontFamily: 'ThmanyahSans',
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  onPressed: () => refresh(tab.key),
-                                  child: Text(
-                                    tab.value,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                  if (featured != null)
+                    _NextReservation(booking: featured, open: open),
                   for (final booking in rows)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: _MembershipCard(
-                        booking: booking,
-                        onTap: () async {
-                          await context.push('/memberships/${booking.id}');
-                          if (mounted) await refresh();
-                        },
-                      ),
-                    ),
-                  if (busy) BookingsShimmer(count: rows.isEmpty ? 3 : 1),
+                    if (booking.id != featured?.id)
+                      _MembershipCard(booking: booking, open: open),
+                  if (state.initialLoading) const BookingsShimmer(count: 3),
+                  if (state.busy && next != 1) const BookingsShimmer(count: 1),
                   if (error != null)
                     TextButton(
                       onPressed: load,
@@ -242,159 +217,6 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
       ),
     );
   }
-}
-
-class _BookingBadge extends StatelessWidget {
-  const _BookingBadge({
-    required this.label,
-    required this.background,
-    required this.foreground,
-  });
-
-  final String label;
-  final Color background;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: foreground,
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
-}
-
-class _MembershipCard extends StatelessWidget {
-  const _MembershipCard({required this.booking, required this.onTap});
-  final Membership booking;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(22),
-      side: const BorderSide(color: AppColors.line),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 98,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                MembershipPhoto(booking.photo),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x1A050D0A), Color(0xE6050D0A)],
-                    ),
-                  ),
-                ),
-                PositionedDirectional(
-                  start: 16,
-                  end: 16,
-                  top: 12,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _BookingBadge(
-                        label: booking.isSlot
-                            ? context.l10n.timedBooking2
-                            : context.l10n.membershipBadge,
-                        background: AppColors.brand,
-                        foreground: Colors.white,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: _BookingBadge(
-                          label: booking.status(context.l10n),
-                          background: booking.active
-                              ? AppColors.lime
-                              : AppColors.soft,
-                          foreground: AppColors.brand,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                PositionedDirectional(
-                  start: 16,
-                  end: 16,
-                  bottom: 12,
-                  child: DetailText(
-                    booking.name(context.l10n),
-                    size: 18,
-                    bold: true,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 8,
-              children: [
-                DetailText(
-                  booking.packageName(context.l10n),
-                  size: 13,
-                  bold: true,
-                ),
-                DetailText(
-                  booking.dates(context.l10n),
-                  size: 11,
-                  color: AppColors.muted,
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DetailText(
-                        booking.price(context.l10n),
-                        size: 18,
-                        bold: true,
-                        color: AppColors.brand,
-                      ),
-                    ),
-                    DetailText(
-                      booking.isSlot
-                          ? context.l10n.viewBookingDetails
-                          : booking.active
-                          ? context.l10n.viewEntryPass
-                          : booking.expired
-                          ? context.l10n.browsePackages
-                          : context.l10n.trackRequest,
-                      size: 12,
-                      bold: true,
-                      color: AppColors.brand,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class MembershipScreen extends ConsumerWidget {
@@ -594,20 +416,14 @@ class _Details extends ConsumerWidget {
       title: l.bookingDetails,
       subtitle: l.allYourBookingDetailsInOnePlace,
       children: [
-        BookingStatusCard(
-          type: b.isSlot ? l.timedBooking2 : l.membershipBadge,
-          status: b.status(l),
-          reference: b.reference,
-          detail: guidance,
-          ready: b.hasLifecycle ? b.accessState == 'available' : canEnter,
-          pending: b.pending && !b.expired,
-        ),
+        BookingStatusCard(booking: b, guidance: guidance),
         MembershipSummary(
           name: b.name(l),
           detail: b.packageName(l),
           meta: address.isEmpty ? null : address,
           photo: b.photo,
         ),
+        if (canEnter) WalletAction(bookingId: b.id),
         if (canSwitch) _ResumePayment(b.id, switchMethod: true),
         if (b.canCheckPayment || (b.online && b.canPay)) _ResumePayment(b.id),
         BookingDetailSection(
@@ -671,10 +487,6 @@ class _Details extends ConsumerWidget {
             ),
           ],
         ),
-        if (canEnter) ...[
-          _BookingQr(booking: b),
-          WalletAction(bookingId: b.id),
-        ],
         if (b.pending && b.pendingDeadline != null)
           BookingDetailSection(
             title: l.bookingPendingDeadline,
@@ -705,17 +517,7 @@ class _Details extends ConsumerWidget {
               DetailText(address, size: 13, color: AppColors.muted),
             MembershipAction(
               l.directionsToTheVenue,
-              onTap: () => openMembershipLink(
-                context,
-                Uri.https('www.google.com', '/maps/dir/', {
-                  'api': '1',
-                  'destination':
-                      b.place['latitude'] != null &&
-                          b.place['longitude'] != null
-                      ? '${b.place['latitude']},${b.place['longitude']}'
-                      : '${b.name(l)} $address',
-                }),
-              ),
+              onTap: () => openMembershipLink(context, _directions(context, b)),
             ),
             SizedBox(
               width: double.infinity,
@@ -893,76 +695,12 @@ class _Access extends ConsumerWidget {
         ),
         MembershipAction(
           context.l10n.directionsToTheVenue,
-          onTap: () => openMembershipLink(
-            context,
-            Uri.https('www.google.com', '/maps/dir/', {
-              'api': '1',
-              'destination':
-                  b.place['latitude'] != null && b.place['longitude'] != null
-                  ? '${b.place['latitude']},${b.place['longitude']}'
-                  : '${b.name(context.l10n)} ${b.place['address'] ?? ''}',
-            }),
-          ),
+          onTap: () => openMembershipLink(context, _directions(context, b)),
         ),
         contactMembership(context, b),
       ],
     );
   }
-}
-
-class _BookingQr extends ConsumerWidget {
-  const _BookingQr({required this.booking});
-  final Membership booking;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => MembershipBox(
-    padding: 24,
-    child: ref
-        .watch(accessProvider(booking.id))
-        .when(
-          loading: () => const BookingPassShimmer(),
-          error: (_, _) => Column(
-            children: [
-              Text(context.l10n.unableToDisplayEntryCode),
-              TextButton(
-                onPressed: () => ref.invalidate(accessProvider(booking.id)),
-                child: Text(context.l10n.tryAgain),
-              ),
-            ],
-          ),
-          data: (data) => Column(
-            children: [
-              DetailText(context.l10n.entryCode, color: AppColors.muted),
-              if ((booking.accessState ?? data['access_status']) ==
-                  'payment_required')
-                Text(
-                  context.l10n.accessPaymentRequired,
-                  textAlign: TextAlign.center,
-                ),
-              if ((booking.accessState ?? data['access_status']) == 'upcoming')
-                Text(context.l10n.accessUpcoming, textAlign: TextAlign.center),
-              if ((booking.accessState ?? data['access_status']) == 'used')
-                Text(context.l10n.accessUsed, textAlign: TextAlign.center),
-              QrImageView(
-                data: '${data['code']}',
-                size: 200,
-                padding: const EdgeInsets.all(24),
-                backgroundColor: Colors.white,
-                semanticsLabel: context.l10n.entryCode,
-              ),
-              SelectableText(
-                '${data['code']}',
-                textDirection: TextDirection.ltr,
-              ),
-              DetailText(
-                context.l10n.showThisCodeAtReception,
-                size: 12,
-                color: AppColors.muted,
-              ),
-            ],
-          ),
-        ),
-  );
 }
 
 class _CancelBooking extends ConsumerStatefulWidget {

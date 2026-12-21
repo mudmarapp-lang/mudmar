@@ -9,7 +9,7 @@ class BookingApi {
     required int page,
     required String status,
   }) => transport.request(
-    'bookings?page=$page&per_page=10&status=${Uri.encodeQueryComponent(status)}',
+    'bookings?page=$page&per_page=${status == 'upcoming' ? 1 : 10}&status=${Uri.encodeQueryComponent(status)}',
   );
   Future<Map<String, dynamic>> details(String id) =>
       transport.request('bookings/$id');

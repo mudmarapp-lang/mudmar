@@ -9,6 +9,18 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get nextReservation => 'Your next booking';
+
+  @override
+  String get bookAgainAction => 'Book again';
+
+  @override
+  String get renewMembershipAction => 'Renew membership';
+
+  @override
+  String get pendingFilter => 'Pending';
+
+  @override
   String get bookingModeTitle => 'How would you like to book?';
 
   @override
@@ -157,6 +169,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeBack => 'Welcome back';
+
+  @override
+  String get phoneCodeInstructions =>
+      'Enter your mobile number to receive a verification code.';
 
   @override
   String get signInAndContinueYourJourney =>
@@ -1179,6 +1195,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Everything for your sporting journey';
 
   @override
+  String get edit => 'Edit';
+
+  @override
   String get editProfile => 'Edit profile';
 
   @override
@@ -1717,6 +1736,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unableToDisplayEntryCode => 'Unable to display entry code';
+
+  @override
+  String get ticketCopied => 'Copied';
+
+  @override
+  String get enlargeEntryCode => 'Enlarge entry code';
 
   @override
   String get entryCode => 'Entry code';
@@ -2261,10 +2286,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get monthlySuffix => ' per month';
 
   @override
-  String get aiBannerTitle => 'Find your place';
+  String get aiBannerTitle => 'Up for a game?';
 
   @override
-  String get aiBannerSubtitle => 'Let Mudmar AI help';
+  String get aiBannerLabel => 'Mudmar AI';
+
+  @override
+  String get aiBannerHint => 'Ask about any venue…';
+
+  @override
+  String get aiBannerPadel => 'Find a padel court nearby';
+
+  @override
+  String get aiBannerGym => 'What’s the best gym in Riyadh?';
+
+  @override
+  String get aiBannerActivity => 'Suggest a new activity';
 
   @override
   String get arabicLanguageName => 'Arabic';

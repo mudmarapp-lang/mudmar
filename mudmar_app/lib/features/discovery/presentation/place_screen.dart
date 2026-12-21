@@ -157,14 +157,15 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
         'gallery' => PlaceGalleryScreen(place: place),
         'branches' => PlaceBranchesScreen(place: place),
         'facilities' => PlaceFacilitiesScreen(place: place),
-        _ => _PlaceOverview(place: place),
+        _ => _PlaceOverview(place: place, openTimes: widget.section == 'times'),
       };
     },
   );
 }
 
 class _PlaceOverview extends ConsumerStatefulWidget {
-  const _PlaceOverview({required this.place});
+  const _PlaceOverview({required this.place, required this.openTimes});
+  final bool openTimes;
   final Venue place;
   @override
   ConsumerState<_PlaceOverview> createState() => _PlaceOverviewState();
@@ -177,10 +178,21 @@ class _PlaceOverviewState extends ConsumerState<_PlaceOverview> {
   int _photo = 0;
   late bool _showTimes =
       widget.place.bookingType == 'slots' ||
-      (widget.place.bookingType == 'both' && widget.place.packages.isEmpty);
+      (widget.place.bookingType == 'both' &&
+          (widget.openTimes || widget.place.packages.isEmpty));
   PlaceSlot? _slot;
   PlaceResource? _resource;
   final _photos = PageController();
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openTimes && _showTimes) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scroll(_bookingKey);
+      });
+    }
+  }
+
   @override
   void dispose() {
     _photos.dispose();

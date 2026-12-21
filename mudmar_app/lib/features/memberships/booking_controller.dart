@@ -51,12 +51,16 @@ class BookingsState {
   const BookingsState({
     this.items = const [],
     this.nextPage = 1,
+    this.total,
+    this.featured,
     this.filter = 'all',
     this.busy = false,
     this.error,
   });
   final List<Membership> items;
-  final int? nextPage;
+  final Membership? featured;
+  bool get initialLoading => items.isEmpty && nextPage == 1 && error == null;
+  final int? nextPage, total;
   final String filter;
   final bool busy;
   final String? error;
@@ -70,19 +74,39 @@ final bookingsProvider = NotifierProvider.autoDispose
 
 class BookingsController extends Notifier<BookingsState> {
   int _generation = 0;
+  Timer? _startTimer;
 
   @override
   BookingsState build() {
+    ref.onDispose(() => _startTimer?.cancel());
     ref.listen(authProvider.select((value) => value.value?.token), (
       previous,
       current,
     ) {
       if (previous != null && previous != current) {
+        _startTimer?.cancel();
         _generation++;
         state = const BookingsState();
       }
     });
     return const BookingsState();
+  }
+
+  // The regular list is newest-first. Only the upcoming query orders by start time.
+  Future<Membership?> _upcoming(BookingRepository repository) async {
+    try {
+      final page = await repository
+          .page(page: 1, status: 'upcoming')
+          .timeout(const Duration(seconds: 4));
+      final next = page.items.firstOrNull;
+      if (next == null || !next.isSlot || next.bookingState != 'confirmed') {
+        return null;
+      }
+      return next;
+    } catch (_) {
+      // An unavailable highlight must not block access to the booking list.
+      return null;
+    }
   }
 
   Future<void> load() async {
@@ -92,25 +116,49 @@ class BookingsController extends Notifier<BookingsState> {
     final page = current.nextPage!;
     state = BookingsState(
       items: current.items,
+      featured: current.featured,
       nextPage: page,
+      total: current.total,
       filter: current.filter,
       busy: true,
     );
     try {
-      final result = await ref
-          .read(bookingRepositoryProvider)
-          .page(page: page, status: current.filter);
+      final repository = ref.read(bookingRepositoryProvider);
+      final highlight =
+          page == 1 && (current.filter == 'all' || current.filter == 'active')
+          ? _upcoming(repository)
+          : null;
+      final result = await repository.page(page: page, status: current.filter);
       if (!ref.mounted || generation != _generation) return;
+      var featured = current.featured;
+      if (page == 1) {
+        featured = result.items.isEmpty ? null : await highlight;
+        if (!ref.mounted || generation != _generation) return;
+        _startTimer?.cancel();
+        final delay = featured?.start?.difference(DateTime.now());
+        if (delay == null || delay <= Duration.zero) {
+          featured = null;
+        } else {
+          _startTimer = Timer(delay, () => refresh());
+        }
+      }
       state = BookingsState(
-        items: List.unmodifiable([...current.items, ...result.items]),
+        items: List.unmodifiable([
+          if (page > 1) ...current.items,
+          ...result.items,
+        ]),
+        featured: featured,
         nextPage: result.nextPage,
+        total: result.total,
         filter: current.filter,
       );
     } catch (error) {
       if (!ref.mounted || generation != _generation) return;
       state = BookingsState(
         items: current.items,
+        featured: current.featured,
         nextPage: page,
+        total: current.total,
         filter: current.filter,
         error: '$error',
       );
@@ -119,7 +167,18 @@ class BookingsController extends Notifier<BookingsState> {
 
   Future<void> refresh([String? status]) async {
     _generation++;
-    state = BookingsState(filter: status ?? state.filter);
+    final filter = status ?? state.filter;
+    if (filter != state.filter) {
+      _startTimer?.cancel();
+      state = BookingsState(filter: filter);
+    } else {
+      state = BookingsState(
+        filter: filter,
+        items: state.items,
+        total: state.total,
+        featured: state.featured,
+      );
+    }
     await load();
   }
 }

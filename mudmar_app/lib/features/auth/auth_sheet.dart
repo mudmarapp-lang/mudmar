@@ -168,126 +168,60 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     TextEditingController controller, {
     bool phone = false,
   }) {
-    final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
-    final inputTopPadding = 7 + labelHeight + 2;
-    return Semantics(
-      label: label,
-      child: Stack(
-        children: [
-          TextFormField(
-            controller: controller,
-            style: const TextStyle(fontSize: 15),
-            textAlign: TextAlign.start,
-            keyboardType: phone ? TextInputType.phone : TextInputType.name,
-            textDirection: phone ? TextDirection.ltr : null,
-            autofillHints: phone
-                ? const [AutofillHints.telephoneNumberNational]
-                : const [AutofillHints.name],
-            onFieldSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: phone ? '05xxxxxxxx' : null,
-              hintStyle: const TextStyle(color: AppColors.muted),
-              contentPadding: EdgeInsets.fromLTRB(16, inputTopPadding, 16, 7),
-            ),
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return context.l10n.thisFieldIsRequired;
-              }
-              if (phone && !RegExp(r'^0?5[0-9]{8}$').hasMatch(value.trim())) {
-                return context.l10n.enterAValidMobileNumber;
-              }
-              return null;
-            },
-          ),
-          PositionedDirectional(
-            top: 7,
-            start: 16,
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _panel(String title, String detail) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: AppColors.soft,
-      borderRadius: BorderRadius.circular(22),
-    ),
-    child: Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
       children: [
         Text(
-          title,
-          style: const TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w700,
-            color: AppColors.brand,
-          ),
+          label,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 8),
-        Text(
-          detail,
-          style: const TextStyle(fontSize: 14, color: AppColors.muted),
+        TextFormField(
+          controller: controller,
+          enabled: !_busy,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+          textAlign: phone ? TextAlign.left : TextAlign.start,
+          keyboardType: phone ? TextInputType.phone : TextInputType.name,
+          textDirection: phone ? TextDirection.ltr : null,
+          textInputAction: phone ? TextInputAction.done : TextInputAction.next,
+          autofillHints: phone
+              ? const [AutofillHints.telephoneNumberNational]
+              : const [AutofillHints.name],
+          onFieldSubmitted: phone ? (_) => _submit() : null,
+          decoration: InputDecoration(
+            hintText: phone ? '05xxxxxxxx' : null,
+            hintTextDirection: phone ? TextDirection.ltr : null,
+            hintStyle: const TextStyle(
+              color: AppColors.muted,
+              fontWeight: FontWeight.w400,
+            ),
+            prefixIcon: Icon(
+              phone ? Icons.phone_iphone_rounded : Icons.person_outline_rounded,
+              color: AppColors.muted,
+              size: 21,
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 18,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(20),
+              borderSide: const BorderSide(color: AppColors.brand, width: 1.5),
+            ),
+          ),
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) {
+              return context.l10n.thisFieldIsRequired;
+            }
+            if (phone && !RegExp(r'^0?5[0-9]{8}$').hasMatch(value.trim())) {
+              return context.l10n.enterAValidMobileNumber;
+            }
+            return null;
+          },
         ),
       ],
-    ),
-  );
-
-  Widget _brand() => ClipRRect(
-    borderRadius: BorderRadius.circular(24),
-    child: SizedBox(
-      height: 112,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset('assets/design/auth_welcome.png', fit: BoxFit.cover),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0x26165D4B), Color(0xF7165D4B), AppColors.brand],
-                stops: [0, .6, 1],
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 17),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l10n.mudmar,
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                Spacer(),
-                Text(
-                  context.l10n.yourNextPlaceStartsHere,
-                  style: TextStyle(fontSize: 13, color: Colors.white),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 
   Widget _verification() => Container(
     height: 146,
@@ -400,13 +334,16 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     final (title, subtitle) = switch (_step) {
       AuthStep.guest => (
         context.l10n.keepYourFavouritesWithYou,
-        context.l10n.signInForMoreFeatures,
+        context.l10n.saveFavouritesShareYourExperienceAndTrack,
       ),
       AuthStep.login => (
         context.l10n.welcomeBack,
-        context.l10n.signInAndContinueYourJourney,
+        context.l10n.phoneCodeInstructions,
       ),
-      AuthStep.register => (context.l10n.joinMudmar, null),
+      AuthStep.register => (
+        context.l10n.joinMudmar,
+        context.l10n.phoneCodeInstructions,
+      ),
       AuthStep.verify => (
         context.l10n.checkYourPhone,
         context.l10n.justOneMoreStep,
@@ -415,9 +352,9 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
     return TextButtonTheme(
       data: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(0, 21),
+          minimumSize: const Size(0, 48),
           padding: EdgeInsets.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: const TextStyle(
             fontFamily: 'ThmanyahSans',
             fontSize: 14,
@@ -432,7 +369,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
             child: Form(
               key: _form,
               child: AutofillGroup(
@@ -451,65 +388,72 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                         ),
                       ),
                     ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        IconButton(
-                          tooltip: context.l10n.back,
-                          onPressed: _busy
-                              ? null
-                              : () {
-                                  if (_step == AuthStep.guest) {
-                                    Navigator.pop(context, false);
-                                  } else {
-                                    _go(
-                                      _step == AuthStep.verify
-                                          ? _origin
-                                          : AuthStep.guest,
-                                    );
-                                  }
-                                },
-                          icon: const DesignAsset('4_43_imgIconArrowRight'),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    if (_step == AuthStep.guest) const _SavedPlaces(),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        spacing: 6,
+                        children: [
+                          Row(
                             children: [
-                              Text(
-                                title,
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
-                              if (subtitle != null)
-                                Text(
-                                  subtitle,
-                                  style: Theme.of(context).textTheme.bodySmall,
+                              if (_step != AuthStep.guest)
+                                IconButton.filledTonal(
+                                  tooltip: context.l10n.back,
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: AppColors.soft,
+                                    foregroundColor: AppColors.brand,
+                                  ),
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _go(
+                                          _step == AuthStep.verify
+                                              ? _origin
+                                              : AuthStep.guest,
+                                        ),
+                                  icon: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    size: 21,
+                                  ),
                                 ),
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.headlineMedium,
+                                ),
+                              ),
+                              if (_step != AuthStep.guest)
+                                const SizedBox(width: 48),
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                    if (_step == AuthStep.guest || _step == AuthStep.login)
-                      _brand(),
-                    if (_step == AuthStep.guest) ...[
-                      _panel(
-                        context.l10n.yourFavouritesAndExperiencesTogether,
-                        context.l10n.savePlacesWriteReviewsAndManageYour,
+                          Text(
+                            subtitle,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+                    if (_step == AuthStep.guest) ...[
                       FilledButton(
                         onPressed: () => _go(AuthStep.login),
                         child: Text(context.l10n.signIn),
                       ),
-                      TextButton(
+                      FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.soft,
+                          foregroundColor: AppColors.brand,
+                        ),
                         onPressed: () => _go(AuthStep.register),
                         child: Text(context.l10n.createAnAccount),
                       ),
                     ],
                     if (_step == AuthStep.register) ...[
-                      _panel(
-                        context.l10n.keepYourFavouritesWithYou,
-                        context.l10n.saveFavouritesShareYourExperienceAndTrack,
-                      ),
                       _field(context.l10n.fullName, _name),
                     ],
                     if (_step == AuthStep.login || _step == AuthStep.register)
@@ -537,6 +481,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
+                                  color: Colors.white,
                                 ),
                               )
                             : Text(switch (_step) {
@@ -574,7 +519,7 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                         child: Text(context.l10n.editMobileNumber),
                       ),
                     ],
-                    if (_step == AuthStep.guest || _step == AuthStep.login)
+                    if (_step == AuthStep.guest)
                       TextButton(
                         onPressed: _busy
                             ? null
@@ -588,6 +533,125 @@ class _AuthSheetState extends ConsumerState<AuthSheet> {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SavedPlaces extends StatefulWidget {
+  const _SavedPlaces();
+
+  @override
+  State<_SavedPlaces> createState() => _SavedPlacesState();
+}
+
+class _SavedPlacesState extends State<_SavedPlaces> {
+  static const _photos = [
+    'assets/design/auth_pool.jpg',
+    'assets/design/auth_welcome.png',
+    'assets/design/auth_football.jpg',
+  ];
+  Timer? _timer;
+  int _page = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer.periodic(const Duration(seconds: 2), (_) {
+      setState(() => _page++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget photo(int index, double angle) => Transform.rotate(
+      angle: angle,
+      child: Container(
+        width: 116,
+        height: 88,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x24163C35),
+              blurRadius: 12,
+              offset: Offset(0, 5),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: _page.toDouble()),
+            duration: const Duration(milliseconds: 750),
+            curve: Curves.easeInOutCubic,
+            builder: (context, position, _) {
+              final offset = position - position.floor();
+              final direction = Directionality.of(context) == TextDirection.rtl
+                  ? -1.0
+                  : 1.0;
+              Widget slide(int next) => FractionalTranslation(
+                key: ValueKey(position.floor() + next),
+                translation: Offset(direction * (next - offset), 0),
+                child: Image.asset(
+                  _photos[(index + position.floor() + next) % _photos.length],
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  gaplessPlayback: true,
+                ),
+              );
+              return Stack(
+                fit: StackFit.expand,
+                children: [slide(0), if (offset > 0) slide(1)],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    return ExcludeSemantics(
+      child: Center(
+        child: SizedBox(
+          width: 204,
+          height: 120,
+          child: Stack(
+            children: [
+              Positioned(left: 8, top: 15, child: photo(0, -.16)),
+              Positioned(right: 10, top: 11, child: photo(1, .12)),
+              const Positioned(
+                right: 0,
+                bottom: 4,
+                child: CircleAvatar(
+                  radius: 23,
+                  backgroundColor: AppColors.paper,
+                  child: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: AppColors.lime,
+                    child: Icon(
+                      Icons.favorite_rounded,
+                      color: AppColors.ink,
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

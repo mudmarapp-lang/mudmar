@@ -7,6 +7,8 @@ import '../../core/design/design_asset.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
 import '../discovery/presentation/widgets/place_widgets.dart';
 
+export 'booking_ticket.dart';
+
 class MembershipPage extends StatelessWidget {
   const MembershipPage({
     super.key,
@@ -230,29 +232,34 @@ class BookingsShimmer extends StatelessWidget {
                 border: Border.all(color: AppColors.line),
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const ColoredBox(
-                    color: AppColors.soft,
-                    child: SizedBox(height: 98),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  spacing: 14,
+                  children: [
+                    Row(
                       spacing: 12,
                       children: [
-                        _line(160, 14),
-                        _line(210, 11),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [_line(80, 22), _line(100, 12)],
+                        _line(74, 84),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 10,
+                            children: [
+                              _line(110, 12),
+                              _line(180, 16),
+                              _line(140, 12),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [_line(60, 18), _line(100, 32)],
+                    ),
+                  ],
+                ),
               ),
             ),
         ],
@@ -549,83 +556,6 @@ class CheckoutNotes extends StatelessWidget {
       prefixIcon: const Icon(Icons.edit_note_rounded, color: AppColors.muted),
       labelText: context.l10n.notesOptional,
       hintText: context.l10n.addAnyDetailsYouDLikeTo,
-    ),
-  );
-}
-
-/// Shared status and reference hierarchy for packages and timed bookings.
-class BookingStatusCard extends StatelessWidget {
-  const BookingStatusCard({
-    super.key,
-    required this.type,
-    required this.status,
-    required this.reference,
-    required this.detail,
-    required this.ready,
-    required this.pending,
-  });
-  final String type, status, reference, detail;
-  final bool ready, pending;
-
-  @override
-  Widget build(BuildContext context) => MembershipBox(
-    color: AppColors.brand,
-    padding: 20,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
-      children: [
-        Row(
-          spacing: 12,
-          children: [
-            Expanded(child: DetailText(type, size: 13, color: Colors.white)),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                ready
-                    ? Icons.check_circle_outline_rounded
-                    : pending
-                    ? Icons.schedule_rounded
-                    : Icons.info_outline_rounded,
-                color: AppColors.lime,
-                size: 24,
-              ),
-            ),
-          ],
-        ),
-        DetailText(status, size: 25, bold: true, color: Colors.white),
-        DetailText(
-          detail,
-          size: 13,
-          color: Colors.white.withValues(alpha: .85),
-        ),
-        Divider(height: 1, color: Colors.white.withValues(alpha: .2)),
-        Wrap(
-          spacing: 12,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            DetailText(
-              context.l10n.bookingReference,
-              size: 12,
-              color: Colors.white,
-            ),
-            SelectableText(
-              reference,
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(
-                color: AppColors.lime,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ],
     ),
   );
 }

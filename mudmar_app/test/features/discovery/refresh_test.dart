@@ -10,7 +10,7 @@ import 'package:mudmar_app/app/app.dart';
 import 'package:mudmar_app/core/design/shimmer.dart';
 import 'package:mudmar_app/features/discovery/domain/venue.dart';
 import 'package:mudmar_app/features/discovery/presentation/discovery_controller.dart';
-import 'package:mudmar_app/features/discovery/presentation/widgets/ai_sparkles.dart';
+import 'package:mudmar_app/features/discovery/presentation/widgets/assistant_banner.dart';
 import 'package:mudmar_app/features/discovery/presentation/widgets/catalog_refresh.dart';
 import '../../support/demo_venue_repository.dart';
 import 'package:mudmar_app/l10n/localization.dart';
@@ -161,40 +161,36 @@ void main() {
     expect(find.text('إعادة المحاولة'), findsNothing);
   });
   testWidgets(
-    'glow fades while sparkles stay still and respects reduced motion',
+    'assistant opens chat and cycles examples unless motion is reduced',
     (tester) async {
+      var taps = 0;
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          locale: Locale('ar'),
+          locale: const Locale('ar'),
           home: Center(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [AiGlow(), AiSparkles()],
+            child: SizedBox(
+              width: 342,
+              child: AssistantBanner(onTap: () => taps++),
             ),
           ),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 100));
-      final fade = find.descendant(
-        of: find.byType(AiGlow),
-        matching: find.byType(FadeTransition),
-      );
-      final first = tester.widget<FadeTransition>(fade).opacity.value;
-      final sparkleBounds = tester.getRect(find.byType(AiSparkles));
-      await tester.pump(const Duration(milliseconds: 1500));
-      expect(
-        tester.widget<FadeTransition>(fade).opacity.value,
-        greaterThan(first),
-      );
-      expect(tester.getRect(find.byType(AiSparkles)), sparkleBounds);
+      await tester.pump();
+      final hint = find.text('اسألني عن أي مكان…');
+      await tester.tap(hint);
+      expect(taps, 1);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('أبي ملعب بادل قريب مني'), findsOneWidget);
       tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
       addTearDown(
         tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       await tester.pumpAndSettle();
+      expect(hint, findsOneWidget);
       expect(tester.binding.hasScheduledFrame, isFalse);
     },
   );

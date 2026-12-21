@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8><title>Mudmar • Home AI</title>
+<style>
+@font-face{font-family:m;src:url('../../mudmar_app/assets/fonts/thmanyahsans-Bold.otf');font-weight:700}
+@font-face{font-family:m;src:url('../../mudmar_app/assets/fonts/thmanyahsans-Medium.otf')}
+*{box-sizing:border-box}body{margin:0;background:#e0e9e4;display:flex;justify-content:safe center;gap:24px;padding:24px;font:14px m;color:#123d33}section{flex:none}header{font:600 16px/24px system-ui;margin:0 0 14px 4px}header span{color:#54776e;margin-right:10px;font-weight:400}
+main{position:relative;background:url('../../laravel-backend/public/images/app-home.png') center/cover;width:390px;height:844px;border-radius:30px;box-shadow:0 4px 14px #123d3312}
+article{direction:rtl;position:absolute;top:306px;left:24px;width:342px;height:140px;border-radius:24px;overflow:hidden;color:white;padding:16px 19px;isolation:isolate;background:radial-gradient(circle at 14% 20%,#327761,transparent 39%),linear-gradient(115deg,#125743,#09352e)}
+h2{font-size:21px;margin:4px 0;line-height:30px}label,footer,b,i{display:flex;align-items:center;gap:6px}label{color:#d7fc65;font-weight:bold;font-size:13px;height:20px}svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}footer{position:absolute;bottom:15px;left:16px;right:16px}
+.a footer{background:#ffffff1a;border:1px solid #ffffff50;border-radius:32px;justify-content:space-between;padding:5px 15px 5px 5px;color:#f2fff7;height:44px}i,b{background:#d7fc65;color:#093b30;justify-content:center;border-radius:30px}i{width:32px;height:32px}.waves{position:absolute;left:20px;top:25px;display:flex;align-items:center;gap:4px;height:40px;filter:drop-shadow(0 0 8px #bbff57aa)}.waves em{width:4px;border-radius:5px;background:#d7fc65}
+.b{background:linear-gradient(110deg,#d5f777,#effbd3);color:#113f34;box-shadow:inset 0 0 0 1px #c4e78d}.b h2{margin:0}.b footer{gap:7px;bottom:17px}.b b{flex:1;height:36px;background:#fffef9;font-size:13px}.b b:first-child{background:#124d3e;color:white;flex:1.22}.b .star{position:absolute;left:22px;top:15px;width:54px;height:54px;stroke-width:1.15;transform:rotate(-12deg)}
+.c{background:radial-gradient(circle at 18% 52%,#20573d,#062e27 44%,#105445)}.c img{position:absolute;left:-9px;top:-6px;width:158px;mix-blend-mode:screen;z-index:-1}.c b{width:132px;height:35px;margin-top:13px;font-size:13px;gap:13px}.c h2{margin-top:6px}
+</style>
+<svg style="position:absolute;width:0"><symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 3ZM19 2v6m-3-3h6M3 18v4m-2-2h4"/></symbol><symbol id="arrow" viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"/></symbol></svg>
+<section><header><span>01</span> Ask Mudmar</header><main><article class=a>
+<label><svg><use href="#spark"/></svg>مضمار الذكي</label><h2>وش ودّك تلعب اليوم؟</h2>
+<div class=waves></div><footer>اسألني عن أي مكان…<i><svg><use href="#arrow"/></svg></i></footer></article></main></section>
+<section><header><span>02</span> Quick suggestions</header><main><article class=b>
+<svg class=star><use href="#spark"/></svg><h2>محتار وين تروح؟</h2>خلّ مضمار الذكي يختار لك
+<footer><b>قريب مني</b><b>ملعب بادل</b><b>نادي نسائي</b></footer></article></main></section>
+<section><header><span>03</span> Sports orb</header><main><article class=c>
+<img src="orb.png" alt=""><label><svg><use href="#spark"/></svg>مضمار الذكي</label><h2>جاهز لتجربة جديدة؟</h2><b>اقترح لي مكان <svg><use href="#arrow"/></svg></b></article></main></section>
+<script>document.querySelector('.waves').innerHTML=[5,12,22,14,32,44,24,13,28,17,9,4].map(h=>'<em style="height:'+h+'px"></em>').join('')</script>

@@ -229,7 +229,40 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
     maximum.dispose();
   }
 
+  List<Widget> categoryOptions() => [
+    heading(context.l10n.browseByCategory),
+    ref
+        .watch(categoriesProvider)
+        .when(
+          loading: () => const AmenityShimmer(),
+          error: (_, _) => TextButton(
+            onPressed: () => ref.invalidate(categoriesProvider),
+            child: Text(context.l10n.reloadCategories),
+          ),
+          data: (categories) => choices([
+            (
+              context.l10n.all,
+              draft.category == null,
+              () => setState(() => draft = draft.copyWith(clearCategory: true)),
+            ),
+            for (final category in categories)
+              (
+                category.name,
+                {
+                  category.id,
+                  category.slug,
+                  category.name,
+                }.contains(draft.category),
+                () => setState(
+                  () => draft = draft.copyWith(category: category.id),
+                ),
+              ),
+          ], columns: 2),
+        ),
+  ];
+
   List<Widget> fullPageOptions() => [
+    ...categoryOptions(),
     heading(context.l10n.filters),
     heading(context.l10n.membershipDuration),
     choices([
@@ -395,6 +428,7 @@ class _MapFiltersEditorState extends ConsumerState<MapFiltersEditor> {
           children: widget.fullPage
               ? fullPageOptions()
               : [
+                  ...categoryOptions(),
                   heading(context.l10n.amenitiesAndServices),
                   ref
                       .watch(amenitiesProvider)

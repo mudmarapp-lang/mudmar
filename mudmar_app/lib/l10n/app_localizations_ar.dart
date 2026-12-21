@@ -9,6 +9,18 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get nextReservation => 'حجزك القادم';
+
+  @override
+  String get bookAgainAction => 'إعادة الحجز';
+
+  @override
+  String get renewMembershipAction => 'تجديد الاشتراك';
+
+  @override
+  String get pendingFilter => 'قيد الانتظار';
+
+  @override
   String get bookingModeTitle => 'كيف تود الحجز؟';
 
   @override
@@ -156,6 +168,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get welcomeBack => 'أهلًا بعودتك';
+
+  @override
+  String get phoneCodeInstructions => 'أدخل رقم جوالك لنرسل لك رمز التحقق';
 
   @override
   String get signInAndContinueYourJourney => 'ادخل لحسابك وكمّل رحلتك';
@@ -1173,6 +1188,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get everythingForYourSportingJourney => 'كل ما يخص رحلتك الرياضية';
 
   @override
+  String get edit => 'تعديل';
+
+  @override
   String get editProfile => 'تعديل الملف الشخصي';
 
   @override
@@ -1707,6 +1725,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get unableToDisplayEntryCode => 'تعذر عرض رمز الدخول';
+
+  @override
+  String get ticketCopied => 'تم النسخ';
+
+  @override
+  String get enlargeEntryCode => 'تكبير رمز الدخول';
 
   @override
   String get entryCode => 'رمز الدخول';
@@ -2247,10 +2271,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get monthlySuffix => ' شهريًا';
 
   @override
-  String get aiBannerTitle => 'وين ودّك تروح اليوم؟';
+  String get aiBannerTitle => 'وش ودّك تلعب اليوم؟';
 
   @override
-  String get aiBannerSubtitle => 'خلي مساعد مضمار الذكي يساعدك';
+  String get aiBannerLabel => 'مضمار الذكي';
+
+  @override
+  String get aiBannerHint => 'اسألني عن أي مكان…';
+
+  @override
+  String get aiBannerPadel => 'أبي ملعب بادل قريب مني';
+
+  @override
+  String get aiBannerGym => 'وش أفضل نادي في الرياض؟';
+
+  @override
+  String get aiBannerActivity => 'اقترح لي نشاط جديد';
 
   @override
   String get arabicLanguageName => 'العربية';

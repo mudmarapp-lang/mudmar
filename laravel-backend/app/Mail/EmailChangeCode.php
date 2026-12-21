@@ -10,7 +10,8 @@ class EmailChangeCode extends Mailable
 
     public function build(): static
     {
-        return $this->subject('Mudmar — رمز التحقق من البريد الإلكتروني')
-            ->html('<p>رمز التحقق من بريدك الإلكتروني في مضمار / Your Mudmar email verification code:</p><p><strong>'.$this->code.'</strong></p><p>صالح لمدة 10 دقائق. لا تشارك الرمز مع أي شخص. / Valid for 10 minutes. Do not share this code.</p>');
+        return $this->subject('مضمار — رمز التحقق من البريد الإلكتروني')
+            ->view('emails.email-change-code')
+            ->text('emails.text.email-change-code');
     }
 }

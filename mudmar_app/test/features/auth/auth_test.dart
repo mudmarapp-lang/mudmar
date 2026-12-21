@@ -103,6 +103,38 @@ void main() {
     expect(calls, 0);
   });
 
+  testWidgets('guest photos swap positions and respect reduced motion', (
+    tester,
+  ) async {
+    await launch(
+      tester,
+      client: MockClient((_) async => http.Response('{}', 500)),
+      onAction: () {},
+    );
+    final photo = find.image(
+      const AssetImage('assets/design/auth_welcome.png'),
+    );
+    final start = tester.getCenter(photo);
+    final button = find.text('تسجيل الدخول');
+    final target = tester.getCenter(button);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 375));
+    expect(photo, findsNWidgets(2));
+    expect(tester.getCenter(button), target);
+    await tester.pumpAndSettle();
+    final end = tester.getCenter(photo);
+    expect(end.dx, lessThan(start.dx));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(photo), end);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('login resumes action once and persists session', (tester) async {
     var calls = 0;
     final container = await launch(

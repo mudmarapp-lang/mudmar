@@ -236,8 +236,8 @@ class _ProfileLoading extends StatelessWidget {
               Row(
                 spacing: 10,
                 children: [
-                  Expanded(child: _ShortcutPlaceholder()),
-                  Expanded(child: _ShortcutPlaceholder()),
+                  Expanded(child: _ShortcutPlaceholder(_Shortcut.mint)),
+                  Expanded(child: _ShortcutPlaceholder(_Shortcut.lime)),
                 ],
               ),
               SizedBox(height: 19),
@@ -258,78 +258,149 @@ class _ProfileLoading extends StatelessWidget {
   }
 }
 
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({
+    required this.avatar,
+    required this.details,
+    this.onEdit,
+  });
+
+  final Widget avatar;
+  final Widget details;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(24),
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.bottomEnd,
+          end: AlignmentDirectional.topStart,
+          colors: [Color(0xFF0B4035), Color(0xFF176550)],
+        ),
+      ),
+      child: CustomPaint(
+        painter: _ProfileTrack(Directionality.of(context)),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onEdit,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 122),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                spacing: 14,
+                children: [
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Color(0x26FFFFFF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: avatar,
+                    ),
+                  ),
+                  Expanded(child: details),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ProfileTrack extends CustomPainter {
+  const _ProfileTrack(this.direction);
+  final TextDirection direction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    if (direction == TextDirection.ltr) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    final lane = Paint()
+      ..color = AppColors.lime.withValues(alpha: .07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    // Keep the bend on the trailing side, clear of the avatar.
+    canvas.translate(-12, size.height * .67);
+    canvas.rotate(.48);
+    for (var i = 0; i < 7; i++) {
+      final radius = size.width * .17 + i * 9;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(-radius, -radius, radius, size.height + radius),
+          Radius.circular(radius),
+        ),
+        lane,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ProfileTrack oldDelegate) =>
+      direction != oldDelegate.direction;
+}
+
 class _AccountPlaceholder extends StatelessWidget {
   const _AccountPlaceholder();
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 136,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: AppColors.brand,
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: const Row(
-      spacing: 18,
+  Widget build(BuildContext context) => const _AccountCard(
+    avatar: SkeletonBlock(60, width: 60, radius: 30, color: Colors.white38),
+    details: Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 10,
       children: [
-        Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: SkeletonBlock(
-            60,
-            width: 60,
-            radius: 30,
-            color: Colors.white38,
-          ),
+        FractionallySizedBox(
+          widthFactor: .72,
+          child: SkeletonBlock(20, color: Colors.white38),
         ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(height: 8),
-              FractionallySizedBox(
-                widthFactor: .72,
-                child: SkeletonBlock(20, color: Colors.white38),
-              ),
-              SizedBox(height: 14),
-              FractionallySizedBox(
-                widthFactor: .56,
-                child: SkeletonBlock(12, color: Colors.white24),
-              ),
-              SizedBox(height: 22),
-              SkeletonBlock(12, width: 70, color: Colors.white38),
-            ],
-          ),
+        FractionallySizedBox(
+          widthFactor: .56,
+          child: SkeletonBlock(12, color: Colors.white24),
         ),
+        SkeletonBlock(28, width: 72, radius: 14, color: Colors.white24),
       ],
     ),
   );
 }
 
 class _ShortcutPlaceholder extends StatelessWidget {
-  const _ShortcutPlaceholder();
+  const _ShortcutPlaceholder(this.color);
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 82,
-    padding: const EdgeInsets.all(14),
+    height: _Shortcut.height,
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: AppColors.line),
+      color: color,
       borderRadius: BorderRadius.circular(20),
     ),
     child: const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 14,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Row(
-          spacing: 12,
+          spacing: 8,
           children: [
-            SkeletonBlock(22, width: 22, radius: 7),
-            Expanded(child: SkeletonBlock(14)),
+            SkeletonBlock(34, width: 34, radius: 12, color: Colors.white70),
+            Expanded(child: SkeletonBlock(14, color: Colors.white70)),
           ],
         ),
-        FractionallySizedBox(widthFactor: .64, child: SkeletonBlock(11)),
+        FractionallySizedBox(
+          widthFactor: .64,
+          child: SkeletonBlock(24, color: Colors.white70),
+        ),
       ],
     ),
   );
@@ -399,124 +470,133 @@ class _OverviewState extends ConsumerState<_Overview> {
               .characters
               .first,
         )
-        .join(' ');
+        .join('\u200A');
     return ProfilePage(
       title: context.l10n.myAccount,
       subtitle: context.l10n.everythingForYourSportingJourney,
       navigation: true,
       children: [
-        Material(
-          color: AppColors.brand,
-          borderRadius: BorderRadius.circular(24),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => context.push('/profile/personal'),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 136),
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: SizedBox(
-                      width: 60,
-                      height: 60,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          const DesignAsset('profile_imgEllipse', size: 60),
-                          Text(
-                            initials,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.brand,
-                            ),
-                          ),
-                        ],
+        _AccountCard(
+          onEdit: () => context.push('/profile/personal'),
+          avatar: SizedBox.square(
+            dimension: 60,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.lime,
+              ),
+              child: Center(
+                child: ExcludeSemantics(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      initials,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.brand,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          style: const TextStyle(
-                            fontSize: 23,
-                            height: 1.5,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          user['phone'] != null
-                              ? _displayPhone(user['phone'] as String)
-                              : user['email'] as String? ?? '',
-                          textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.start,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xBFFFFFFF),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          context.l10n.editProfile,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.lime,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
+          details: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 21,
+                  height: 1.35,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                user['phone'] != null
+                    ? _displayPhone(user['phone'] as String)
+                    : user['email'] as String? ?? '',
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.start,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: Color(0xEBFFFFFF),
+                ),
+              ),
+              const SizedBox(height: 9),
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0x1FFFFFFF),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0x26FFFFFF)),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    const Icon(
+                      Icons.edit_outlined,
+                      size: 15,
+                      color: AppColors.lime,
+                    ),
+                    Flexible(
+                      child: Text(
+                        context.l10n.edit,
+                        semanticsLabel: context.l10n.editProfile,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _Shortcut(
-                context.l10n.favourites,
-                context.l10n.savedPlaces(
-                  formatNumber(
-                    widget.data['favorites_count'] as num? ?? 0,
-                    context.l10n.localeName,
-                  ),
-                  (widget.data['favorites_count'] as num? ?? 0),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              Expanded(
+                child: _Shortcut(
+                  title: context.l10n.favourites,
+                  count: widget.data['favorites_count'] as num? ?? 0,
+                  describe: context.l10n.savedPlaces,
+                  icon: Icons.favorite_border_rounded,
+                  color: _Shortcut.mint,
+                  onTap: () async {
+                    await context.push('/profile/favorites');
+                    if (mounted) ref.invalidate(profileProvider);
+                  },
                 ),
-                'Heart',
-                () async {
-                  await context.push('/profile/favorites');
-                  ref.invalidate(profileProvider);
-                },
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Shortcut(
-                context.l10n.myBookings,
-                context.l10n.bookings(
-                  formatNumber(
-                    widget.data['bookings_count'] as num? ?? 0,
-                    context.l10n.localeName,
-                  ),
-                  (widget.data['bookings_count'] as num? ?? 0),
+              Expanded(
+                child: _Shortcut(
+                  title: context.l10n.myBookings,
+                  count: widget.data['bookings_count'] as num? ?? 0,
+                  describe: context.l10n.bookings,
+                  icon: Icons.event_available_outlined,
+                  color: _Shortcut.lime,
+                  onTap: () => context.push('/profile/bookings'),
                 ),
-                'Dumbbell',
-                () => context.push('/profile/bookings'),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         Text(
@@ -593,51 +673,132 @@ class _OverviewState extends ConsumerState<_Overview> {
 }
 
 class _Shortcut extends StatelessWidget {
-  const _Shortcut(this.title, this.detail, this.icon, this.onTap);
-  final String title, detail, icon;
+  const _Shortcut({
+    required this.title,
+    required this.count,
+    required this.describe,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+  static const mint = Color(0xFFEAF4ED);
+  static const lime = Color(0xFFF0F6DA);
+  static const height = 106.0;
+
+  final String title;
+  final num count;
+  final String Function(String, num) describe;
+  final IconData icon;
+  final Color color;
   final VoidCallback onTap;
+
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: AppColors.line),
-    ),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 82),
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                DesignAsset('profile_imgIcon$icon', size: 22),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.brand,
+  Widget build(BuildContext context) {
+    final number = formatNumber(count, context.l10n.localeName);
+    // Keep the localized plural form while displaying the number separately.
+    final caption = describe('', count).trim();
+    return Semantics(
+      button: true,
+      label: '$title, ${describe(number, count)}',
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: height),
+              child: Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  PositionedDirectional(
+                    end: -16,
+                    bottom: -23,
+                    child: Transform.rotate(
+                      angle: Directionality.of(context) == TextDirection.rtl
+                          ? -0.22
+                          : 0.22,
+                      child: Icon(
+                        icon,
+                        size: 94,
+                        color: AppColors.brand.withValues(alpha: .065),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 13, 12, 12),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .82),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                icon,
+                                size: 21,
+                                color: AppColors.brand,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: const TextStyle(
+                                  color: AppColors.ink,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 19,
+                              color: AppColors.ink.withValues(alpha: .72),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: 7,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              number,
+                              style: const TextStyle(
+                                fontSize: 30,
+                                height: 1.15,
+                                color: AppColors.brand,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              caption,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF47665B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              detail,
-              style: const TextStyle(fontSize: 11, color: AppColors.muted),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ProfileRow extends StatelessWidget {

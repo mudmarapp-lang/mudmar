@@ -36,6 +36,44 @@ void main() {
   }
 
   test(
+    'loads both requests together and keeps the previous cards on refresh',
+    () async {
+      final list = Completer<http.Response>();
+      final upcoming = Completer<http.Response>();
+      final started = Completer<void>();
+      final calls = <String>[];
+      final container = app((request) async {
+        final status = request.url.queryParameters['status']!;
+        calls.add(status);
+        if (calls.length == 2) started.complete();
+        if (calls.length > 2) return page(2, last: 1);
+        return status == 'upcoming' ? upcoming.future : list.future;
+      });
+      await container.read(authProvider.future);
+      final bookings = bookingsProvider(Object());
+      container.listen(bookings, (_, _) {});
+      final controller = container.read(bookings.notifier);
+      expect(container.read(bookings).initialLoading, isTrue);
+      final loading = controller.load();
+      await started.future;
+      expect(calls, unorderedEquals(['all', 'upcoming']));
+      list.complete(page(1, last: 1));
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(bookings).initialLoading, isTrue);
+      expect(container.read(bookings).items, isEmpty);
+      upcoming.complete(http.Response('{"message":"unavailable"}', 503));
+      await loading;
+      expect(container.read(bookings).initialLoading, isFalse);
+      expect(container.read(bookings).items.single.id, '1');
+      final refreshing = controller.refresh();
+      expect(container.read(bookings).initialLoading, isFalse);
+      expect(container.read(bookings).items.single.id, '1');
+      await refreshing;
+      expect(container.read(bookings).items.single.id, '2');
+    },
+  );
+
+  test(
     'session restoration does not discard the initial booking page',
     () async {
       final container = app((_) async => page(1));
@@ -54,6 +92,7 @@ void main() {
       final started = Completer<void>();
       final calls = <Uri>[];
       final container = app((request) async {
+        if (request.url.queryParameters['status'] == 'upcoming') return page(0);
         calls.add(request.url);
         if (request.url.queryParameters['status'] == 'all') {
           started.complete();
@@ -89,6 +128,7 @@ void main() {
     var attempts = 0;
     final pages = <String?>[];
     final container = app((request) async {
+      if (request.url.queryParameters['status'] == 'upcoming') return page(0);
       pages.add(request.url.queryParameters['page']);
       attempts++;
       return attempts == 2

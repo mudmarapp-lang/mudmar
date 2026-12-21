@@ -137,9 +137,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(TextButton, 'Awaiting confirmation'),
-      );
+      await tester.tap(find.widgetWithText(TextButton, 'Pending'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Venue'));
       await tester.pumpAndSettle();
@@ -149,6 +147,9 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).last,
       );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
       await tester.tap(action);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Cancel booking'));

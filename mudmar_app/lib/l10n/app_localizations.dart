@@ -98,6 +98,30 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @nextReservation.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجزك القادم'**
+  String get nextReservation;
+
+  /// No description provided for @bookAgainAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة الحجز'**
+  String get bookAgainAction;
+
+  /// No description provided for @renewMembershipAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجديد الاشتراك'**
+  String get renewMembershipAction;
+
+  /// No description provided for @pendingFilter.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيد الانتظار'**
+  String get pendingFilter;
+
   /// No description provided for @bookingModeTitle.
   ///
   /// In ar, this message translates to:
@@ -373,6 +397,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أهلًا بعودتك'**
   String get welcomeBack;
+
+  /// No description provided for @phoneCodeInstructions.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رقم جوالك لنرسل لك رمز التحقق'**
+  String get phoneCodeInstructions;
 
   /// No description provided for @signInAndContinueYourJourney.
   ///
@@ -2144,6 +2174,12 @@ abstract class AppLocalizations {
   /// **'كل ما يخص رحلتك الرياضية'**
   String get everythingForYourSportingJourney;
 
+  /// No description provided for @edit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل'**
+  String get edit;
+
   /// No description provided for @editProfile.
   ///
   /// In ar, this message translates to:
@@ -3055,6 +3091,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تعذر عرض رمز الدخول'**
   String get unableToDisplayEntryCode;
+
+  /// No description provided for @ticketCopied.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم النسخ'**
+  String get ticketCopied;
+
+  /// No description provided for @enlargeEntryCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'تكبير رمز الدخول'**
+  String get enlargeEntryCode;
 
   /// No description provided for @entryCode.
   ///
@@ -3977,14 +4025,38 @@ abstract class AppLocalizations {
   /// No description provided for @aiBannerTitle.
   ///
   /// In ar, this message translates to:
-  /// **'وين ودّك تروح اليوم؟'**
+  /// **'وش ودّك تلعب اليوم؟'**
   String get aiBannerTitle;
 
-  /// No description provided for @aiBannerSubtitle.
+  /// No description provided for @aiBannerLabel.
   ///
   /// In ar, this message translates to:
-  /// **'خلي مساعد مضمار الذكي يساعدك'**
-  String get aiBannerSubtitle;
+  /// **'مضمار الذكي'**
+  String get aiBannerLabel;
+
+  /// No description provided for @aiBannerHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسألني عن أي مكان…'**
+  String get aiBannerHint;
+
+  /// No description provided for @aiBannerPadel.
+  ///
+  /// In ar, this message translates to:
+  /// **'أبي ملعب بادل قريب مني'**
+  String get aiBannerPadel;
+
+  /// No description provided for @aiBannerGym.
+  ///
+  /// In ar, this message translates to:
+  /// **'وش أفضل نادي في الرياض؟'**
+  String get aiBannerGym;
+
+  /// No description provided for @aiBannerActivity.
+  ///
+  /// In ar, this message translates to:
+  /// **'اقترح لي نشاط جديد'**
+  String get aiBannerActivity;
 
   /// No description provided for @arabicLanguageName.
   ///
