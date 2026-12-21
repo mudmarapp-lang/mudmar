@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "privacyPolicyLink": "Privacy policy",
+  "deleteAccountLink": "Request account deletion",
   "nextReservation": "Your next booking",
   "bookAgainAction": "Book again",
   "renewMembershipAction": "Renew membership",

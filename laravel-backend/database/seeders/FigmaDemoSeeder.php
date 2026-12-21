@@ -20,23 +20,23 @@ use Illuminate\Support\Str;
 /** Figma values where available; additional categories are explicitly demo examples. */
 class FigmaDemoSeeder extends Seeder
 {
-    // Randomized demo pins around Madinah, independent of the sample address labels.
+    // Illustrative points inside each Riyadh district, not actual business locations.
     private const COORDINATES = [
-        'figma-fitness-time-yasmin' => [24.512260, 39.620099],
-        'figma-arena-maathar' => [24.444641, 39.623071],
-        'figma-pure-gym-narjis' => [24.445878, 39.626739],
-        'figma-hala-fitness-sahafa' => [24.440701, 39.539731],
-        'figma-fitness-time-malqa' => [24.437423, 39.616413],
-        'figma-pure-gym-yasmin' => [24.442417, 39.534569],
-        'figma-fitness-time-narjis' => [24.474309, 39.572383],
-        'figma-hala-fitness-malqa' => [24.438488, 39.613741],
-        'figma-arena-riyadh' => [24.469026, 39.577968],
-        'figma-pure-gym-sahafa' => [24.437111, 39.527380],
-        'demo-padel-yasmin' => [24.471867, 39.572344],
-        'demo-football-malqa' => [24.452484, 39.605900],
-        'demo-tennis-narjis' => [24.510324, 39.622402],
-        'demo-pool-sahafa' => [24.504741, 39.613115],
-        'demo-studio-malqa' => [24.492048, 39.581921],
+        'figma-fitness-time-yasmin' => [24.8214, 46.6292],
+        'figma-arena-maathar' => [24.6682, 46.6743],
+        'figma-pure-gym-narjis' => [24.8307, 46.6824],
+        'figma-hala-fitness-sahafa' => [24.7932, 46.6431],
+        'figma-fitness-time-malqa' => [24.8012, 46.6084],
+        'figma-pure-gym-yasmin' => [24.8321, 46.6478],
+        'figma-fitness-time-narjis' => [24.8436, 46.6705],
+        'figma-hala-fitness-malqa' => [24.8116, 46.5963],
+        'figma-arena-riyadh' => [24.6956, 46.6832],
+        'figma-pure-gym-sahafa' => [24.8057, 46.6336],
+        'demo-padel-yasmin' => [24.8143, 46.6572],
+        'demo-football-malqa' => [24.7934, 46.5828],
+        'demo-tennis-narjis' => [24.8523, 46.6609],
+        'demo-pool-sahafa' => [24.8084, 46.6448],
+        'demo-studio-malqa' => [24.8131, 46.6117],
     ];
 
     public function run(): void

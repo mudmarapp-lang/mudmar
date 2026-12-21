@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\LoginCode;
 use App\Models\User;
 use App\Services\SmsOtpSender;
+use App\Services\StoreReviewer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -60,7 +61,7 @@ class AuthController extends Controller
             if (! $pending || $pending['expires_at'] <= now()->timestamp || $pending['attempts'] >= 5) {
                 throw ValidationException::withMessages(['code' => 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.']);
             }
-            if (! Hash::check($data['code'], $pending['hash'])) {
+            if (! StoreReviewer::checkCode($pending, $data['code'])) {
                 $pending['attempts']++;
                 Cache::put($key, $pending, now()->addSeconds(max(1, $pending['expires_at'] - now()->timestamp)));
                 throw ValidationException::withMessages(['code' => 'رمز التحقق غير صحيح.']);
@@ -78,8 +79,11 @@ class AuthController extends Controller
                         }
                         $user = User::create(['name' => $pending['name'], 'phone' => $pending['phone']]);
                     }
+                    $reviewHash = StoreReviewer::credential($user, $pending['phone']);
+                    abort_unless(($pending['reviewer'] ?? false) === ($reviewHash !== null)
+                        && ($reviewHash === null || hash_equals($reviewHash, $pending['hash'])), 422);
                     $user->forceFill(['phone_verified_at' => now()])->save();
-                    $result = $this->session($user);
+                    $result = $this->session($user, $reviewHash !== null);
                     Cache::forget($key);
 
                     return response()->json($result);
@@ -119,16 +123,20 @@ class AuthController extends Controller
             $cooldownKey = 'phone-otp-sent:'.$identity['phone'];
             abort_if(Cache::has($cooldownKey), 429);
             $challenge = Str::random(64);
-            $code = app()->environment('local') && config('sms.default') === 'local' ? '111111' : (string) random_int(100000, 999999);
-            app(SmsOtpSender::class)->send($identity['phone'], $code);
+            $reviewHash = StoreReviewer::credential($user, $identity['phone']);
+            if ($reviewHash === null) {
+                $code = app()->environment('local') && config('sms.default') === 'local' ? '111111' : (string) random_int(100000, 999999);
+                app(SmsOtpSender::class)->send($identity['phone'], $code);
+            }
             Cache::put('phone-verification:'.hash('sha256', $challenge), [
                 'user_id' => $identity['user_id'], 'phone' => $identity['phone'], 'name' => $identity['name'],
-                'hash' => Hash::make($code), 'attempts' => 0, 'sent_at' => now()->timestamp,
+                'reviewer' => $reviewHash !== null,
+                'hash' => $reviewHash ?? Hash::make($code), 'attempts' => 0, 'sent_at' => now()->timestamp,
                 'expires_at' => now()->addMinutes(10)->timestamp,
             ], now()->addMinutes(10));
             Cache::put($cooldownKey, true, now()->addSeconds(30));
 
-            if ($user?->email_verified_at && filled($user->email)) {
+            if ($reviewHash === null && $user?->email_verified_at && filled($user->email)) {
                 defer(function () use ($user, $code): void {
                     try {
                         Mail::to($user->email)->send(new LoginCode($code));
@@ -143,9 +151,9 @@ class AuthController extends Controller
     }
 
     /** @return array{user: User, token: string} */
-    private function session(User $user): array
+    private function session(User $user, bool $reviewer): array
     {
-        return ['user' => $user, 'token' => $user->createToken('customer', ['customer'])->plainTextToken];
+        return ['user' => $user, 'token' => $user->createToken($reviewer ? StoreReviewer::TOKEN : 'customer', ['customer'])->plainTextToken];
     }
 
     public function updateFcmToken(Request $request): Response

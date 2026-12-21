@@ -9,6 +9,12 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get privacyPolicyLink => 'Privacy policy';
+
+  @override
+  String get deleteAccountLink => 'Request account deletion';
+
+  @override
   String get nextReservation => 'Your next booking';
 
   @override

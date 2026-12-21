@@ -1,5 +1,7 @@
 {
   "@@locale": "ar",
+  "privacyPolicyLink": "سياسة الخصوصية",
+  "deleteAccountLink": "طلب حذف الحساب",
   "nextReservation": "حجزك القادم",
   "bookAgainAction": "إعادة الحجز",
   "renewMembershipAction": "تجديد الاشتراك",

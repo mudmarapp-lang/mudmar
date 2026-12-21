@@ -98,6 +98,18 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @privacyPolicyLink.
+  ///
+  /// In ar, this message translates to:
+  /// **'سياسة الخصوصية'**
+  String get privacyPolicyLink;
+
+  /// No description provided for @deleteAccountLink.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب حذف الحساب'**
+  String get deleteAccountLink;
+
   /// No description provided for @nextReservation.
   ///
   /// In ar, this message translates to:

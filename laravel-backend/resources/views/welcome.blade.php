@@ -149,13 +149,13 @@
             </div>
             <div class="footer-bottom">
                 <p>© {{ strtr((string) now()->year, array_combine(range(0, 9), ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'])) }} مضمار. جميع الحقوق محفوظة.</p>
-            @if ($footerLinks)
                 <nav class="footer-links" aria-label="روابط إضافية">
+                    <a href="/privacy.html">سياسة الخصوصية</a>
+                    <a href="/delete-account.html">حذف الحساب</a>
                     @foreach ($footerLinks as $label => $url)
                         <a href="{{ $url }}">{{ $label }}</a>
                     @endforeach
                 </nav>
-            @endif
                 <a class="footer-back-top" href="#about">العودة للأعلى ↑</a>
             </div>
         </div>

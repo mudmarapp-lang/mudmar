@@ -9,6 +9,12 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get privacyPolicyLink => 'سياسة الخصوصية';
+
+  @override
+  String get deleteAccountLink => 'طلب حذف الحساب';
+
+  @override
   String get nextReservation => 'حجزك القادم';
 
   @override

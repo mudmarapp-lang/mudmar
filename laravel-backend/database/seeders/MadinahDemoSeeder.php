@@ -34,16 +34,16 @@ class MadinahDemoSeeder extends FigmaDemoSeeder
             OrganizationUser::firstOrCreate(['organization_id' => $org->id, 'user_id' => $owner->id], ['role' => 'owner', 'access_scope' => 'all']);
             $customer = User::firstOrCreate(['email' => 'madinah.customer@mudmar.test'], ['name' => 'سارة المدني', 'password' => Str::random(48)]);
             $venues = [
-                ['quba-fitness', 'نادي قباء للياقة', 'gym', 'قباء', 'packages', 299, 24.439271, 39.615753],
-                ['aziziyah-fitness', 'نادي العزيزية الرياضي', 'gym', 'العزيزية', 'packages', 249, 24.434006, 39.524953],
-                ['aqiq-women', 'استوديو العقيق للسيدات', 'gym', 'العقيق', 'packages', 349, 24.465285, 39.576252],
-                ['uhud-fitness', 'نادي أحد للقوة', 'gym', 'أحد', 'packages', 279, 24.506728, 39.611918],
-                ['quba-padel', 'بادل قباء', 'padel', 'قباء', 'both', 120, 24.448472, 39.620754],
-                ['aqiq-padel', 'بادل العقيق', 'padel', 'العقيق', 'both', 100, 24.470669, 39.571055],
-                ['aziziyah-football', 'ملاعب العزيزية لكرة القدم', 'football', 'العزيزية', 'slots', 200, 24.442499, 39.538226],
-                ['uhud-tennis', 'ملاعب أحد للتنس', 'tennis', 'أحد', 'both', 90, 24.511622, 39.616716],
-                ['qurban-pool', 'مسبح قربان', 'swimming', 'قربان', 'both', 60, 24.452531, 39.612334],
-                ['sultanah-studio', 'استوديو سلطانة للحركة', 'other', 'سلطانة', 'packages', 199, 24.489694, 39.582291],
+                ['quba-fitness', 'نادي قباء للياقة', 'gym', 'قباء', 'packages', 299, 24.439, 39.617],
+                ['aziziyah-fitness', 'نادي العزيزية الرياضي', 'gym', 'العزيزية', 'packages', 249, 24.436, 39.527],
+                ['aqiq-women', 'استوديو العقيق للسيدات', 'gym', 'العقيق', 'packages', 349, 24.467, 39.576],
+                ['uhud-fitness', 'نادي أحد للقوة', 'gym', 'أحد', 'packages', 279, 24.505, 39.612],
+                ['quba-padel', 'بادل قباء', 'padel', 'قباء', 'both', 120, 24.448, 39.624],
+                ['aqiq-padel', 'بادل العقيق', 'padel', 'العقيق', 'both', 100, 24.472, 39.570],
+                ['aziziyah-football', 'ملاعب العزيزية لكرة القدم', 'football', 'العزيزية', 'slots', 200, 24.442, 39.536],
+                ['uhud-tennis', 'ملاعب أحد للتنس', 'tennis', 'أحد', 'both', 90, 24.512, 39.619],
+                ['qurban-pool', 'مسبح قربان', 'swimming', 'قربان', 'both', 60, 24.451, 39.609],
+                ['sultanah-studio', 'استوديو سلطانة للحركة', 'other', 'سلطانة', 'packages', 199, 24.492, 39.580],
             ];
             $service = app(BookingService::class);
             foreach ($venues as $index => [$slug, $name, $category, $district, $type, $price, $lat, $lng]) {

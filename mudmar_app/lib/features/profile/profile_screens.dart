@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/design/shimmer.dart';
 import '../discovery/domain/venue.dart';
 import '../../l10n/localization.dart';
@@ -631,6 +632,26 @@ class _OverviewState extends ConsumerState<_Overview> {
             detail: item.$2,
             icon: item.$3,
             onTap: () => context.push('/profile/${item.$4}'),
+          ),
+          const SizedBox(height: 8),
+        ],
+        for (final link in [
+          (context.l10n.privacyPolicyLink, 'privacy.html', 'ShieldCheck'),
+          (context.l10n.deleteAccountLink, 'delete-account.html', 'Globe'),
+        ]) ...[
+          ProfileRow(
+            title: link.$1,
+            detail: 'mudmar.com',
+            icon: link.$3,
+            onTap: () async {
+              final uri = Uri.https('mudmar.com', '/${link.$2}');
+              if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+                  context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: SelectableText(uri.toString())),
+                );
+              }
+            },
           ),
           const SizedBox(height: 8),
         ],
