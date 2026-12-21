@@ -739,7 +739,19 @@ class _PreviewPhotosState extends ConsumerState<PreviewPhotos> {
     future: future,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const LinearProgressIndicator();
+        return Semantics(
+          label: context.l10n.loading,
+          liveRegion: true,
+          child: const Shimmer(
+            child: Row(
+              spacing: 12,
+              children: [
+                Flexible(flex: 3, child: SkeletonBlock(180, radius: 16)),
+                Expanded(child: SkeletonBlock(180, radius: 16)),
+              ],
+            ),
+          ),
+        );
       }
       if (snapshot.hasError) {
         return StatusView(

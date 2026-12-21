@@ -1,3 +1,4 @@
+import '../../core/design/shimmer.dart';
 import '../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -42,7 +43,10 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     final items = ref.watch(comparisonProvider);
     if (initializing) {
       return const DiscoveryShell(
-        child: Center(child: CircularProgressIndicator()),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(24),
+          child: SkeletonRows(count: 5, thumbnail: true),
+        ),
       );
     }
     final picker = choosing || items.length == 1;
@@ -360,9 +364,12 @@ class _ComparisonPickerState extends ConsumerState<ComparisonPicker> {
           child: Column(
             children: [
               if (loading)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: CircularProgressIndicator(),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: SkeletonRows(
+                    count: candidates.isEmpty ? 3 : 1,
+                    thumbnail: true,
+                  ),
                 ),
               if (error != null)
                 DetailFeedback(
@@ -554,7 +561,25 @@ class ComparisonResults extends ConsumerWidget {
       );
     }
     if (details.any((d) => !d.hasValue)) {
-      return const Center(child: CircularProgressIndicator());
+      return const SingleChildScrollView(
+        child: Shimmer(
+          child: Column(
+            spacing: 14,
+            children: [
+              Row(
+                spacing: 12,
+                children: [
+                  Expanded(child: SkeletonBlock(156)),
+                  Expanded(child: SkeletonBlock(156)),
+                ],
+              ),
+              SkeletonBlock(56),
+              SkeletonBlock(56),
+              SkeletonBlock(56),
+            ],
+          ),
+        ),
+      );
     }
     final a = details[0].requireValue.place;
     final b = details[1].requireValue.place;

@@ -1,3 +1,4 @@
+import '../../../core/design/shimmer.dart';
 import 'widgets/amenity_icon.dart';
 import '../../../l10n/localization.dart';
 import '../../favorites/favorite_controller.dart';
@@ -120,7 +121,7 @@ class _PlaceScreenState extends ConsumerState<PlaceScreen> {
         if (place == null) {
           return const Padding(
             padding: EdgeInsets.all(32),
-            child: CircularProgressIndicator(),
+            child: SingleChildScrollView(child: SkeletonRows()),
           );
         }
         return PlacePackagesSheet(

@@ -1,3 +1,4 @@
+import '../../core/design/shimmer.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -167,8 +168,10 @@ class _MemoryEditorState extends ConsumerState<_MemoryEditor> {
       icon: Icons.psychology_outlined,
       busy: saving,
       children: [
-        if (memory.isLoading || saving)
+        if (saving)
           const LinearProgressIndicator()
+        else if (memory.isLoading)
+          const SkeletonRows(count: 2)
         else if (memory.hasError) ...[
           Text(context.l10n.unableToLoadData),
           OutlinedButton(
@@ -836,7 +839,10 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
         builder: (context, _) {
           if (feed.items.isEmpty && !feed.failed) {
             if (feed.loading) {
-              return const Center(child: CircularProgressIndicator());
+              return const SingleChildScrollView(
+                padding: EdgeInsets.all(24),
+                child: SkeletonRows(count: 5, thumbnail: true),
+              );
             }
             return Center(
               child: SingleChildScrollView(

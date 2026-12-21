@@ -1,3 +1,4 @@
+import '../../../core/design/shimmer.dart';
 import '../../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,7 +96,7 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
       spacing: 16,
       children: [
         if (_resources.loading && _resources.items.isEmpty)
-          const Center(child: CircularProgressIndicator()),
+          const Shimmer(child: SkeletonBlock(56)),
         if (_resources.failed)
           DetailFeedback(
             context.l10n.unableToLoadBookingOptions,
@@ -342,7 +343,16 @@ class _PlaceTimeBookingState extends ConsumerState<PlaceTimeBooking> {
                         ],
                       ),
                   if (feed.loading)
-                    const Center(child: CircularProgressIndicator()),
+                    const Shimmer(
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(child: SkeletonBlock(44)),
+                          Expanded(child: SkeletonBlock(44)),
+                          Expanded(child: SkeletonBlock(44)),
+                        ],
+                      ),
+                    ),
                   if (feed.failed)
                     DetailFeedback(
                       context.l10n.unableToLoadAvailableTimes,

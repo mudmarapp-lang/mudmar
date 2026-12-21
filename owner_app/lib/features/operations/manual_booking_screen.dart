@@ -503,9 +503,20 @@ class _ManualBookingState extends ConsumerState<ManualBookingScreen> {
                             ],
                           ),
                           if (slots!.loading)
-                            const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: LinearProgressIndicator(),
+                            Semantics(
+                              label: context.l10n.loading,
+                              liveRegion: true,
+                              child: const Shimmer(
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    SkeletonBlock(40, width: 100),
+                                    SkeletonBlock(40, width: 100),
+                                    SkeletonBlock(40, width: 100),
+                                  ],
+                                ),
+                              ),
                             ),
                           if (slots!.error != null)
                             StatusView(

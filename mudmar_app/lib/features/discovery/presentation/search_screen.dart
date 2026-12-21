@@ -102,20 +102,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           if (preview == 'loading')
             const Expanded(child: SearchLoading())
-          else if (showEmpty || showError)
+          else if (showError)
             Expanded(
               child: SearchMessage(
-                error: showError,
+                error: true,
                 onPrimary: () {
                   setState(() => _preview = null);
-                  if (showError) {
-                    ref.invalidate(searchFeedProvider);
-                  } else {
-                    showFilters(context, ref);
-                  }
+                  ref.invalidate(searchFeedProvider);
                 },
-                onSecondary: () =>
-                    showError ? context.go('/') : openLocationMap(context, ref),
+                onSecondary: () => context.go('/'),
               ),
             )
           else ...[
@@ -124,108 +119,212 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: VenueSearchField(
                 controller: _text,
                 onChanged: _search,
+                onClear: () {
+                  _debounce?.cancel();
+                  _text.clear();
+                  ref
+                      .read(queryProvider.notifier)
+                      .update(ref.read(queryProvider).copyWith(text: ''));
+                  setState(() => _preview = null);
+                },
                 onFilters: () => showFilters(context, ref),
               ),
             ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      venues.hasValue
-                          ? context.l10n.searchResultCount(
-                              venues.requireValue.total,
-                            )
-                          : context.l10n.searchingForPlaces,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+            if (showEmpty)
+              Expanded(
+                child: _EmptySearch(
+                  onFilters: () {
+                    FocusScope.of(context).unfocus();
+                    setState(() => _preview = null);
+                    showFilters(context, ref);
+                  },
+                  onLocation: () {
+                    FocusScope.of(context).unfocus();
+                    openLocationMap(context, ref);
+                  },
+                ),
+              )
+            else ...[
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        venues.hasValue
+                            ? context.l10n.searchResultCount(
+                                venues.requireValue.total,
+                              )
+                            : context.l10n.searchingForPlaces,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => context.push('/sort'),
-                    style: TextButton.styleFrom(
-                      backgroundColor: AppColors.soft,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                    TextButton(
+                      onPressed: () => context.push('/sort'),
+                      style: TextButton.styleFrom(
+                        backgroundColor: AppColors.soft,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const DesignAsset(
+                            '4_43_imgIconSortResults',
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.l10n.sortBy,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                              Text(
+                                ref.watch(queryProvider).collection ==
+                                        VenueCollection.mostVisited
+                                    ? context.l10n.mostVisited
+                                    : ref
+                                          .watch(queryProvider)
+                                          .sort
+                                          .label(context.l10n),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 8),
+                          const DesignAsset(
+                            '7_837_imgIconChevronLeft',
+                            size: 12,
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        const DesignAsset('4_43_imgIconSortResults', size: 20),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.l10n.sortBy,
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                            Text(
-                              ref.watch(queryProvider).collection ==
-                                      VenueCollection.mostVisited
-                                  ? context.l10n.mostVisited
-                                  : ref
-                                        .watch(queryProvider)
-                                        .sort
-                                        .label(context.l10n),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: 8),
-                        const DesignAsset('7_837_imgIconChevronLeft', size: 12),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: CatalogRefresh(
-                onRefresh: () => refreshCatalog(ref, () async {
-                  ref.invalidate(searchFeedProvider);
-                  await ref.read(searchFeedProvider.future);
-                }),
-                child: venues.when(
-                  skipLoadingOnRefresh: false,
-                  loading: () => const SearchLoading(),
-                  error: (error, stack) => SearchMessage(
-                    error: true,
-                    onPrimary: () => ref.invalidate(searchFeedProvider),
-                    onSecondary: () => context.go('/'),
-                  ),
-                  data: (feed) => feed.items.isEmpty
-                      ? SearchMessage(
-                          onPrimary: () => showFilters(context, ref),
-                          onSecondary: () => openLocationMap(context, ref),
-                        )
-                      : PagedVenueList(
-                          key: ValueKey((
-                            ref.watch(queryProvider),
-                            ref.watch(locationPointProvider),
-                          )),
-                          feed: feed,
-                          onLoadMore: ref
-                              .read(searchFeedProvider.notifier)
-                              .loadMore,
-                        ),
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: CatalogRefresh(
+                  onRefresh: () => refreshCatalog(ref, () async {
+                    ref.invalidate(searchFeedProvider);
+                    await ref.read(searchFeedProvider.future);
+                  }),
+                  child: venues.when(
+                    skipLoadingOnRefresh: false,
+                    loading: () => const SearchLoading(),
+                    error: (error, stack) => SearchMessage(
+                      error: true,
+                      onPrimary: () => ref.invalidate(searchFeedProvider),
+                      onSecondary: () => context.go('/'),
+                    ),
+                    data: (feed) => feed.items.isEmpty
+                        ? SearchMessage(
+                            onPrimary: () => showFilters(context, ref),
+                            onSecondary: () => openLocationMap(context, ref),
+                          )
+                        : PagedVenueList(
+                            key: ValueKey((
+                              ref.watch(queryProvider),
+                              ref.watch(locationPointProvider),
+                            )),
+                            feed: feed,
+                            onLoadMore: ref
+                                .read(searchFeedProvider.notifier)
+                                .loadMore,
+                          ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ],
       ),
+    );
+  }
+}
+
+class _EmptySearch extends StatelessWidget {
+  const _EmptySearch({required this.onFilters, required this.onLocation});
+
+  final VoidCallback onFilters;
+  final VoidCallback onLocation;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const DesignAsset('search_empty', width: 220, height: 143),
+                const SizedBox(height: 20),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    context.l10n.widenYourSearch,
+                    textAlign: TextAlign.center,
+                    style: theme.headlineMedium,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  context.l10n.noSportsVenuesMatchYourChoicesNtry,
+                  textAlign: TextAlign.center,
+                  style: theme.bodyLarge?.copyWith(
+                    color: AppColors.muted,
+                    height: 1.6,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                FilledButton.icon(
+                  onPressed: onFilters,
+                  icon: const ColorFiltered(
+                    colorFilter: ColorFilter.mode(
+                      Colors.white,
+                      BlendMode.srcIn,
+                    ),
+                    child: DesignAsset(
+                      '23_1336_imgIconSlidersHorizontal',
+                      size: 20,
+                    ),
+                  ),
+                  label: Text(context.l10n.adjustFilters),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: onLocation,
+                  icon: const DesignAsset('4_16_imgIconMapPin', size: 21),
+                  label: Text(
+                    context.l10n.changeLocation,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

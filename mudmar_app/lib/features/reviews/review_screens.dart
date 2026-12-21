@@ -1,3 +1,4 @@
+import '../../core/design/shimmer.dart';
 import '../../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,9 +129,13 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                       ),
                   ],
                   if (_feed.loading)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
+                    Column(
+                      spacing: 20,
+                      children: [
+                        if (_summary == null)
+                          const Shimmer(child: SkeletonBlock(164)),
+                        SkeletonRows(count: _feed.items.isEmpty ? 3 : 1),
+                      ],
                     ),
                   if (_feed.failed)
                     DetailFeedback(

@@ -224,7 +224,11 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
               ),
               const SizedBox(height: 16),
               if (photos.loading && selected == null)
-                StatusView(message: context.l10n.loading, loading: true)
+                Semantics(
+                  label: context.l10n.loading,
+                  liveRegion: true,
+                  child: const Shimmer(child: SkeletonBlock(236, radius: 18)),
+                )
               else if (selected != null)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(18),
@@ -373,10 +377,18 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
                           ),
                         );
                       }
+                      if (photos.loading) {
+                        return Semantics(
+                          label: context.l10n.loading,
+                          child: const Shimmer(
+                            child: SkeletonBlock(100, width: 88),
+                          ),
+                        );
+                      }
                       return SizedBox(
                         width: 88,
                         child: TextButton(
-                          onPressed: photos.loading ? null : photos.loadMore,
+                          onPressed: photos.loadMore,
                           child: Text(context.l10n.loadMore),
                         ),
                       );

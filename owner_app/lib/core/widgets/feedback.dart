@@ -35,8 +35,8 @@ class StatusView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (loading)
-              CircularProgressIndicator(semanticsLabel: context.l10n.loading),
-            if (!loading)
+              const OwnerSkeletonCard()
+            else
               Container(
                 width: 96,
                 height: 96,

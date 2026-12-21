@@ -51,3 +51,60 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
     );
   }
 }
+
+/// Keep the gaps transparent so the shimmer only paints the placeholder shapes.
+class SkeletonBlock extends StatelessWidget {
+  const SkeletonBlock(this.height, {super.key, this.width, this.radius = 12});
+  final double height, radius;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width ?? double.infinity,
+    height: height,
+    decoration: BoxDecoration(
+      color: AppColors.soft,
+      borderRadius: BorderRadius.circular(radius),
+    ),
+  );
+}
+
+class SkeletonRows extends StatelessWidget {
+  const SkeletonRows({super.key, this.count = 3, this.thumbnail = false});
+  final int count;
+  final bool thumbnail;
+
+  @override
+  Widget build(BuildContext context) => Shimmer(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        for (var i = 0; i < count; i++)
+          Row(
+            spacing: 14,
+            children: [
+              if (thumbnail) const SkeletonBlock(68, width: 68, radius: 16),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
+                  children: [
+                    FractionallySizedBox(
+                      widthFactor: .62,
+                      child: SkeletonBlock(17),
+                    ),
+                    SkeletonBlock(12),
+                    FractionallySizedBox(
+                      widthFactor: .4,
+                      child: SkeletonBlock(12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
+}

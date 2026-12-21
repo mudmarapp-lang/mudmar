@@ -126,19 +126,26 @@ void main() {
     },
   );
 
-  testWidgets('real empty results switch to the dedicated Figma layout', (
-    tester,
-  ) async {
-    final container = await launch(tester, ChangesRepository());
-    container
-        .read(queryProvider.notifier)
-        .update(const VenueQuery(text: 'غير موجود'));
-    await tester.pumpAndSettle();
-    expect(find.text('نوسّع الدائرة؟'), findsOneWidget);
-    expect(find.text('تغيير الموقع'), findsOneWidget);
-    expect(find.byType(VenueSearchField), findsNothing);
-    expect(find.text('ترتيب حسب'), findsNothing);
-  });
+  testWidgets(
+    'empty results keep the query editable and clear restores results',
+    (tester) async {
+      final container = await launch(tester, ChangesRepository());
+      container
+          .read(queryProvider.notifier)
+          .update(const VenueQuery(text: 'غير موجود'));
+      await tester.pumpAndSettle();
+      expect(find.text('نوسّع الدائرة؟'), findsOneWidget);
+      expect(find.text('تغيير الموقع'), findsOneWidget);
+      expect(find.byType(VenueSearchField), findsOneWidget);
+      expect(find.text('غير موجود'), findsOneWidget);
+      expect(find.text('ترتيب حسب'), findsNothing);
+      await tester.tap(find.byTooltip('مسح البحث'));
+      await tester.pumpAndSettle();
+      expect(container.read(queryProvider).text, isEmpty);
+      expect(find.text('نوسّع الدائرة؟'), findsNothing);
+      expect(find.byType(VenueCard), findsWidgets);
+    },
+  );
 
   testWidgets(
     'real errors switch fully to Figma layout and retry restores results',

@@ -7,6 +7,7 @@ import '../discovery/domain/venue.dart';
 import '../discovery/presentation/pagination_controller.dart';
 import '../discovery/presentation/widgets/discovery_shell.dart';
 import '../discovery/presentation/widgets/paged_venue_list.dart';
+import '../discovery/presentation/search_screen.dart' show SearchLoading;
 import 'profile_screens.dart';
 export '../memberships/membership_screens.dart' show BookingsScreen;
 
@@ -44,8 +45,7 @@ class FavoritesScreen extends ConsumerWidget {
             child: ref
                 .watch(favoritesFeedProvider)
                 .when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const SearchLoading(),
                   error: (_, _) => Center(
                     child: TextButton(
                       onPressed: () => ref.invalidate(favoritesFeedProvider),

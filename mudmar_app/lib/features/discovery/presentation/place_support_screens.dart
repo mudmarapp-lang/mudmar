@@ -1,3 +1,4 @@
+import '../../../core/design/shimmer.dart';
 import 'widgets/amenity_icon.dart';
 import '../../../l10n/localization.dart';
 import '../../auth/auth_sheet.dart';
@@ -89,10 +90,7 @@ class DetailFeedList<T> extends StatelessWidget {
           }
           if (index == feed.items.length + 1) {
             if (feed.loading) {
-              return const Padding(
-                padding: EdgeInsets.all(20),
-                child: Center(child: CircularProgressIndicator()),
-              );
+              return SkeletonRows(count: feed.items.isEmpty ? 3 : 1);
             }
             if (feed.failed) {
               return DetailFeedback(
@@ -370,7 +368,26 @@ class _PlaceGalleryScreenState extends ConsumerState<PlaceGalleryScreen> {
             builder: (context, _) {
               if (_feed.items.isEmpty) {
                 return _feed.loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Shimmer(
+                        child: Column(
+                          spacing: 16,
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: SizedBox.expand(child: SkeletonBlock(200)),
+                            ),
+                            Expanded(
+                              child: Row(
+                                spacing: 8,
+                                children: [
+                                  Expanded(child: SkeletonBlock(110)),
+                                  Expanded(child: SkeletonBlock(110)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
                     : DetailFeedback(
                         _feed.failed
                             ? context.l10n.unableToLoadPhotos
@@ -462,7 +479,7 @@ class _PlaceGalleryScreenState extends ConsumerState<PlaceGalleryScreen> {
                       retry: _feed.more,
                     ),
                   if (_feed.loading)
-                    const Center(child: CircularProgressIndicator()),
+                    const Shimmer(child: SkeletonBlock(12, width: 140)),
                   if (_index == _feed.items.length - 1 &&
                       _feed.nextPage != null &&
                       !_feed.loading)

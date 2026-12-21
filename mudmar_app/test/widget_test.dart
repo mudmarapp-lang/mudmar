@@ -140,6 +140,7 @@ void main() {
     for (final path in [
       '/',
       '/search',
+      '/search?state=empty',
       '/nearby',
       '/categories',
       '/sort',

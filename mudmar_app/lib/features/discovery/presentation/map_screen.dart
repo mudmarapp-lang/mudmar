@@ -1,3 +1,4 @@
+import '../../../core/design/shimmer.dart';
 import '../../../l10n/localization.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -265,8 +266,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               child: ref
                   .watch(mapsConfiguredProvider)
                   .when(
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
+                    loading: () => const Shimmer(
+                      child: SkeletonBlock(double.infinity, radius: 0),
+                    ),
                     error: (_, _) =>
                         Center(child: Text(context.l10n.unableToLoadTheMap)),
                     data: (configured) => !configured
@@ -459,7 +461,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   clipBehavior: Clip.antiAlias,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 300),
-                    child: _searching || _resolving
+                    child: _searching && !_resolving
+                        ? const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: SkeletonRows(count: 2),
+                          )
+                        : _resolving
                         ? const Padding(
                             padding: EdgeInsets.all(20),
                             child: LinearProgressIndicator(),
@@ -497,7 +504,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   ),
                 ),
               ),
-            if (_locating || feed.isLoading || _resolving)
+            if (_locating || _resolving)
               const PositionedDirectional(
                 top: 78,
                 end: 24,
@@ -592,12 +599,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   context.l10n.tryAgain,
                 ),
               ),
-            if (feed.asData?.value.loadingMore == true)
+            if (!_locating &&
+                !_resolving &&
+                (feed.isLoading || feed.asData?.value.loadingMore == true))
               const PositionedDirectional(
                 top: 78,
                 end: 24,
                 start: 24,
-                child: LinearProgressIndicator(),
+                child: Shimmer(child: SkeletonBlock(8)),
               ),
             if (selected != null)
               PositionedDirectional(

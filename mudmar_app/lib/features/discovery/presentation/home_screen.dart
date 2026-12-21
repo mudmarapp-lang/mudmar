@@ -1,3 +1,4 @@
+import '../../../core/design/shimmer.dart';
 import '../../../l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -298,7 +299,7 @@ class _VenueSection extends StatelessWidget {
                 return VenueCard(feed.items[index], compact: true);
               }
               return SizedBox(
-                width: 80,
+                width: feed.loadingMore ? 260 : 80,
                 child: Center(
                   child: feed.loadMoreError != null
                       ? TextButton(
@@ -306,7 +307,18 @@ class _VenueSection extends StatelessWidget {
                           child: Text(context.l10n.tryAgain),
                         )
                       : feed.loadingMore
-                      ? const CircularProgressIndicator()
+                      ? const Shimmer(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 14,
+                            children: [
+                              SkeletonBlock(164, radius: 20),
+                              SkeletonBlock(18, width: 180),
+                              SkeletonBlock(14, width: 125),
+                              SkeletonBlock(18, width: 90),
+                            ],
+                          ),
+                        )
                       : const SizedBox.shrink(),
                 ),
               );

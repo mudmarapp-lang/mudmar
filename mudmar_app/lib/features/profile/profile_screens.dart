@@ -1,3 +1,4 @@
+import '../../core/design/shimmer.dart';
 import '../discovery/domain/venue.dart';
 import '../../l10n/localization.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +19,10 @@ class ProfileScreen extends ConsumerWidget {
     final auth = ref.watch(authProvider);
     if (auth.isLoading) {
       return const DiscoveryShell(
-        child: Center(child: CircularProgressIndicator()),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(24),
+          child: SkeletonRows(count: 5, thumbnail: true),
+        ),
       );
     }
     if (auth.value == null) {
@@ -46,7 +50,10 @@ class ProfileScreen extends ConsumerWidget {
     final profile = ref.watch(profileProvider);
     return profile.when(
       loading: () => const DiscoveryShell(
-        child: Center(child: CircularProgressIndicator()),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(24),
+          child: SkeletonRows(count: 5, thumbnail: true),
+        ),
       ),
       error: (error, _) => DiscoveryShell(
         child: Center(

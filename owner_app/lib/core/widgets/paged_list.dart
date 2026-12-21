@@ -49,9 +49,13 @@ class PagedList<T> extends StatelessWidget {
                 return itemBuilder(context, controller.items[index]);
               }
               if (controller.loading) {
-                return const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Center(child: CircularProgressIndicator()),
+                return Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Semantics(
+                    label: context.l10n.loading,
+                    liveRegion: true,
+                    child: const OwnerSkeletonCard(),
+                  ),
                 );
               }
               if (controller.error != null) {

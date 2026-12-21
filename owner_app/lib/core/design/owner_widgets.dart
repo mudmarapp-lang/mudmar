@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'app_theme.dart';
+import 'shimmer.dart';
+
+export 'shimmer.dart';
 
 /// Owner frames use a 20 px gutter, 40 px title row and a separate action dock.
 class OwnerHeader extends StatelessWidget {
@@ -249,62 +252,59 @@ class OwnerFieldLabel extends StatelessWidget {
 class OwnerSkeletonList extends StatelessWidget {
   const OwnerSkeletonList({super.key, required this.label});
   final String label;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    liveRegion: true,
-    child: ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-      children: [
-        Text(label, style: Theme.of(context).textTheme.titleMedium),
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+    children: [
+      Semantics(
+        liveRegion: true,
+        child: Text(label, style: Theme.of(context).textTheme.titleMedium),
+      ),
+      for (var i = 0; i < 3; i++) ...[
         const SizedBox(height: 18),
-        for (var i = 0; i < 3; i++) ...[
-          OwnerSurface(
-            radius: 18,
-            border: false,
-            padding: const EdgeInsets.all(18),
-            child: SizedBox(
-              height: 68,
-              child: Row(
+        const OwnerSkeletonCard(),
+      ],
+    ],
+  );
+}
+
+class OwnerSkeletonCard extends StatelessWidget {
+  const OwnerSkeletonCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => const OwnerSurface(
+    radius: 18,
+    border: false,
+    padding: EdgeInsets.all(18),
+    child: Shimmer(
+      child: SizedBox(
+        height: 68,
+        child: Row(
+          spacing: 16,
+          children: [
+            SkeletonBlock(48, width: 48, radius: 24),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 12,
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(
-                      color: AppColors.soft,
-                      shape: BoxShape.circle,
-                    ),
+                  FractionallySizedBox(
+                    widthFactor: .7,
+                    child: SkeletonBlock(8),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (final fraction in [.7, 1.0, .48])
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: FractionallySizedBox(
-                              widthFactor: fraction,
-                              child: Container(
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: AppColors.soft,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  SkeletonBlock(8),
+                  FractionallySizedBox(
+                    widthFactor: .48,
+                    child: SkeletonBlock(8),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 18),
-        ],
-      ],
+          ],
+        ),
+      ),
     ),
   );
 }

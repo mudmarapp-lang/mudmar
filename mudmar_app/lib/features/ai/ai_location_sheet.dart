@@ -1,3 +1,4 @@
+import '../../core/design/shimmer.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -230,7 +231,11 @@ class _AiLocationSheetState extends ConsumerState<AiLocationSheet> {
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: searching || resolving
+                child: searching && !resolving
+                    ? const SingleChildScrollView(
+                        child: SkeletonRows(thumbnail: true),
+                      )
+                    : resolving
                     ? Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -241,15 +246,7 @@ class _AiLocationSheetState extends ConsumerState<AiLocationSheet> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             ),
                             const SizedBox(height: 10),
-                            Text(
-                              resolving
-                                  ? (ar
-                                        ? 'أحدّد الموقع…'
-                                        : 'Locating this place…')
-                                  : (ar
-                                        ? 'أبحث عن المواقع…'
-                                        : 'Searching locations…'),
-                            ),
+                            Text(ar ? 'أحدّد الموقع…' : 'Locating this place…'),
                           ],
                         ),
                       )
