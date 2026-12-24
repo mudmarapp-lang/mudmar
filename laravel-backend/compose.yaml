@@ -35,6 +35,18 @@ services:
     <<: *app
     command: php artisan queue:work redis --tries=3 --timeout=60
     stop_grace_period: 70s
+  emails:
+    <<: *app
+    command: php artisan queue:work redis --queue=emails,promotion-emails --timeout=60
+    stop_grace_period: 70s
+  wallets:
+    <<: *app
+    command: php artisan queue:work redis --queue=wallets --timeout=60
+    stop_grace_period: 70s
+  promotions:
+    <<: *app
+    command: php artisan queue:work redis --queue=promotions --timeout=60
+    stop_grace_period: 70s
   scheduler:
     <<: *app
     command: php artisan schedule:work

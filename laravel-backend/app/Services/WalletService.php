@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AccessPass;
 use App\Models\Booking;
 use App\Models\WalletPass;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -30,6 +31,7 @@ class WalletService
             }
             $data = $this->snapshot($pass->booking->fresh());
             $hash = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+            $pass->next_refresh_at = $this->nextRefresh($data);
             if ($hash !== $pass->snapshot_hash) {
                 $cursor = DB::table('wallet_change_cursor')->where('id', 1)->lockForUpdate()->first();
                 $changeId = $cursor->value + 1;
@@ -37,8 +39,28 @@ class WalletService
                 $pass->update(['snapshot' => $data, 'snapshot_hash' => $hash, 'change_id' => $changeId]);
             }
 
+            if ($pass->isDirty('next_refresh_at')) {
+                $pass->save();
+            }
+
             return $pass;
         });
+    }
+
+    private function nextRefresh(array $snapshot): ?CarbonImmutable
+    {
+        if ($snapshot['booking_status'] !== 'confirmed' || ! $snapshot['until']) {
+            return null;
+        }
+        $until = CarbonImmutable::parse($snapshot['until']);
+        if ($snapshot['from'] && ($start = CarbonImmutable::parse($snapshot['from']))->isFuture()) {
+            return $start->min($until);
+        }
+        if ($snapshot['type'] === 'package' && $snapshot['access_status'] === 'used') {
+            return CarbonImmutable::tomorrow('Asia/Riyadh')->min($until);
+        }
+
+        return $until;
     }
 
     public function snapshot(Booking $booking): array

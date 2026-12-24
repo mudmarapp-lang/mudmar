@@ -259,7 +259,6 @@ class ApiVenueRepository implements VenueRepository, PlaceDetailsRepository {
       alternatives: payload['alternatives'] is Map
           ? Map<String, dynamic>.from(payload['alternatives'])
           : const {},
-      watch: payload['watch'] as String?,
       total: payload['total'] as int? ?? items.length,
       nextPage: current < (payload['last_page'] as int? ?? current)
           ? current + 1

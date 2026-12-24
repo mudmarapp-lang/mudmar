@@ -44,7 +44,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
   final selected = <String, Venue>{};
   String? owner;
   String thread = newThread();
-  String? preview, watch;
+  String? preview;
   Map<String, dynamic> alternatives = {};
   Future<void> saving = Future.value();
   bool saveFailed = false;
@@ -254,53 +254,12 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     revealLatest();
   }
 
-  Future<void> subscribe() async {
-    final key = watch;
-    if (key == null ||
-        !await confirmAi(
-          context,
-          tr('تنبيه عند التوفر', 'Availability alert'),
-          tr(
-            'نحفظ شروط البحث والموقع حتى موعدك ونرسل إشعارًا واحدًا إذا توفر ملعب. لن يتم الحجز تلقائيًا.',
-            'Save this search and location until the requested time and notify me once if a court opens. No automatic booking.',
-          ),
-          tr('فعّل التنبيه', 'Enable alert'),
-        ) ||
-        !mounted ||
-        key != watch) {
-      return;
-    }
-    try {
-      await ref
-          .read(profileApiProvider)
-          .request('ai/alerts', method: 'POST', body: {'watch': key});
-      if (mounted && key == watch) {
-        setState(() {
-          watch = null;
-          addAssistant(tr('تم تفعيل التنبيه', 'Availability alert enabled'));
-        });
-        saveChat();
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e is AuthFailure ? e.message : context.l10n.unableToLoadData,
-            ),
-          ),
-        );
-      }
-    }
-  }
-
   void clearConversation() {
     ++generation;
     setState(() {
       thread = newThread();
       saveFailed = false;
       preview = null;
-      watch = null;
       alternatives = {};
       animatedReplies.clear();
       messages.clear();
@@ -488,9 +447,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             .send(text, preferences, context: contextSnapshot)
             .timeout(const Duration(seconds: 45));
         if (!mounted || request != generation) return;
-        final action = reply.nextAction == AiAction.availabilityAlert
-            ? AiAction.searchPlaces
-            : reply.nextAction;
+        final action = reply.nextAction;
         setState(() {
           pendingQuestion = action == AiAction.askQuestion
               ? AiPendingQuestion(reply.questionField, reply.text)
@@ -632,7 +589,6 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           ++resultsRevision;
           resultTotal = result.total;
           alternatives = result.alternatives;
-          watch = result.watch;
           resultLocationLabel = confirmedLocation?.label;
           resultFilters = Map.of(preferences);
           venues.clear();
@@ -1250,12 +1206,6 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     spacing: 8,
     runSpacing: 8,
     children: [
-      if (watch != null)
-        ActionChip(
-          avatar: const Icon(Icons.notifications_active_outlined),
-          label: Text(tr('نبّهني إذا توفر', 'Notify me when available')),
-          onPressed: subscribe,
-        ),
       for (final option in alternatives.entries)
         alternative(option.key, option.value),
       if (alternatives.isEmpty) ...[

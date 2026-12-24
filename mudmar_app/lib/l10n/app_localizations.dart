@@ -2387,7 +2387,7 @@ abstract class AppLocalizations {
   /// No description provided for @ordersAndMemberships.
   ///
   /// In ar, this message translates to:
-  /// **'الطلبات والاشتراكات'**
+  /// **'الحجوزات والتذكيرات والعروض على بريدك المسجّل'**
   String get ordersAndMemberships;
 
   /// No description provided for @inApp.
@@ -2399,7 +2399,7 @@ abstract class AppLocalizations {
   /// No description provided for @updatesAboutYourAccount.
   ///
   /// In ar, this message translates to:
-  /// **'كل جديد يخص حسابك'**
+  /// **'إشعارات الحجوزات والتذكيرات والعروض'**
   String get updatesAboutYourAccount;
 
   /// No description provided for @youReInControl.

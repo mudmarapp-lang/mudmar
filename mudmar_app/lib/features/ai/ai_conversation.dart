@@ -13,7 +13,6 @@ enum AiAction {
   upcoming('upcoming'),
   repeatBooking('repeat_booking'),
   reminder('reminder'),
-  availabilityAlert('availability_alert'),
   memberships('memberships'),
   cancelBooking('cancel_booking'),
   reschedule('reschedule');

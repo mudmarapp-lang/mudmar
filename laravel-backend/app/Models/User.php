@@ -19,7 +19,7 @@ class User extends Authenticatable implements FilamentUser
 
     protected $fillable = ['name', 'email', 'password', 'phone'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'notification_locale', 'owner_notification_locale'];
 
     protected function casts(): array
     {

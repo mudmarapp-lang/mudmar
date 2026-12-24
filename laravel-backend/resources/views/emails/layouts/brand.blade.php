@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="{{ $noticeLanguage ?? 'ar' }}" dir="{{ ($noticeLanguage ?? 'ar') === 'en' ? 'ltr' : 'rtl' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,14 +43,18 @@
                         <td height="4" bgcolor="#D6F279" style="height:4px; font-size:0; line-height:0;">&nbsp;</td>
                     </tr>
                     <tr>
-                        <td class="email-content" align="right" dir="rtl" bgcolor="#FFFFFF" style="padding:40px; border:1px solid #E3E9DF; border-top:0; border-radius:0 0 24px 24px; font-size:16px; line-height:1.9;">
+                        <td class="email-content" align="{{ ($noticeLanguage ?? 'ar') === 'en' ? 'left' : 'right' }}" dir="{{ ($noticeLanguage ?? 'ar') === 'en' ? 'ltr' : 'rtl' }}" bgcolor="#FFFFFF" style="padding:40px; border:1px solid #E3E9DF; border-top:0; border-radius:0 0 24px 24px; font-size:16px; line-height:1.9;">
                             @yield('content')
                         </td>
                     </tr>
                     <tr>
                         <td align="center" style="padding:24px 16px 0; color:#65766F; font-size:12px; line-height:1.9;">
+                            @if (($noticeLanguage ?? null) !== 'en')
                             <p dir="rtl" style="margin:0 0 4px;">رسالة آلية من مضمار، لا تحتاج إلى الرد عليها.</p>
+                            @endif
+                            @if (($noticeLanguage ?? null) !== 'ar')
                             <p lang="en" dir="ltr" style="margin:0 0 12px;">This is an automated email. Please do not reply.</p>
+                            @endif
                             <p dir="ltr" style="margin:0;">&copy; {{ now()->year }} <span lang="ar">مضمار</span> &middot; Mudmar</p>
                         </td>
                     </tr>

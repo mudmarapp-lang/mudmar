@@ -16,7 +16,7 @@ class PushAppleWalletPass implements ShouldQueue
 
     public function __construct(public int $registrationId)
     {
-        $this->afterCommit();
+        $this->onQueue('wallets')->afterCommit();
     }
 
     public function backoff(): array

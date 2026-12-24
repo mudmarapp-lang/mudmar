@@ -39,6 +39,17 @@ class AuthFlowTest extends TestCase
         $this->assertDatabaseCount('fcm_tokens', 0);
     }
 
+    public function test_owner_push_token_is_scoped_to_owner_session_and_language(): void
+    {
+        $user = User::factory()->create(['notification_locale' => 'ar']);
+        $session = $user->createToken('owner-app', ['owner']);
+        $this->withToken($session->plainTextToken)->withHeader('Accept-Language', 'en');
+        $this->putJson('/api/v1/owner/me/fcm-token', ['fcm_token' => 'owner-device'])->assertNoContent();
+        $this->assertDatabaseHas('fcm_tokens', ['token' => 'owner-device', 'personal_access_token_id' => $session->accessToken->id]);
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'notification_locale' => 'ar', 'owner_notification_locale' => 'en']);
+        $this->putJson('/api/v1/me/fcm-token', ['fcm_token' => 'owner-device'])->assertForbidden();
+    }
+
     private function register(): array
     {
         return $this->postJson('/api/v1/register', [

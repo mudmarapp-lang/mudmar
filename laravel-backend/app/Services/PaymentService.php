@@ -137,6 +137,7 @@ class PaymentService
             if ($abandoned || $status === 'failed') {
                 if ($payment->status === 'pending') {
                     $payment->update(['status' => 'failed', 'provider_reference' => $order['order_id'] ?? null, 'checkout_url' => null, 'needs_review' => false]);
+                    SendBookingPush::schedule($booking, 'failed', $payment->id);
                     if ($booking->status === 'pending' && $booking->confirmation_method === 'online'
                         && ! $booking->payments()->whereIn('status', ['pending', 'paid'])->exists()) {
                         $booking->update(['confirmation_method' => $payment->fallback_method ?? 'pay_on_arrival']);

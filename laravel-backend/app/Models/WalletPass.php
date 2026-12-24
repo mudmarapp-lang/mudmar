@@ -13,7 +13,7 @@ class WalletPass extends DomainModel
 
     protected function casts(): array
     {
-        return ['apple_auth_token' => 'encrypted', 'snapshot' => 'encrypted:array', 'apple_issued' => 'boolean', 'google_issued' => 'boolean', 'last_synced_at' => 'datetime'];
+        return ['apple_auth_token' => 'encrypted', 'snapshot' => 'encrypted:array', 'apple_issued' => 'boolean', 'google_issued' => 'boolean', 'last_synced_at' => 'datetime', 'next_refresh_at' => 'immutable_datetime'];
     }
 
     public function booking(): BelongsTo

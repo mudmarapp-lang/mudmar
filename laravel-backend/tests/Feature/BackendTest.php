@@ -3,8 +3,15 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\PackageResource\Pages\ManagePackage;
+use App\Filament\Resources\UserResource\Pages\ManageUser;
 use App\Jobs\CheckAssistantAlert;
+use App\Jobs\DeliverCampaign;
 use App\Jobs\SendBookingPush;
+use App\Jobs\SendCampaign;
+use App\Jobs\SendNoticeEmail;
+use App\Jobs\SendReminder;
+use App\Jobs\SendVenueNotice;
+use App\Mail\AppNotice;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Organization;
@@ -14,8 +21,11 @@ use App\Models\Place;
 use App\Models\Resource;
 use App\Models\User;
 use App\Services\AvailabilityService;
+use App\Services\BookingPayments;
 use App\Services\BookingService;
 use App\Services\FirebasePush;
+use App\Services\NotificationDelivery;
+use App\Services\ResourceScheduleService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\FigmaDemoSeeder;
 use Filament\Facades\Filament;
@@ -23,6 +33,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -160,7 +171,9 @@ class BackendTest extends TestCase
         $responses = Http::sequence()->push(['orders' => [[...$order, 'amount' => 1]]])->push(['orders' => [[...$order, 'status' => 'Failed', 'detailedStatus' => 'OrderFailed']]]);
         Http::fake(['*/direct/order*' => $responses]);
         $this->postJson("$path/check")->assertStatus(502);
+        Mail::fake();
         $this->postJson("$path/check")->assertJsonPath('status', 'failed');
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->heading === 'لم تتم عملية الدفع');
         $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'pending']);
         $retry = $this->postJson("/api/v1/bookings/$id/checkout")->assertOk()->json('reference');
         $this->assertNotSame($reference, $retry);
@@ -477,7 +490,7 @@ class BackendTest extends TestCase
         $this->getJson($url.'&per_page=51')->assertUnprocessable();
     }
 
-    public function test_assistant_filters_live_quotes_and_notifies_once_after_release(): void
+    public function test_assistant_returns_live_quotes_and_alternatives_without_availability_watches(): void
     {
         $this->freezeTime();
         [$place,$resource] = $this->catalog();
@@ -489,19 +502,11 @@ class BackendTest extends TestCase
         $this->postJson($url, $filters)->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.slot_preview.0.price_riyal', 120)->assertJsonPath('data.0.slot_preview.0.resource_id', $resource->id);
         $this->postJson($url, [...$filters, 'slot_budget' => 99])->assertJsonPath('total', 0)->assertJsonPath('alternatives.slot_budget.value', 120);
         $booking = app(BookingService::class)->reserveSlot($user, $resource->id, $this->start(), 60, 'hold-court');
-        $watch = $this->postJson($url, $filters)->assertJsonPath('total', 0)->assertJsonPath('alternatives.slot_time.total', 1)->json('watch');
-        Sanctum::actingAs(User::factory()->create()->refresh());
-        $this->postJson('/api/v1/ai/alerts', ['watch' => $watch])->assertUnprocessable();
-        Sanctum::actingAs($user);
-        $this->postJson('/api/v1/ai/alerts', ['watch' => $watch])->assertOk();
-        $id = $this->getJson('/api/v1/ai/alerts')->json('data.0.id');
-        $push = $this->mock(FirebasePush::class);
-        $push->shouldReceive('send')->once()->withArgs(fn ($recipient, $title, $body) => $recipient->is($user) && str_contains($body, '18:00'))->andReturn(1);
-        CheckAssistantAlert::dispatchSync($id);
-        $this->assertDatabaseCount('assistant_alerts', 1);
-        app(BookingService::class)->cancel($booking, $user);
-        CheckAssistantAlert::dispatchSync($id);
+        $this->postJson($url, $filters)->assertJsonPath('total', 0)->assertJsonPath('alternatives.slot_time.total', 1)->assertJsonMissingPath('watch');
+        $this->postJson('/api/v1/ai/alerts', ['watch' => 'legacy'])->assertUnprocessable();
         $this->assertDatabaseCount('assistant_alerts', 0);
+        app(BookingService::class)->cancel($booking, $user);
+        $this->postJson($url, $filters)->assertJsonPath('total', 1);
         $resource->availabilityExceptions()->create(['date' => $filters['slot_date'], 'is_closed' => true]);
         $this->postJson($url, $filters)->assertJsonPath('total', 0);
     }
@@ -529,7 +534,10 @@ class BackendTest extends TestCase
         CheckAssistantAlert::dispatchSync($id);
         $this->assertDatabaseCount('assistant_alerts', 1);
         $this->travelTo(CarbonImmutable::parse($this->start())->subHour());
+        SendReminder::due();
+        $this->assertNull($booking->fresh()->reminded_at);
         CheckAssistantAlert::dispatchSync($id);
+        SendReminder::due();
         CheckAssistantAlert::dispatchSync($id);
         $this->assertDatabaseCount('assistant_alerts', 0);
     }
@@ -556,5 +564,224 @@ class BackendTest extends TestCase
         $this->postJson($url, [...$filters, 'slot_time' => '09:00', 'slot_budget' => 100])->assertJsonPath('total', 0)->assertJsonPath('alternatives.slot_time.total', 1);
         $this->postJson($url, [...$filters, 'slot_time' => '09:15'])->assertJsonPath('total', 0);
         $this->postJson($url, [...$filters, 'radius_km' => 16])->assertUnprocessable();
+    }
+
+    public function test_booking_request_uses_current_customer_and_owner_languages_and_email_preferences(): void
+    {
+        Mail::fake();
+        [$place,, $package] = $this->catalog();
+        $user = User::factory()->create(['app_notifications' => false]);
+        $owner = User::factory()->create(['owner_notification_locale' => 'ar']);
+        $staff = User::factory()->create();
+        foreach (['owner' => $owner, 'staff' => $staff] as $role => $member) {
+            OrganizationUser::create(['organization_id' => $place->organization_id, 'user_id' => $member->id, 'role' => $role, 'access_scope' => 'all']);
+        }
+        $push = $this->mock(FirebasePush::class);
+        $push->shouldNotReceive('send');
+        $push->shouldReceive('sendOwner')->once()->withArgs(fn ($recipient, $title) => $recipient->is($owner) && $title === 'حجز جديد')->andReturn(1);
+        Sanctum::actingAs($user);
+        $this->withHeader('Accept-Language', 'en')->getJson('/api/v1/me')->assertOk();
+        app(BookingService::class)->purchasePackage($user, $package->id, 'request');
+        app(BookingService::class)->purchasePackage($user, $package->id, 'request');
+        Mail::assertSent(AppNotice::class, 2);
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->hasTo($user->email) && $mail->heading === 'Booking request received' && str_contains($mail->render(), 'lang="en" dir="ltr"'));
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->hasTo($owner->email) && $mail->heading === 'حجز جديد');
+    }
+
+    public function test_automatic_reminders_are_sent_once_for_upcoming_slots_and_expiring_packages(): void
+    {
+        $this->freezeTime();
+        [, $resource, $package] = $this->catalog();
+        $user = User::factory()->create(['notification_locale' => 'en']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $service = app(BookingService::class);
+        $slot = $service->reserveSlot($user, $resource->id, $this->start(), 60, 'auto-remind');
+        $service->confirm($slot, $admin);
+        $booking = $service->purchasePackage($user, $package->id, 'expiring');
+        $service->confirm($booking, $admin);
+        Mail::fake();
+        SendReminder::due();
+        Mail::assertNothingSent();
+        $this->travelTo($slot->slotBooking->starts_at->copy()->subHour());
+        SendReminder::due();
+        SendReminder::due();
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->heading === 'Booking reminder' && str_contains($mail->contentText, '18:00'));
+        $this->travelTo($booking->fresh()->packageBooking->customerPackage->expires_at->copy()->subDay());
+        SendReminder::due();
+        SendReminder::due();
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->heading === 'Membership ending soon');
+        Mail::assertSent(AppNotice::class, 2);
+    }
+
+    public function test_price_updates_and_schedule_replacements_never_queue_promotions(): void
+    {
+        [$place, $resource, $package] = $this->catalog();
+        User::factory()->create()->favorites()->create(['place_id' => $place->id]);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        Queue::fake([SendCampaign::class, DeliverCampaign::class]);
+        $package->update(['price_riyal' => 380]);
+        $resource->priceRules()->firstOrFail()->update(['price_riyal' => 130]);
+        app(ResourceScheduleService::class)->save($resource, [
+            'weekdays' => [0, 1], 'opens_at' => '08:00', 'closes_at' => '23:00',
+            'durations' => [60], 'price_60' => 100,
+        ]);
+        Queue::assertNotPushed(SendCampaign::class);
+        Queue::assertNotPushed(DeliverCampaign::class);
+    }
+
+    public function test_favorite_campaign_respects_recipient_scope_and_escapes_html(): void
+    {
+        Mail::fake();
+        [$place] = $this->catalog();
+        $user = User::factory()->create(['notification_locale' => 'en']);
+        $disabled = User::factory()->create(['email_notifications' => false, 'app_notifications' => false]);
+        User::factory()->create();
+        foreach ([$user, $disabled] as $customer) {
+            $customer->favorites()->create(['place_id' => $place->id]);
+        }
+        SendCampaign::dispatchSync($place->id, ['title_en' => 'Offer', 'body_en' => '<b>Save</b>', 'title_ar' => 'عرض', 'body_ar' => 'خصم']);
+        Mail::assertSent(AppNotice::class, 1);
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->hasTo($user->email) && str_contains($mail->render(), '&lt;b&gt;Save&lt;/b&gt;'));
+    }
+
+    public function test_refund_notifies_only_on_success_and_review_request_follows_completion(): void
+    {
+        [,, $package] = $this->catalog();
+        $user = User::factory()->create(['notification_locale' => 'en']);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $booking = app(BookingService::class)->purchasePackage($user, $package->id, 'refund');
+        app(BookingService::class)->confirm($booking, $admin);
+        $payment = app(BookingPayments::class)->collect($booking, $admin, (string) Str::uuid(), 420);
+        Mail::fake();
+        $refund = $payment->refunds()->create(['amount_riyal' => 50, 'status' => 'pending']);
+        Mail::assertNothingSent();
+        $refund->update(['status' => 'succeeded']);
+        $refund->update(['reason' => 'Correction']);
+        Mail::assertSent(AppNotice::class, 1);
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->heading === 'Refund processed' && str_contains($mail->contentText, 'SAR 50'));
+        $booking->fresh()->packageBooking->customerPackage->update(['remaining_sessions' => 0]);
+        app(BookingService::class)->finishIfDue($booking->fresh());
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->heading === 'How was your visit?');
+    }
+
+    public function test_admin_broadcast_requires_both_languages_and_sends_each_customer_one_version(): void
+    {
+        Mail::fake();
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $english = User::factory()->create(['notification_locale' => 'en']);
+        $arabic = User::factory()->create(['notification_locale' => 'ar']);
+        User::factory()->create(['email' => null, 'email_verified_at' => null]);
+        $form = Livewire::test(ManageUser::class);
+        $data = ['audience' => 'all', 'title_en' => 'Offer', 'body_en' => 'Save today'];
+        $form->callAction('broadcast', data: $data)->assertHasActionErrors(['title_ar', 'body_ar']);
+        Mail::assertNothingSent();
+        Livewire::test(ManageUser::class)->callAction('broadcast', data: $data + ['title_ar' => 'عرض', 'body_ar' => 'خصم اليوم'])->assertHasNoActionErrors();
+        Mail::assertSent(AppNotice::class, 2);
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->hasTo($english->email) && $mail->heading === 'Offer');
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->hasTo($arabic->email) && $mail->heading === 'عرض');
+    }
+
+    private function offer(): array
+    {
+        return ['title_ar' => 'عرض', 'body_ar' => 'خصم اليوم', 'title_en' => 'Offer', 'body_en' => 'Save today'];
+    }
+
+    public function test_duplicate_offers_and_daily_cap_are_enforced_at_delivery_across_audiences(): void
+    {
+        $this->freezeTime();
+        Mail::fake();
+        [$place] = $this->catalog();
+        $user = User::factory()->create(['notification_locale' => 'en']);
+        $user->favorites()->create(['place_id' => $place->id]);
+        $second = [...$this->offer(), 'title_en' => 'Summer special', 'title_ar' => 'عرض الصيف'];
+        SendCampaign::dispatchSync($place->id, $this->offer());
+        DeliverCampaign::dispatchSync($user->id, null, $this->offer());
+        $this->travel(23)->hours();
+        DeliverCampaign::dispatchSync($user->id, null, $second);
+        app(NotificationDelivery::class)->event($user->refresh(), 'confirmed', ['venue' => 'Court']);
+        Mail::assertSent(AppNotice::class, 2);
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->heading === 'Booking confirmed');
+        $this->travel(1)->hour();
+        DeliverCampaign::dispatchSync($user->id, null, [...$this->offer(), 'body_en' => ' Save   today ']);
+        DeliverCampaign::dispatchSync($user->id, null, $second);
+        Mail::assertSent(AppNotice::class, 3);
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->heading === 'Summer special');
+        $this->assertDatabaseCount('promotion_deliveries', 2);
+    }
+
+    public function test_promotions_use_a_separate_queue_and_continue_in_bounded_batches(): void
+    {
+        $this->freezeTime();
+        Queue::fake([SendCampaign::class, DeliverCampaign::class]);
+        $users = User::factory()->count(61)->create();
+        SendCampaign::dispatch(null, $this->offer());
+        Queue::assertPushedOn('promotions', SendCampaign::class);
+        Queue::pushed(SendCampaign::class)->first()->handle();
+        Queue::assertPushed(DeliverCampaign::class, 60);
+        Queue::assertPushedOn('promotions', DeliverCampaign::class);
+        $next = Queue::pushed(SendCampaign::class)->last();
+        $this->assertTrue($next->delay->equalTo(now()->addMinute()));
+        User::factory()->create();
+        $next->handle();
+        $this->assertSame($users->modelKeys(), Queue::pushed(DeliverCampaign::class)->pluck('userId')->all());
+    }
+
+    public function test_concurrent_campaigns_share_a_rate_limit_and_release_excess_work_without_claiming_it(): void
+    {
+        Mail::fake();
+        $this->freezeTime();
+        $users = User::factory()->count(61)->create(['app_notifications' => false]);
+        foreach ($users->take(60) as $user) {
+            DeliverCampaign::dispatchSync($user->id, null, $this->offer());
+        }
+        $last = $users->last();
+        $job = (new DeliverCampaign($last->id, null, [...$this->offer(), 'title_en' => 'Another offer']))->withFakeQueueInteractions();
+        $job->handle(app(NotificationDelivery::class));
+        $job->assertReleased();
+        $this->assertDatabaseMissing('promotion_deliveries', ['user_id' => $last->id]);
+        Mail::assertSent(AppNotice::class, 60);
+        $this->travel(61)->seconds();
+        $job->handle(app(NotificationDelivery::class));
+        Mail::assertSent(AppNotice::class, 61);
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->hasTo($last->email));
+    }
+
+    public function test_notification_email_is_queued_separately_and_rechecks_consent_before_delivery(): void
+    {
+        Mail::fake();
+        Queue::fake([SendNoticeEmail::class]);
+        $user = User::factory()->create()->refresh();
+        $push = $this->mock(FirebasePush::class);
+        $push->shouldReceive('send')->twice()->andReturn(1);
+        $delivery = app(NotificationDelivery::class);
+        $delivery->event($user, 'confirmed', ['venue' => 'Court']);
+        $delivery->send($user, 'Offer', 'Save today', 'en', promotion: true);
+        Queue::assertPushedOn('emails', SendNoticeEmail::class);
+        Queue::assertPushedOn('promotion-emails', SendNoticeEmail::class);
+        Mail::assertNothingSent();
+        $jobs = Queue::pushed(SendNoticeEmail::class);
+        $jobs->first()->handle();
+        $user->forceFill(['email_notifications' => false])->save();
+        $jobs->last()->handle();
+        Mail::assertSent(AppNotice::class, 1);
+    }
+
+    public function test_equal_membership_expirations_cross_the_batch_boundary_without_duplicates(): void
+    {
+        $this->freezeTime();
+        Queue::fake([SendReminder::class, SendBookingPush::class, SendVenueNotice::class]);
+        [,, $package] = $this->catalog();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $service = app(BookingService::class);
+        $ids = [];
+        foreach (User::factory()->count(101)->create() as $user) {
+            $booking = $service->purchasePackage($user, $package->id, 'same-expiry');
+            $service->confirm($booking, $admin);
+            $ids[] = $booking->id;
+        }
+        $this->travel(29)->days();
+        SendReminder::due();
+        $this->assertSame($ids, Queue::pushed(SendReminder::class)->pluck('bookingId')->all());
     }
 }

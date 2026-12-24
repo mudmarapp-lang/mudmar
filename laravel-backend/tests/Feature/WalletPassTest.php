@@ -334,4 +334,34 @@ class WalletPassTest extends TestCase
         }
         $this->assertDatabaseCount('check_ins', 1);
     }
+
+    public function test_wallet_reconciliation_retries_pending_changes_and_skips_synced_terminal_passes(): void
+    {
+        $this->configure();
+        $booking = $this->booking('slot');
+        $wallet = app(WalletService::class);
+        $pass = $wallet->issue($booking, 'google');
+        $this->assertTrue($pass->next_refresh_at->equalTo($booking->slotBooking->starts_at));
+        $this->artisan('mudmar:sync-wallets')->assertSuccessful();
+        Queue::assertPushedOn('wallets', SyncWalletPass::class, fn ($job) => $job->passId === $pass->id);
+        $pass->update(['google_synced_hash' => $pass->snapshot_hash]);
+        Queue::fake();
+        $this->artisan('mudmar:sync-wallets')->assertSuccessful();
+        Queue::assertNotPushed(SyncWalletPass::class);
+        $this->artisan('mudmar:sync-wallets --recover')->assertSuccessful();
+        Queue::assertPushed(SyncWalletPass::class, 1);
+        $this->travelTo($booking->slotBooking->starts_at);
+        Queue::fake();
+        $this->artisan('mudmar:sync-wallets')->assertSuccessful();
+        Queue::assertPushed(SyncWalletPass::class, 1);
+        $pass = $wallet->refresh($pass);
+        $this->assertTrue($pass->next_refresh_at->equalTo($booking->slotBooking->ends_at));
+        $booking->update(['status' => 'cancelled']);
+        $pass = $wallet->refresh($pass);
+        $this->assertNull($pass->next_refresh_at);
+        $pass->update(['google_synced_hash' => $pass->snapshot_hash]);
+        Queue::fake();
+        $this->artisan('mudmar:sync-wallets --recover')->assertSuccessful();
+        Queue::assertNotPushed(SyncWalletPass::class);
+    }
 }

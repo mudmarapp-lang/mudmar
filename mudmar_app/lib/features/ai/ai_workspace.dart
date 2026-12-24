@@ -340,21 +340,13 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
       final path = chat
           ? 'ai/chats/${row['thread']}'
           : 'ai/alerts/${row['id']}';
-      final date = DateTime.parse(
-        chat
-            ? row['updated_at']
-            : row['booking_id'] != null
-            ? row['due_at']
-            : row['expires_at'],
-      );
+      final date = DateTime.parse(chat ? row['updated_at'] : row['due_at']);
       final title = chat
           ? row['title'] as String
-          : row['booking_id'] != null
-          ? tr(
+          : tr(
               'تذكير بالحجز #${row['booking_id']}',
               'Booking reminder #${row['booking_id']}',
-            )
-          : tr('تنبيه توفر حتى', 'Availability watch until');
+            );
       return WorkspaceCard(
         onTap: !chat
             ? null
@@ -367,11 +359,7 @@ class _AiWorkspaceState extends ConsumerState<AiWorkspace> {
         child: Row(
           children: [
             WorkspaceIcon(
-              chat
-                  ? Icons.chat_bubble_outline_rounded
-                  : row['booking_id'] != null
-                  ? Icons.alarm
-                  : Icons.notifications_active_outlined,
+              chat ? Icons.chat_bubble_outline_rounded : Icons.alarm,
             ),
             const SizedBox(width: 12),
             Expanded(

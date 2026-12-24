@@ -1320,13 +1320,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chooseHowYouReceiveUpdates => 'اختر كيف تصلك تحديثاتك';
 
   @override
-  String get ordersAndMemberships => 'الطلبات والاشتراكات';
+  String get ordersAndMemberships =>
+      'الحجوزات والتذكيرات والعروض على بريدك المسجّل';
 
   @override
   String get inApp => 'داخل التطبيق';
 
   @override
-  String get updatesAboutYourAccount => 'كل جديد يخص حسابك';
+  String get updatesAboutYourAccount => 'إشعارات الحجوزات والتذكيرات والعروض';
 
   @override
   String get youReInControl => 'أنت المتحكّم';

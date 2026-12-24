@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Booking extends DomainModel
 {
+    protected $hidden = ['reminded_at'];
+
     protected $table = 'bookings';
 
     protected function casts(): array

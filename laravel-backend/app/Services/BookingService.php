@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendBookingPush;
+use App\Jobs\SendVenueNotice;
 use App\Models\Booking;
 use App\Models\CustomerPackage;
 use App\Models\Package;
@@ -10,6 +11,7 @@ use App\Models\Resource;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -210,6 +212,8 @@ class BookingService
         $b = Booking::create(['reference' => (string) Str::uuid(), 'user_id' => $user->id, 'place_id' => $place->id, 'type' => $type, 'status' => 'pending', 'subtotal_riyal' => $price, 'tax_riyal' => 0, 'total_riyal' => $price, 'currency' => 'SAR', 'cancellation_policy_snapshot' => $place->cancellation_policy, 'cancellation_notice_hours_snapshot' => $place->cancellation_notice_hours, 'idempotency_key' => $key, 'notes' => $notes, 'pending_expires_at' => now()->addMinutes(config('mudmar.booking_request_hold_minutes'))]);
         $b->statusHistory()->create(['changed_by' => $user->id, 'to_status' => 'pending']);
 
+        DB::afterCommit(fn () => rescue(fn () => Bus::dispatch(new SendVenueNotice($b->id))));
+
         return $b;
     }
 
@@ -220,6 +224,9 @@ class BookingService
         $booking->statusHistory()->create(['changed_by' => $actor, 'from_status' => $from, 'to_status' => $status]);
         if (in_array($status, ['confirmed', 'cancelled', 'expired', 'completed'], true)) {
             SendBookingPush::schedule($booking, $status);
+            if ($status === 'completed') {
+                SendBookingPush::schedule($booking, 'review');
+            }
         }
     }
 }

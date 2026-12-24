@@ -243,10 +243,8 @@ class VenuePage {
     required this.total,
     this.nextPage,
     this.alternatives = const {},
-    this.watch,
   });
   final Map<String, dynamic> alternatives;
-  final String? watch;
   final List<Venue> items;
   final int total;
   final int? nextPage;

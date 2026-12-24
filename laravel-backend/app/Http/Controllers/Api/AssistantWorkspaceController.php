@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -102,45 +101,29 @@ class AssistantWorkspaceController extends Controller
 
     public function alerts(Request $request): LengthAwarePaginator
     {
-        return $this->page($request, $this->owned($request, 'assistant_alerts')->where('expires_at', '>', now()))
+        return $this->page($request, $this->owned($request, 'assistant_alerts')->whereNotNull('booking_id')->where('expires_at', '>', now()))
             ->through(fn ($row) => ['id' => $row->id, 'booking_id' => $row->booking_id, 'due_at' => CarbonImmutable::parse($row->due_at)->toIso8601String(), 'expires_at' => CarbonImmutable::parse($row->expires_at)->toIso8601String()]);
     }
 
     public function subscribe(Request $request): array
     {
         $data = $request->validate([
-            'booking_id' => 'required_without:watch|prohibits:watch|integer',
-            'minutes' => 'required_with:booking_id|integer|between:1,10080',
-            'watch' => 'required_without:booking_id|string|max:24000',
+            'booking_id' => 'required|integer',
+            'minutes' => 'required|integer|between:1,10080',
+            'watch' => 'prohibited',
         ]);
         $user = $request->user();
-        abort_unless($user->app_notifications, 422, app()->isLocale('en') ? 'Enable app notifications in your profile first.' : 'فعّل إشعارات التطبيق من حسابك أولاً.');
-        $filters = null;
-        if (isset($data['booking_id'])) {
-            $booking = $user->bookings()->where('status', 'confirmed')->whereHas('slotBooking')->findOrFail($data['booking_id']);
-            $expires = $booking->slotBooking->starts_at->toImmutable();
-            $due = $expires->subMinutes((int) $data['minutes']);
-            abort_if($due->isPast(), 422, app()->isLocale('en') ? 'Choose a shorter reminder interval.' : 'اختر مدة تذكير أقصر.');
-            $key = 'booking:'.$booking->id;
-        } else {
-            try {
-                $watch = Crypt::decrypt($data['watch']);
-            } catch (DecryptException) {
-                abort(422);
-            }
-            abort_unless(($watch['user'] ?? null) === $user->id && ($watch['expires'] ?? 0) > now()->timestamp, 422);
-            $filters = $watch['filters'];
-            unset($filters['page'],$filters['per_page'],$filters['sort']);
-            $expires = CarbonImmutable::parse($filters['slot_date'].' '.($filters['slot_time'] ?? '23:59'), 'Asia/Riyadh');
-            abort_if($expires->isPast(), 422);
-            $due = now();
-            $key = hash('sha256', json_encode($filters));
-        }
-        $values = ['user_id' => $user->id, 'fingerprint' => $key, 'booking_id' => $data['booking_id'] ?? null, 'filters' => $filters ? Crypt::encrypt($filters) : null, 'locale' => app()->getLocale(), 'due_at' => $due, 'expires_at' => $expires];
+        abort_unless($user->app_notifications || ($user->email_notifications && $user->email), 422, app()->isLocale('en') ? 'Enable push or email notifications in your profile first.' : 'فعّل إشعارات التطبيق أو البريد الإلكتروني من حسابك أولاً.');
+        $booking = $user->bookings()->where('status', 'confirmed')->whereHas('slotBooking')->findOrFail($data['booking_id']);
+        $expires = $booking->slotBooking->starts_at->toImmutable();
+        $due = $expires->subMinutes((int) $data['minutes']);
+        abort_if($due->isPast(), 422, app()->isLocale('en') ? 'Choose a shorter reminder interval.' : 'اختر مدة تذكير أقصر.');
+        $key = 'booking:'.$booking->id;
+        $values = ['user_id' => $user->id, 'fingerprint' => $key, 'booking_id' => $booking->id, 'locale' => app()->getLocale(), 'due_at' => $due, 'expires_at' => $expires];
         DB::transaction(function () use ($user, $values, $request) {
             DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
-            abort_if($this->owned($request, 'assistant_alerts')->where('expires_at', '>', now())->where('fingerprint', '!=', $values['fingerprint'])->count() >= 20, 422);
-            DB::table('assistant_alerts')->upsert([$values], ['user_id', 'fingerprint'], ['locale', 'due_at', 'expires_at', 'filters']);
+            abort_if($this->owned($request, 'assistant_alerts')->whereNotNull('booking_id')->where('expires_at', '>', now())->where('fingerprint', '!=', $values['fingerprint'])->count() >= 20, 422);
+            DB::table('assistant_alerts')->upsert([$values], ['user_id', 'fingerprint'], ['locale', 'due_at', 'expires_at']);
         });
 
         return ['scheduled' => true];

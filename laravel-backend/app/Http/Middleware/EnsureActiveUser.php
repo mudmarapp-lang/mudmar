@@ -38,6 +38,14 @@ class EnsureActiveUser
             }
         }
 
+        $user = $request->user();
+        if (in_array($request->header('Accept-Language'), ['ar', 'en'], true)) {
+            $field = ($user->currentAccessToken()->name ?? null) === 'owner-app' ? 'owner_notification_locale' : 'notification_locale';
+            if ($user->{$field} !== app()->getLocale()) {
+                $user->forceFill([$field => app()->getLocale()])->saveQuietly();
+            }
+        }
+
         return $next($request);
     }
 }

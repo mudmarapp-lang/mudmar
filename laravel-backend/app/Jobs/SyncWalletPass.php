@@ -6,13 +6,21 @@ use App\Models\WalletPass;
 use App\Services\AppleWalletService;
 use App\Services\GoogleWalletService;
 use App\Services\WalletService;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 
-class SyncWalletPass implements ShouldQueue
+class SyncWalletPass implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Queueable;
+
+    public int $uniqueFor = 900;
+
+    public function uniqueId(): string
+    {
+        return (string) $this->passId;
+    }
 
     public int $tries = 6;
 
@@ -20,7 +28,7 @@ class SyncWalletPass implements ShouldQueue
 
     public function __construct(public int $passId)
     {
-        $this->afterCommit();
+        $this->onQueue('wallets')->afterCommit();
     }
 
     public function backoff(): array

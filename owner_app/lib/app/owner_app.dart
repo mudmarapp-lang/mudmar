@@ -9,6 +9,7 @@ import '../core/widgets/feedback.dart';
 import '../features/auth/session_controller.dart';
 import '../l10n/localization.dart';
 import 'providers.dart';
+import 'owner_notifications.dart';
 import 'owner_controls.dart';
 import '../features/access/access_screens.dart';
 import '../features/access/owner_context.dart';
@@ -295,6 +296,7 @@ class _OwnerAppState extends ConsumerState<OwnerApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ref.read(ownerNotificationsProvider);
   }
 
   @override
@@ -312,6 +314,7 @@ class _OwnerAppState extends ConsumerState<OwnerApp>
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
+    scaffoldMessengerKey: ownerMessenger,
     debugShowCheckedModeBanner: false,
     onGenerateTitle: (context) => context.l10n.appTitle,
     theme: AppTheme.light,

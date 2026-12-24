@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Jobs\SendBookingPush;
 use App\Models\AccessPass;
 use App\Models\Booking;
 use App\Models\CheckIn;
@@ -37,9 +38,19 @@ class AppServiceProvider extends ServiceProvider
         foreach ([User::class, Organization::class, OrganizationUser::class, OrganizationRole::class, Place::class, Package::class, Resource::class, ResourceAvailabilityRule::class, ResourceAvailabilityException::class, ResourceBookingOption::class, ResourcePriceRule::class, Booking::class] as $model) {
             $model::observe(AuditObserver::class);
         }
-        foreach ([Booking::class, CustomerPackage::class, SlotBooking::class, AccessPass::class, Place::class, Resource::class, Payment::class, Refund::class, CheckIn::class] as $model) {
+        foreach ([User::class, Organization::class, Booking::class, CustomerPackage::class, SlotBooking::class, AccessPass::class, Place::class, Resource::class, Payment::class, Refund::class, CheckIn::class] as $model) {
             $model::observe(WalletObserver::class);
         }
+        Refund::created(function (Refund $refund): void {
+            if ($refund->status === 'succeeded') {
+                SendBookingPush::schedule($refund->payment->booking, 'refund', $refund->id);
+            }
+        });
+        Refund::updated(function (Refund $refund): void {
+            if ($refund->status === 'succeeded' && $refund->wasChanged('status')) {
+                SendBookingPush::schedule($refund->payment->booking, 'refund', $refund->id);
+            }
+        });
         RateLimiter::for('api', fn (Request $r) => Limit::perMinute(120)->by($r->user()?->id ?? $r->ip()));
         RateLimiter::for('ai', fn (Request $r) => [Limit::perMinute(10)->by('ai:'.$r->user()->id), Limit::perDay(100)->by('ai:'.$r->user()->id)]);
         RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(5)->by($r->ip().'|'.strtolower((string) $r->input('email'))));

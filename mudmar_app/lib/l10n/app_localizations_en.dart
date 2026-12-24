@@ -1322,13 +1322,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseHowYouReceiveUpdates => 'Choose how you receive updates';
 
   @override
-  String get ordersAndMemberships => 'Orders and memberships';
+  String get ordersAndMemberships =>
+      'Bookings, reminders and offers sent to your saved email';
 
   @override
   String get inApp => 'In-app';
 
   @override
-  String get updatesAboutYourAccount => 'Updates about your account';
+  String get updatesAboutYourAccount =>
+      'Push alerts for bookings, reminders and offers';
 
   @override
   String get youReInControl => 'You\'re in control';

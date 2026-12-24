@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -13,7 +16,7 @@ class FirebasePush
 
     private const SEND = 'https://fcm.googleapis.com/v1/projects/mudmar-67a80/messages:send';
 
-    private function accessToken(): string
+    private function accessToken(?string $rejected = null): string
     {
         $file = config('services.fcm.credentials', '/run/secrets/mudmar-fcm.json');
         if (! is_readable($file)) {
@@ -23,6 +26,29 @@ class FirebasePush
         if (($credentials['project_id'] ?? null) !== 'mudmar-67a80') {
             throw new RuntimeException('Unexpected Firebase project.');
         }
+        $key = 'fcm:oauth:'.hash('sha256', $credentials['client_email'].':'.($credentials['private_key_id'] ?? $credentials['private_key']));
+        $read = static function () use ($key, $rejected): ?string {
+            $cached = Cache::get($key);
+            if (! $cached) {
+                return null;
+            }
+            $token = Crypt::decryptString($cached);
+
+            return $token === $rejected ? null : $token;
+        };
+
+        return $read() ?? Cache::lock($key.':refresh', 25)->block(18, function () use ($read, $credentials, $key): string {
+            if ($token = $read()) {
+                return $token;
+            }
+            Cache::forget($key);
+
+            return $this->authorize($credentials, $key);
+        });
+    }
+
+    private function authorize(array $credentials, string $key): string
+    {
         $encode = static fn (string $value) => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
         $claims = [
             'iss' => $credentials['client_email'],
@@ -41,12 +67,29 @@ class FirebasePush
             throw new RuntimeException('FCM authorization failed.');
         }
 
-        return $response->json('access_token');
+        $token = $response->json('access_token');
+        $ttl = min(3600, (int) $response->json('expires_in', 3600)) - 300;
+        if ($ttl > 0) {
+            Cache::put($key, Crypt::encryptString($token), $ttl);
+        }
+
+        return $token;
+    }
+
+    private function post(array $payload): Response
+    {
+        $token = $this->accessToken();
+        $response = Http::withToken($token)->withoutRedirecting()->timeout(15)->post(self::SEND, $payload);
+        if ($response->status() === 401 && $response->json('error.details.0.errorCode') !== 'THIRD_PARTY_AUTH_ERROR') {
+            return Http::withToken($this->accessToken($token))->withoutRedirecting()->timeout(15)->post(self::SEND, $payload);
+        }
+
+        return $response;
     }
 
     public function validateConnection(): bool
     {
-        return Http::withToken($this->accessToken())->withoutRedirecting()->timeout(15)->post(self::SEND, [
+        return $this->post([
             'validate_only' => true,
             'message' => ['topic' => 'mudmar-validation', 'notification' => ['title' => 'Validation']],
         ])->successful();
@@ -54,10 +97,20 @@ class FirebasePush
 
     public function send(User $user, string $title, string $body, ?int $bookingId = null): int
     {
+        return $this->deliver($user, $title, $body, $bookingId, 'customer');
+    }
+
+    public function sendOwner(User $user, string $title, string $body): int
+    {
+        return $this->deliver($user, $title, $body, null, 'owner-app');
+    }
+
+    private function deliver(User $user, string $title, string $body, ?int $bookingId, string $sessionName): int
+    {
         if (! $user->is_active || ! $user->app_notifications) {
             return 0;
         }
-        $sessions = $user->tokens()->where('name', 'customer')
+        $sessions = $user->tokens()->where('name', $sessionName)
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->when(config('sanctum.expiration'), fn ($query, $minutes) => $query->where('created_at', '>', now()->subMinutes($minutes)))
             ->select('id');
@@ -69,8 +122,7 @@ class FirebasePush
         $sent = 0;
         $failed = 0;
         foreach ($devices as $device) {
-            $access ??= $this->accessToken();
-            $response = Http::withToken($access)->withoutRedirecting()->timeout(15)->post(self::SEND, [
+            $response = $this->post([
                 'message' => ['token' => $device->token, ...$message],
             ]);
             if ($response->successful()) {

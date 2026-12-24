@@ -7,7 +7,7 @@ use Illuminate\Validation\ValidationException;
 
 class AiConversationProtocol
 {
-    public const ACTIONS = ['ask_question', 'confirm_location', 'search_places', 'show_results', 'compare_places', 'select_place', 'my_bookings', 'upcoming', 'repeat_booking', 'reminder', 'availability_alert', 'memberships', 'cancel_booking', 'reschedule'];
+    public const ACTIONS = ['ask_question', 'confirm_location', 'search_places', 'show_results', 'compare_places', 'select_place', 'my_bookings', 'upcoming', 'repeat_booking', 'reminder', 'memberships', 'cancel_booking', 'reschedule'];
 
     public const QUESTIONS = ['', 'category', 'max_price', 'section', 'amenities', 'booking_type', 'date_time', 'location'];
 

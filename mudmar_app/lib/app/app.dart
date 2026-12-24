@@ -220,6 +220,7 @@ class _MudmarAppState extends ConsumerState<MudmarApp>
   @override
   Widget build(BuildContext context) {
     ref.watch(startupLocationProvider);
+    ref.watch(notificationLanguageProvider);
     ref.watch(pushNotificationsProvider);
     ref.listen(bookingTapsProvider, (_, next) {
       next.whenData((id) {

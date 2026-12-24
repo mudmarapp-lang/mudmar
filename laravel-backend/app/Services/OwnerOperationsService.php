@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendVenueNotice;
 use App\Models\Booking;
 use App\Models\Organization;
 use App\Models\OwnerBookingRequest;
@@ -12,6 +13,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -200,13 +202,16 @@ class OwnerOperationsService
                 $expires = $expires->min(CarbonImmutable::parse($data['starts_at'], 'Asia/Riyadh'));
             }
 
-            return OwnerBookingRequest::create([
+            $entry = OwnerBookingRequest::create([
                 'user_id' => $customer->id, 'place_id' => $place->id, 'type' => $data['type'],
                 'resource_id' => $data['resource_id'] ?? null, 'package_id' => $data['package_id'] ?? null,
                 'starts_at' => $data['starts_at'] ?? null, 'duration_minutes' => $data['duration_minutes'] ?? null,
                 'quoted_price_riyal' => $price, 'notes' => $data['notes'] ?? null, 'expires_at' => $expires,
                 'idempotency_key' => $data['idempotency_key'], 'payload_hash' => $hash,
             ]);
+            DB::afterCommit(fn () => rescue(fn () => Bus::dispatch(new SendVenueNotice($entry->id, true))));
+
+            return $entry;
         });
     }
 

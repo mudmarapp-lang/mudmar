@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_api_availability/google_api_availability.dart';
 
 import '../../core/network/api_config.dart';
+import '../../l10n/localization.dart';
 import 'auth_controller.dart';
 
 // Subscribe after session restoration so a cold-start tap can load protected details.
@@ -27,6 +28,28 @@ final bookingTapsProvider = StreamProvider.autoDispose<String>((ref) {
       )
       .cast<String>();
 }, retry: (_, _) => null);
+
+// Save language even if push permission is denied or the device lacks FCM.
+final notificationLanguageProvider = FutureProvider<void>((ref) async {
+  final bearer = ref.watch(authProvider.select((value) => value.value?.token));
+  final language = ref.watch(localeProvider).languageCode;
+  if (bearer == null) return;
+  try {
+    await ref
+        .read(authClientProvider)
+        .get(
+          Uri.parse('${ApiConfig.baseUrl}/me'),
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $bearer',
+            'Accept-Language': language,
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+  } catch (_) {
+    debugPrint('Notification language sync unavailable');
+  }
+});
 
 final pushNotificationsProvider = FutureProvider<void>((ref) async {
   final ios = defaultTargetPlatform == TargetPlatform.iOS;

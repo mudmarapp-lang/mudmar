@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('owner/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 Route::prefix('owner')->name('owner.')->middleware(['auth:sanctum', EnsureActiveUser::class])->group(function (): void {
+    Route::put('me/fcm-token', [App\Http\Controllers\Api\AuthController::class, 'updateFcmToken']);
     Route::get('places', [OperationsController::class, 'places']);
     Route::get('dashboard', [OperationsController::class, 'dashboard']);
     Route::get('bookings', [OperationsController::class, 'bookings']);

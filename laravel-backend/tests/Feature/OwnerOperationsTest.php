@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AppNotice;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Organization;
@@ -16,6 +17,7 @@ use App\Services\BookingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -124,8 +126,11 @@ class OwnerOperationsTest extends TestCase
         [$owner, $place, $resource, $package] = $this->workspace();
         $customer = User::factory()->create();
         $payload = ['place_id' => $place->id, 'type' => 'slot', 'resource_id' => $resource->id, 'starts_at' => '2026-12-16T10:00:00+03:00', 'duration_minutes' => 60, 'idempotency_key' => (string) Str::uuid()];
+        Mail::fake();
         $id = $this->actingAs($customer, 'sanctum')->postJson('/api/v1/booking-requests', $payload)->assertCreated()->json('id');
         $this->postJson('/api/v1/booking-requests', $payload)->assertCreated()->assertJsonPath('id', $id);
+        Mail::assertSent(AppNotice::class, 2);
+        Mail::assertSent(AppNotice::class, fn ($mail) => $mail->hasTo($owner->email) && $mail->heading === 'طلب حجز جديد');
         $this->assertDatabaseCount('bookings', 0);
         $this->slot($owner, $resource, '2026-12-16T10:00:00+03:00', 'conflicting');
         $this->actingAs($owner, 'sanctum')->postJson('/api/v1/owner/booking-requests/'.$id.'/accept')->assertConflict();

@@ -159,7 +159,8 @@ class AuthController extends Controller
     public function updateFcmToken(Request $request): Response
     {
         $session = $request->user()->currentAccessToken();
-        abort_unless($session?->can('customer') && $session->getKey(), 403);
+        $owner = $request->is('api/v1/owner/*');
+        abort_unless($session?->can($owner ? 'owner' : 'customer') && $session->getKey() && (! $owner || $session->name === 'owner-app'), 403);
         $token = $request->validate(['fcm_token' => 'required|string|ascii|max:2048'])['fcm_token'];
 
         DB::transaction(function () use ($session, $token) {

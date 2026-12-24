@@ -9,10 +9,8 @@ use App\Models\Place;
 use App\Models\Resource;
 use App\Services\AvailabilityService;
 use App\Services\VenueCatalog;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Crypt;
 
 class PlaceController extends Controller
 {
@@ -91,9 +89,6 @@ class PlaceController extends Controller
         $result = $page->toArray();
         if ($page->total() === 0 && $page->currentPage() === 1) {
             $result['alternatives'] = $this->venues->alternatives($data, $user);
-            if ($timed && CarbonImmutable::parse($data['slot_date'].' '.($data['slot_time'] ?? '23:59'), 'Asia/Riyadh')->isFuture()) {
-                $result['watch'] = Crypt::encrypt(['filters' => $data, 'user' => $user->id, 'expires' => now()->addHour()->timestamp]);
-            }
         }
 
         return $result;
