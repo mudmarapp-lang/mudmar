@@ -4,9 +4,13 @@ namespace App\Services;
 
 use App\Contracts\PaymentGateway;
 use App\Jobs\SendBookingPush;
+use App\Jobs\VerifyPaymentCallback;
 use App\Models\Booking;
 use App\Models\Payment;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class PaymentService
@@ -60,7 +64,11 @@ class PaymentService
                 'checkout_expires_at' => now()->addMinutes(self::SESSION_MINUTES),
                 'review_after' => now()->addMinutes(self::SESSION_MINUTES + config('mudmar.payment_review_minutes')),
             ]);
-            $url = $this->gateway($provider, $mode)->checkout($payment, $language);
+            try {
+                $url = $this->gateway($provider, $mode)->checkout($payment, $language);
+            } catch (ConnectionException) {
+                abort(503, __('Payment verification is still in progress.'));
+            }
             $payment->update(['checkout_url' => $url]);
             if ($slot) {
                 // Allow the scheduler to reconcile the order after checkout expires.
@@ -80,7 +88,11 @@ class PaymentService
         $closed = $booking->payments()->whereNotNull('gateway_mode')->where('status', 'failed')
             ->whereNull('provider_reference')->where('checkout_expires_at', '>=', now()->subMinutes(3));
         foreach ($closed->lazyById(10) as $payment) {
-            $order = $this->gateway($payment->provider, $payment->gateway_mode)->lookup($payment);
+            try {
+                $order = $this->gateway($payment->provider, $payment->gateway_mode)->lookup($payment);
+            } catch (ConnectionException) {
+                abort(503, __('Payment verification is still in progress.'));
+            }
             abort_if($order && $order['status'] !== 'failed', 409, __('Payment verification is still in progress.'));
         }
     }
@@ -89,15 +101,25 @@ class PaymentService
     {
         $this->gateway($payment->provider, $payment->gateway_mode)->verifyCallback($payment, $payload);
         $event = $payment->webhookEvents()->firstOrCreate(['provider' => $payment->provider, 'event_id' => hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR))], ['payload' => ['reference' => $payment->idempotency_key]]);
-        if (! $event->processed_at) {
-            $result = $this->check($payment, true);
-            if ($result->status !== 'pending') {
-                $event->update(['processed_at' => now()]);
-            }
+        // Persist authenticated callbacks before acknowledging them. The minute
+        // reconciler also covers a lost dispatch or a worker outage.
+        if ($event->wasRecentlyCreated) {
+            rescue(fn () => Bus::dispatch(new VerifyPaymentCallback($event->id)));
         }
     }
 
     public function check(Payment $payment, bool $recheck = false, bool $closed = false): Payment
+    {
+        $through = now();
+        $result = $this->verifyOrder($payment, $recheck, $closed);
+        if ($result->status === 'paid' || ($recheck && $result->status === 'failed')) {
+            $result->webhookEvents()->whereNull('processed_at')->where('created_at', '<=', $through)->update(['processed_at' => now()]);
+        }
+
+        return $result;
+    }
+
+    private function verifyOrder(Payment $payment, bool $recheck, bool $closed): Payment
     {
         if ($payment->status !== 'pending' && ! ($recheck && $payment->status === 'failed')) {
             return $payment;
@@ -105,7 +127,17 @@ class PaymentService
         if (($payment->review_after ?? $payment->checkout_expires_at->copy()->addMinutes(config('mudmar.payment_review_minutes')))->lte(now())) {
             Payment::whereKey($payment->id)->where('status', 'pending')->update(['needs_review' => true]);
         }
-        $order = $this->gateway($payment->provider, $payment->gateway_mode)->lookup($payment);
+        try {
+            $order = $this->gateway($payment->provider, $payment->gateway_mode)->lookup($payment);
+        } catch (ConnectionException) {
+            // A transport failure is never evidence that a checkout was abandoned.
+            Log::warning('Payment lookup deferred', ['payment_id' => $payment->id]);
+            if ($recheck) {
+                throw new \RuntimeException('Payment lookup temporarily unavailable.');
+            }
+
+            return $payment->refresh();
+        }
 
         return DB::transaction(function () use ($payment, $order, $closed) {
             $booking = Booking::lockForUpdate()->findOrFail($payment->booking_id);

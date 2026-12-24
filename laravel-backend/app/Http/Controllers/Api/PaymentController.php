@@ -44,7 +44,7 @@ class PaymentController extends Controller
 
         return array_merge($state, ['status' => $payment->needs_review ? 'review' : $payment->status,
             'confirmed' => $state['booking_status'] === 'confirmed',
-            'retryable' => app(BookingLifecycle::class)->canPay($booking)]);
+            'retryable' => $payment->status === 'failed' && app(BookingLifecycle::class)->canPay($booking)]);
     }
 
     public function callback(Request $request, Payment $payment): Response

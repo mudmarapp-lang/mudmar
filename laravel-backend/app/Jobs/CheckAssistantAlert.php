@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Booking;
 use App\Models\User;
 use App\Services\NotificationDelivery;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -52,18 +53,23 @@ class CheckAssistantAlert implements ShouldBeUnique, ShouldQueue
             return;
         }
         $claimed = DB::table('assistant_alerts')->where('id', $alert->id)->where('due_at', $claim);
-        try {
-            $sent = $delivery->event($user, 'reminder', ['venue' => $name, 'time' => $time], $alert->booking_id, $alert->locale);
-        } catch (\Throwable $error) {
-            // As with booking pushes, avoid retries after possible partial delivery.
-            $claimed->delete();
-            throw $error;
-        }
-        if ($sent > 0) {
-            DB::table('bookings')->where('id', $alert->booking_id)->update(['reminded_at' => now()]);
-            $claimed->delete();
-        } else {
+        // A delayed device retry must never start a second reminder fan-out.
+        if (! ($user->email_notifications && $user->email) && ! DB::table('fcm_tokens')
+            ->whereIn('personal_access_token_id', $user->tokens()->where('name', 'customer')->select('id'))->exists()) {
             $claimed->update(['due_at' => $alert->due_at]);
+
+            return;
+        }
+        if (! Booking::whereKey($booking->id)->where('status', 'confirmed')->whereNull('reminded_at')
+            ->toBase()->update(['reminded_at' => now()])) {
+            $claimed->delete();
+
+            return;
+        }
+        try {
+            $delivery->event($user, 'reminder', ['venue' => $name, 'time' => $time], $alert->booking_id, $alert->locale);
+        } finally {
+            $claimed->delete();
         }
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Contracts\PaymentGateway;
 use App\Models\Payment;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -14,7 +15,7 @@ class GeideaGateway implements PaymentGateway
 
     private function client(): PendingRequest
     {
-        return Http::baseUrl('https://api.ksamerchant.geidea.net')->withBasicAuth($this->key, $this->password)->acceptJson()->connectTimeout(3)->timeout(8)->withoutRedirecting();
+        return Http::baseUrl('https://api.ksamerchant.geidea.net')->withBasicAuth($this->key, $this->password)->acceptJson()->connectTimeout(5)->timeout(10)->withoutRedirecting();
     }
 
     private function sign(Payment $payment, string $timestamp, string $orderFields = ''): string
@@ -65,6 +66,9 @@ class GeideaGateway implements PaymentGateway
     public function lookup(Payment $payment): ?array
     {
         $response = $this->client()->get('/pgw/api/v1/direct/order', ['MerchantReferenceId' => $payment->idempotency_key]);
+        if (in_array($response->status(), [408, 429, 500, 502, 503, 504], true)) {
+            throw new ConnectionException('Temporary order lookup failure.');
+        }
         if ($response->status() === 404) {
             return null;
         }

@@ -5,10 +5,18 @@ namespace App\Services;
 use App\Jobs\SendNoticeEmail;
 use App\Models\User;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 
 class NotificationDelivery
 {
     public function __construct(private FirebasePush $push) {}
+
+    // Claim before any external side effect. Even after a lost provider
+    // response or queue redelivery, only one worker can start this event.
+    public static function claim(string $key): bool
+    {
+        return DB::table('notification_claims')->insertOrIgnore(['claim' => $key]) === 1;
+    }
 
     public function event(User $user, string $event, array $values, ?int $bookingId = null, ?string $fallback = null): int
     {

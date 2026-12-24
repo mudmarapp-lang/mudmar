@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\RetryRejectedPush;
 use App\Models\User;
 use App\Services\FirebasePush;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class FirebasePushTest extends TestCase
@@ -58,6 +60,50 @@ class FirebasePushTest extends TestCase
         $this->assertTrue(app(FirebasePush::class)->validateConnection());
         Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer recovered'));
         Http::assertSentCount(7);
+    }
+
+    public function test_partial_delivery_retries_only_the_explicitly_rejected_token_once(): void
+    {
+        $credentials = $this->configureCredentials();
+        Queue::fake([RetryRejectedPush::class]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'fake']),
+            'fcm.googleapis.com/*' => Http::sequence()->push([])->pushFailedConnection()
+                ->push(['error' => ['status' => 'UNAVAILABLE']], 503)
+                ->push(['error' => ['status' => 'INVALID_ARGUMENT']], 400)
+                ->push(['error' => ['status' => 'INVALID_ARGUMENT', 'details' => [['fieldViolations' => [['field' => 'message.token']]]]]], 400)
+                ->push([])->push([]),
+        ]);
+        $user = User::factory()->create()->refresh();
+        foreach (['ok', 'unknown', 'busy', 'payload', 'bad-token', 'ok2'] as $token) {
+            $session = $user->createToken('customer');
+            DB::table('fcm_tokens')->insert(['personal_access_token_id' => $session->accessToken->id, 'token' => $token, 'updated_at' => now()]);
+        }
+
+        $push = app(FirebasePush::class);
+        $this->assertSame(2, $push->send($user, 'Booking', 'Confirmed', 42));
+        $this->assertDatabaseMissing('fcm_tokens', ['token' => 'bad-token']);
+        $this->assertDatabaseHas('fcm_tokens', ['token' => 'payload']);
+        Queue::assertPushed(RetryRejectedPush::class, 1);
+        $retry = Queue::pushed(RetryRejectedPush::class)->first();
+        $retry->handle($push);
+        (clone $retry)->handle($push);
+        $tokens = Http::recorded()->map(fn ($pair) => $pair[0]['message']['token'] ?? null)->filter()->countBy();
+        $this->assertSame(2, $tokens['busy']);
+        $this->assertSame(1, $tokens['ok']);
+        $this->assertSame(1, $tokens['ok2']);
+        $this->assertLessThanOrEqual(1, $tokens['unknown'] ?? 0);
+    }
+
+    public function test_deferred_push_never_follows_a_replaced_token(): void
+    {
+        $user = User::factory()->create()->refresh();
+        $session = $user->createToken('customer')->accessToken;
+        DB::table('fcm_tokens')->insert(['personal_access_token_id' => $session->id, 'token' => 'replacement', 'updated_at' => now()]);
+        Http::fake();
+        (new RetryRejectedPush($user->id, $session->id, hash('sha256', 'original'), 'customer', []))->handle(app(FirebasePush::class));
+        Http::assertNothingSent();
     }
 
     /** @return resource */

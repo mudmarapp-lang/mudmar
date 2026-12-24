@@ -24,6 +24,10 @@ class SendVenueNotice implements ShouldQueue
         if (! $booking?->place || ($this->requestOnly && $booking->expires_at->isPast()) || ! in_array($booking->status, ['pending', 'confirmed'], true)) {
             return;
         }
+        $kind = $this->requestOnly ? 'request' : 'booking';
+        if (! NotificationDelivery::claim("venue:$kind:$this->bookingId")) {
+            return;
+        }
         $values = ['venue' => $booking->place->name, 'number' => $booking->id];
         if ($booking->status === 'pending' && $booking->user) {
             rescue(fn () => $delivery->event($booking->user, 'pending', $values, $this->requestOnly ? null : $booking->id));

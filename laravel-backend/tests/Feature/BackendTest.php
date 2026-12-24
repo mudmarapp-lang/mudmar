@@ -11,6 +11,7 @@ use App\Jobs\SendCampaign;
 use App\Jobs\SendNoticeEmail;
 use App\Jobs\SendReminder;
 use App\Jobs\SendVenueNotice;
+use App\Jobs\VerifyPaymentCallback;
 use App\Mail\AppNotice;
 use App\Models\Booking;
 use App\Models\Category;
@@ -132,6 +133,40 @@ class BackendTest extends TestCase
         $this->assertDatabaseHas('bookings', ['id' => $id, 'confirmation_method' => 'online']);
     }
 
+    public function test_verified_callback_survives_lookup_outage_and_duplicate_delivery(): void
+    {
+        Queue::fake([VerifyPaymentCallback::class, SendBookingPush::class]);
+        [$id, $reference] = $this->onlineCheckout('package');
+        $orderId = (string) Str::uuid();
+        $order = ['merchantReferenceId' => $reference, 'orderId' => $orderId, 'amount' => 420, 'currency' => 'SAR', 'status' => 'Success', 'detailedStatus' => 'Paid'];
+        $signature = base64_encode(hash_hmac('sha256', "merchant420.00SAR{$orderId}Success{$reference}2026-12-21", 'secret', true));
+        $payload = ['order' => $order, 'timeStamp' => '2026-12-21', 'signature' => $signature];
+        $path = "/api/v1/payments/$reference";
+        Http::fake(['*/direct/order*' => Http::sequence()->pushFailedConnection()->push([], 503)->push(['orders' => [$order]])]);
+
+        $this->postJson("$path/callback", $payload)->assertNoContent();
+        $this->postJson("$path/callback", $payload)->assertNoContent();
+        Queue::assertPushed(VerifyPaymentCallback::class, 1);
+        $this->postJson("$path/check", ['closed' => true])->assertOk()->assertJsonPath('status', 'pending')->assertJsonPath('retryable', false);
+        $job = Queue::pushed(VerifyPaymentCallback::class)->first();
+        try {
+            app()->call([$job, 'handle']);
+            $this->fail('Expected a retryable lookup failure');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Payment lookup temporarily unavailable.', $e->getMessage());
+        }
+        $this->assertDatabaseHas('payment_webhook_events', ['processed_at' => null]);
+        $this->assertDatabaseHas('payments', ['booking_id' => $id, 'status' => 'pending']);
+        Queue::assertNotPushed(SendBookingPush::class);
+        $this->travel(2)->minutes();
+        $this->artisan('mudmar:reconcile-payments')->assertSuccessful();
+        app()->call([$job, 'handle']);
+        $this->assertDatabaseMissing('payment_webhook_events', ['processed_at' => null]);
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'confirmed']);
+        $this->assertDatabaseCount('customer_packages', 1);
+        Queue::assertPushed(SendBookingPush::class, 2);
+    }
+
     public function test_signed_callback_activates_package_once_after_server_verification(): void
     {
         Queue::fake([SendBookingPush::class]);
@@ -157,6 +192,7 @@ class BackendTest extends TestCase
             $this->assertCount(1, $jobs);
             $sender->shouldReceive('send')->once()->withArgs(fn ($user, $heading, $body, $bookingId) => $bookingId === $id && $user->id === $booking->user_id && $heading === $title && str_contains($body, 'Court venue'))->andReturn(1);
             $jobs->first()->handle($sender);
+            (clone $jobs->first())->handle($sender);
         }
         $this->assertDatabaseCount('payment_webhook_events', 1);
         $this->assertDatabaseCount('payments', 1);
@@ -762,6 +798,7 @@ class BackendTest extends TestCase
         Mail::assertNothingSent();
         $jobs = Queue::pushed(SendNoticeEmail::class);
         $jobs->first()->handle();
+        (clone $jobs->first())->handle();
         $user->forceFill(['email_notifications' => false])->save();
         $jobs->last()->handle();
         Mail::assertSent(AppNotice::class, 1);

@@ -63,6 +63,9 @@ class SendBookingPush implements ShouldQueue
         } elseif ($booking->status !== $event) {
             return;
         }
+        if (! NotificationDelivery::claim("booking:$this->bookingId:$this->event:$this->paymentId")) {
+            return;
+        }
         (new NotificationDelivery($push))->event($booking->user, $event, $values, $booking->id);
     }
 }

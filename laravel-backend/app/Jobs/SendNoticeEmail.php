@@ -4,16 +4,20 @@ namespace App\Jobs;
 
 use App\Mail\AppNotice;
 use App\Models\User;
+use App\Services\NotificationDelivery;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class SendNoticeEmail implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
     public int $tries = 1;
+
+    private ?string $deliveryId = null;
 
     public function __construct(
         public int $userId,
@@ -23,6 +27,7 @@ class SendNoticeEmail implements ShouldBeEncrypted, ShouldQueue
         private string $language,
         private bool $promotion = false,
     ) {
+        $this->deliveryId = (string) Str::uuid();
         $this->onQueue($promotion ? 'promotion-emails' : 'emails')->afterCommit();
     }
 
@@ -33,6 +38,10 @@ class SendNoticeEmail implements ShouldBeEncrypted, ShouldQueue
             return;
         }
 
+        $id = $this->deliveryId ?? $this->job?->uuid();
+        if ($id && ! NotificationDelivery::claim("email:$id")) {
+            return;
+        }
         Mail::to($user->email)->send(new AppNotice($this->title, $this->body, $this->language));
     }
 }

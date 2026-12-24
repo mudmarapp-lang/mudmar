@@ -38,6 +38,8 @@ Artisan::command('mudmar:reconcile-payments', function (PaymentService $service)
     $pending = Payment::whereNotNull('gateway_mode')->where('created_at', '<=', now()->subSeconds(30))
         ->where(function ($query) {
             $query->where('status', 'pending')
+                ->orWhereHas('webhookEvents', fn ($events) => $events->whereNull('processed_at')
+                    ->where('created_at', '>=', now()->subDay())->where('created_at', '<=', now()->subMinute()))
                 ->orWhere(fn ($q) => $q->where('status', 'failed')->whereNull('provider_reference')
                     ->where('checkout_expires_at', '>=', now()->subMinutes(3)));
         })->lazyById(100);

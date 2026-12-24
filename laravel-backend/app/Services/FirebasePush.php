@@ -2,12 +2,17 @@
 
 namespace App\Services;
 
+use App\Jobs\RetryRejectedPush;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class FirebasePush
@@ -110,33 +115,84 @@ class FirebasePush
         if (! $user->is_active || ! $user->app_notifications) {
             return 0;
         }
-        $sessions = $user->tokens()->where('name', $sessionName)
-            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->when(config('sanctum.expiration'), fn ($query, $minutes) => $query->where('created_at', '>', now()->subMinutes($minutes)))
-            ->select('id');
-        $devices = DB::table('fcm_tokens')->whereIn('personal_access_token_id', $sessions)->lazyById(50, 'personal_access_token_id');
         $message = ['notification' => compact('title', 'body')];
         if ($bookingId !== null) {
             $message['data'] = ['booking_id' => (string) $bookingId];
         }
         $sent = 0;
-        $failed = 0;
+        $devices = $this->devices($user, $sessionName)->lazyById(50, 'personal_access_token_id');
         foreach ($devices as $device) {
-            $response = $this->post([
-                'message' => ['token' => $device->token, ...$message],
-            ]);
-            if ($response->successful()) {
+            if ($this->sendDevice($user, $sessionName, $device, $message, true)) {
                 $sent++;
-            } elseif ($response->json('error.details.0.errorCode') === 'UNREGISTERED') {
-                DB::table('fcm_tokens')->where('personal_access_token_id', $device->personal_access_token_id)->where('token', $device->token)->delete();
-            } else {
-                $failed++;
             }
-        }
-        if ($failed) {
-            throw new RuntimeException("FCM accepted {$sent}, failed {$failed}.");
         }
 
         return $sent;
+    }
+
+    private function devices(User $user, string $sessionName): Builder
+    {
+        $sessions = $user->tokens()->where('name', $sessionName)
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->when(config('sanctum.expiration'), fn ($query, $minutes) => $query->where('created_at', '>', now()->subMinutes($minutes)))
+            ->select('id');
+
+        return DB::table('fcm_tokens')->whereIn('personal_access_token_id', $sessions);
+    }
+
+    public function retryRejected(RetryRejectedPush $retry): void
+    {
+        $user = User::find($retry->userId);
+        if (! $user?->is_active || ! $user->app_notifications) {
+            return;
+        }
+        $device = $this->devices($user, $retry->sessionName)
+            ->where('personal_access_token_id', $retry->sessionId)->first();
+        if ($device && hash_equals($retry->tokenHash, hash('sha256', $device->token))) {
+            $this->sendDevice($user, $retry->sessionName, $device, $retry->message, false);
+        }
+    }
+
+    private function sendDevice(User $user, string $sessionName, object $device, array $message, bool $allowRetry): bool
+    {
+        try {
+            $response = $this->post(['message' => ['token' => $device->token, ...$message]]);
+        } catch (ConnectionException) {
+            // FCM might have accepted the message before the connection dropped.
+            Log::warning('FCM delivery unknown', ['session' => $device->personal_access_token_id]);
+
+            return false;
+        }
+        if ($response->successful()) {
+            return true;
+        }
+
+        $details = collect($response->json('error.details', []));
+        $code = $details->pluck('errorCode')->filter()->first() ?? $response->json('error.status');
+        $invalidToken = $code === 'INVALID_ARGUMENT' && ($details->contains(
+            fn ($detail) => in_array('message.token', data_get($detail, 'fieldViolations.*.field', []), true)
+        ) || str_contains((string) $response->json('error.message'), 'not a valid FCM registration token'));
+        if ($code === 'UNREGISTERED' || $invalidToken) {
+            DB::table('fcm_tokens')->where('personal_access_token_id', $device->personal_access_token_id)
+                ->where('token', $device->token)->delete();
+
+            return false;
+        }
+
+        $retry = $allowRetry && in_array($response->status(), [429, 503], true)
+            && in_array($code, ['QUOTA_EXCEEDED', 'RESOURCE_EXHAUSTED', 'UNAVAILABLE'], true);
+        Log::warning('FCM device rejected', ['session' => $device->personal_access_token_id, 'status' => $response->status(),
+            'code' => $code, 'retry' => $retry]);
+        if ($retry) {
+            $header = $response->header('Retry-After');
+            $delay = is_numeric($header) ? (int) $header : (int) strtotime((string) $header) - time();
+            if ($delay <= 600) {
+                rescue(fn () => Bus::dispatch((new RetryRejectedPush($user->id, $device->personal_access_token_id,
+                    hash('sha256', $device->token), $sessionName, $message))
+                    ->delay(now()->addSeconds(max(60, $delay) + random_int(0, 10)))));
+            }
+        }
+
+        return false;
     }
 }
